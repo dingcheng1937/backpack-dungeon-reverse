@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2D 背包网格 + 物品合成 + 半自动对位战斗 · Roguelite MVP 原型</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- 顶栏：核心循环状态与快捷操作 -->
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-title">背包拼装 · 半自动对位战斗 MVP</span>
+      <span class="pill phase-prep" id="phaseBadge">整备阶段</span>
+      <span class="pill" id="waveBadge">第 1 波</span>
+      <span class="pill hp" id="hpBadge">HP 100/100</span>
+      <span class="pill" id="weaponBadge">主武器：拼装短刃</span>
+      <span class="pill meta" id="metaBadge">局数 1 · 胜 0 · 最高第 0 波</span>
+    </div>
+    <div class="btn-row">
+      <button id="btnStartBattle" class="primary">进入战斗</button>
+      <button id="btnSpeed" title="切换战斗倍速">速度 1x</button>
+      <button id="btnPause" disabled title="空格键暂停/继续">暂停</button>
+      <button id="btnToggleDebug">调试面板</button>
+      <button id="btnRestartRun" class="bad">重开循环</button>
+    </div>
+  </header>
+
+  <main class="main-grid">
+    <!-- 左栏：2D 对位战场 + 手动技能/道具决策 + 数值验证日志与调试 -->
+    <section>
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2D 第三人称对位战场</h2>
+          <span class="hint">自动普攻 · 点击右侧敌人切换集火目标（快捷键 1/2/3）· Q/W/E 释技能</span>
+        </div>
+
+        <div class="battle-stage">
+          <canvas id="battleCanvas" width="680" height="320"></canvas>
+        </div>
+
+        <div class="decision-bar">
+          <!-- 手动技能栏 -->
+          <div class="sub-box">
+            <div class="sub-label">
+              <span>手动主动技能（快捷键 Q / W / E）</span>
+              <span id="energyText">能量 1.5 / 3</span>
+            </div>
+            <div class="skills-grid" id="skillsBar"></div>
+          </div>
+
+          <!-- 快捷消耗品栏 -->
+          <div class="sub-box">
+            <div class="sub-label">
+              <span>背包可用消耗品（点此或直接点右侧网格）</span>
+            </div>
+            <div class="quick-items" id="quickConsumables"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数值验证日志 + 可折叠调试抽屉 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">数值验证日志（伤害拆解 / 耐久与次数 / 状态与打断）</h2>
+          <div class="btn-row">
+            <button id="btnClearLog">清空日志</button>
+          </div>
+        </div>
+        <div class="debug-drawer hidden" id="debugDrawer" style="margin-top:0;margin-bottom:8px">
+          <div class="card-header" style="margin-bottom:6px">
+            <span class="card-title" style="color:#93c5fd">轻量调试与数值验证工具</span>
+            <span class="hint">快捷验证合成、耐久消耗、多敌目标切换与打断手感</span>
+          </div>
+          <div class="btn-row">
+            <button id="btnDbgMaterials" class="ok">+ 添加测试材料包</button>
+            <button id="btnDbgTactical" class="ok">+ 添加消耗品与联动件</button>
+            <button id="btnDbgRepair" class="warn">一键修满全部武器</button>
+            <button id="btnDbgResetBattle" class="warn">重置本场战斗</button>
+            <select id="selDbgEncounter" title="切换当前波次敌群预设"></select>
+          </div>
+        </div>
+        <div class="log-box" id="combatLog"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：2D 背包网格 + 暂存区托盘 + 合成配方列表 -->
+    <section>
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2D 网格背包（6×5）</h2>
+          <div class="btn-row">
+            <button id="btnRotate" title="快捷键 R 或右键">旋转 90° (R)</button>
+            <button id="btnToStash" title="将选中物品移回暂存区">移回暂存</button>
+            <button id="btnUsePrep" class="ok" style="display:none">整备使用</button>
+          </div>
+        </div>
+
+        <div class="backpack-wrap">
+          <canvas id="backpackCanvas"></canvas>
+          <div class="toast" id="toastBar">提示：拖拽物品整理背包，按 R / 右键旋转；紫色虚线代表功能件 4 邻接联动。</div>
+          <div class="inspector" id="inspectorBox">
+            <div class="ins-desc">点击任意背包或暂存区物品查看属性、耐久/次数与邻接加成明细。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 暂存区 / 战利品托盘 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">暂存区 / 战利品托盘 <span class="hint" id="stashCount">(0)</span></h2>
+          <span class="hint">点选后点击背包放置，或点「+入包」自动寻位</span>
+        </div>
+        <div class="stash-list" id="stashList"></div>
+      </div>
+
+      <!-- 合成/拼装面板 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">物品拼装 / 合成台</h2>
+          <span class="hint">联合检索暂存区与背包材料 · 产物继承耐久与次数</span>
+        </div>
+        <div class="recipe-list" id="recipeList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 胜利战利品结算浮层 -->
+  <div class="modal-backdrop hidden" id="rewardModal">
+    <div class="modal-card">
+      <h2 style="color:#4ade80" id="rewardTitle">战斗胜利！</h2>
+      <div class="hint" id="rewardSubtitle">获得以下战利品，整理背包与合成后进入下一波。</div>
+      <div class="loot-grid" id="rewardLootGrid"></div>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button id="btnClaimToStash">全部放入暂存区</button>
+        <button id="btnClaimAutoFit" class="primary">一键收入背包并进入下一波</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 战败结算重开浮层 -->
+  <div class="modal-backdrop hidden" id="defeatModal">
+    <div class="modal-card">
+      <h2 style="color:#f87171">探索失败 · 触发回溯重开</h2>
+      <div class="hint">随身物品已按 carryPolicy 执行清零/保留结算，跨局测试统计将保留。</div>
+      <div class="stats-grid" id="defeatStatsGrid"></div>
+      <div class="sub-box" id="defeatCarryBox" style="margin-bottom:12px;font-size:12px"></div>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button id="btnDefeatResetBattle" class="warn">回退重打本场（调试）</button>
+        <button id="btnDefeatRestart" class="primary">重开新一局循环</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 纯数据配置层（零逻辑） -->
+  <script src="./data/config.js"></script>
+  <script src="./data/items.js"></script>
+  <script src="./data/recipes.js"></script>
+  <script src="./data/skills.js"></script>
+  <script src="./data/enemies.js"></script>
+
+  <!-- 无头核心逻辑层（零 DOM） -->
+  <script src="./core/rng.js"></script>
+  <script src="./core/events.js"></script>
+  <script src="./core/rules_hooks.js"></script>
+  <script src="./core/shape.js"></script>
+  <script src="./core/backpack.js"></script>
+  <script src="./core/crafting.js"></script>
+  <script src="./core/combat.js"></script>
+  <script src="./core/run_loop.js"></script>
+
+  <!-- 轻量表现层 -->
+  <script src="./ui/backpack_canvas.js"></script>
+  <script src="./ui/battle_canvas.js"></script>
+  <script src="./ui/app.js"></script>
+</body>
+</html>
