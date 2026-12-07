@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>通用模块 2 · 网格布局引擎 | 背包地牢真实存档</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--hot:#f0883e;--pur:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;color:var(--acc)}
+  .sub{color:var(--dim);margin-bottom:14px}.wrap{display:grid;grid-template-columns:1fr 320px;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  summary{cursor:pointer;font-weight:600;color:var(--acc)}button{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer;font:inherit;margin-right:6px}
+  button:hover{border-color:var(--acc)}button.on{background:#1f3a5f;border-color:var(--acc)}
+  code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ok)}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:260px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#1f3a5f;color:var(--acc);font-size:12px;margin-right:6px}
+  .board{display:grid;gap:2px;margin:10px 0;width:max-content;background:#0d1117;padding:6px;border-radius:6px}
+  .c{width:32px;height:32px;border:1px solid #21262d;border-radius:3px;position:relative;font-size:10px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+  .c.base{background:#1f3a5f;border-color:var(--acc)}.c.top{background:#5f3a1f;border-color:var(--hot)}
+  .c.both{background:linear-gradient(135deg,#1f3a5f 50%,#5f3a1f 50%);border-color:var(--pur)}
+  .c .edge{position:absolute;width:100%;height:3px;background:var(--ok)}
+  .c .edge.s0{top:-2px}.c .edge.s1{right:-2px;width:3px;height:100%}.c .edge.s2{bottom:-2px}.c .edge.s3{left:-2px;width:3px;height:100%}
+  .legend span{margin-right:14px}.lg{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:middle;margin-right:4px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+</style></head><body>
+<h1>通用模块 2 · 网格布局引擎</h1>
+<div class="sub">加载的是<b>背包地牢真实存档</b>：3 个背包 + 7 件武器。看背包怎么连成一组、球道怎么沿外缘生成、武器怎么嵌在背包格子上。</div>
+
+<details><summary>【学什么】三层能力合一</summary>
+<p><b>① 分层占位</b>：真实存档里武器和背包坐标重叠却不冲突——因为背包是底层画布，武器是嵌在上面的内容。这是这个游戏最值得抄的设计：<code>LayeredGrid.addBase/addTop</code>。</p>
+<p><b>② 并查集连通</b>：相邻的背包用并查集合并成组（<code>connectedGroups</code>），每组生成一条独立球道。</p>
+<p><b>③ 轮廓跟踪</b>：从最左上角出发"贴着外墙走一圈"，得到闭合边序列（<code>outerContour</code>）。挪动物品后球按 uid 认回原轨道（<code>resolveTrackPosition</code>）。</p>
+<p>真实源码：<code>index-BMaoztIh.js:64633 findConnectedBagGroups</code> / <code>:64731 calculateOuterContour</code> / <code>:64882 resolveBallTrackAfterBagsChange</code></p>
+</details>
+<details><summary>【怎么玩】动手试</summary>
+<ol><li>看网格：<b>蓝色</b>=背包底层，<b>橙色</b>=武器上层，<b>绿边</b>=球道边。</li>
+<li>点"挪开 arcane_pocket"——它脱离相邻组，会分成 2 组、2 条球道。</li>
+<li>点"全部复位"恢复真实存档布局。右侧实时显示分组和轨道数据。</li></ol>
+</details>
+<details><summary>【代码在哪】提炼自哪几行 / 怎么复用</summary>
+<pre>reusable/lib/grid.js ← reverse_fmt/index-BMaoztIh.js:64633/64731/64882
+  Occupancy          占位表（碰撞检测）
+  LayeredGrid        分层：base 决定球道 / top 决定触发
+  connectedGroups()  并查集合并相邻块
+  outerContour()     边界跟踪求外轮廓
+  allTracks()        所有组的外轮廓（边带 uid）
+  buffTopology()     buff 点 → "谁给谁加什么"
+  resolveTrackPosition()  布局变化后球认回原轨道
+
+移植：只依赖 {x,y,uid} 普通对象。塔防占地、拼图、工厂机架都能用。</pre>
+</details>
+
+<div class="wrap">
+  <div class="card">
+    <h2>真实存档布局（12×8 网格）</h2>
+    <div class="row legend">
+      <span><i class="lg" style="background:#1f3a5f"></i>背包底层</span>
+      <span><i class="lg" style="background:#5f3a1f"></i>武器上层</span>
+      <span><i class="lg" style="background:linear-gradient(135deg,#1f3a5f 50%,#5f3a1f 50%)"></i>两层共享</span>
+      <span><i class="lg" style="background:#3fb950"></i>球道边</span>
+    </div>
+    <div id="board"></div>
+    <div class="row"><button id="btnMove">挪开 arcane_pocket（断开连接）</button><button id="btnReset">全部复位</button></div>
+    <div class="sub" id="hint"></div>
+  </div>
+  <div class="card">
+    <h2>实时数据</h2>
+    <div id="stats"></div>
+    <pre id="out"></pre>
+  </div>
+</div>
+
+<script src="../case_data/real_items.js"></script>
+<script src="../case_data/real_save.js"></script>
+<script src="../lib/shape.js"></script>
+<script src="../lib/grid.js"></script>
+<script src="../lib/data.js"></script>
+<script>
+(function(){
+  const db = DataKit.fromGlobals();
+  const all = db.all;
+  const W=12,H=8;
+  let moved=false;
+  const orig = db.save.bags.map(b=>({...b}));
+
+  function build(){
+    const bags = moved ? orig.map(b=>b.id==="arcane_pocket"?{...b,x:9,y:5}:b) : orig;
+    const lg = new GridKit.LayeredGrid();
+    const baseItems=[];
+    for(const b of bags){
+      const g=Shape.geometry(all[b.id].shapePattern,b.rotation||0,b.x,b.y);
+      lg.addBase(b.uid,g.cells);
+      baseItems.push({uid:b.uid,id:b.id,cells:g.cells});
+    }
+    const topItems=[];
+    for(const it of db.save.items){
+      const g=Shape.geometry(all[it.id].shapePattern,it.rotation||0,it.x,it.y);
+      const r=lg.addTop(it.uid,g.cells);
+      topItems.push({uid:it.uid,id:it.id,cells:g.cells,ok:r.ok});
+    }
+    return {lg,bags,baseItems,topItems,tracks:lg.tracks(),groups:GridKit.connectedGroups(baseItems)};
+  }
+
+  function render(){
+    const S=build();
+    // 画棋盘
+    let html='<div class="board" style="grid-template-columns:repeat('+W+',32px)">';
+    const edgeMap=new Map();
+    S.tracks.forEach(tr=>tr.forEach(e=>{
+      const k=e.x+","+e.y;
+      if(!edgeMap.has(k))edgeMap.set(k,[]);
+      edgeMap.get(k).push(e.side);
+    }));
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const k=x+","+y;
+      const hasBase=S.lg.base.has(x,y), hasTop=S.lg.top.has(x,y);
+      let cls="c";
+      if(hasBase&&hasTop)cls+=" both"; else if(hasBase)cls+=" base"; else if(hasTop)cls+=" top";
+      const sides=edgeMap.get(k)||[];
+      const edges=sides.map(s=>'<i class="edge s'+s+'"></i>').join("");
+      html+='<div class="'+cls+'" title="('+x+','+y+') '+(hasBase?"背包 ":"")+(hasTop?"武器":"")+'">'+edges+(hasTop?S.lg.top.ownerOf(x,y).slice(-2):"")+'</div>';
+    }
+    html+='</div>';
+    document.getElementById("board").innerHTML=html;
+
+    const topOk=S.topItems.filter(t=>t.ok).length;
+    document.getElementById("stats").innerHTML=
+      '<span class="tag">背包 '+S.bags.length+'</span><span class="tag">武器 '+topOk+'/'+S.topItems.length+'</span>'+
+      '<span class="tag">连通组 '+S.groups.length+'</span><span class="tag">球道 '+S.tracks.length+'</span>'+
+      '<span class="tag">总边数 '+S.tracks.reduce((n,t)=>n+t.length,0)+'</span>';
+    document.getElementById("hint").textContent = moved
+      ? "arcane_pocket 已挪到 (9,5)，脱离相邻组 → 球道一分为二。注意武器仍嵌在背包上。"
+      : "真实存档原始布局：三个背包首尾相连成一组，球沿共同外缘跑一圈。";
+    document.getElementById("out").textContent = JSON.stringify({
+      groups:S.groups.map(g=>g.map(i=>i.id)),
+      trackLengths:S.tracks.map(t=>t.length),
+      firstTrackEdges:S.tracks[0]?S.tracks[0].slice(0,6):[],
+      topItems:S.topItems.map(t=>({id:t.id,ok:t.ok})),
+      ball:{trackIndex:db.save.ballTrackIndex,edgeIndex:db.save.ballEdgeIndex}
+    },null,2);
+  }
+  document.getElementById("btnMove").onclick=()=>{moved=!moved;document.getElementById("btnMove").textContent=moved?"恢复真实布局":"挪开 arcane_pocket（断开连接）";render();};
+  document.getElementById("btnReset").onclick=()=>{moved=false;document.getElementById("btnMove").textContent="挪开 arcane_pocket（断开连接）";render();};
+  render();
+})();
+</script>
+</body></html>

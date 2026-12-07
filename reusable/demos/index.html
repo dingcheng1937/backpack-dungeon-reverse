@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>可复用代码库 · 背包地牢逆向提炼 | 学习入口</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--hot:#f0883e;--pur:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 -apple-system,"Microsoft YaHei",sans-serif;padding:24px;max-width:1100px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:22px 0 10px;color:var(--acc)}
+  .sub{color:var(--dim);margin-bottom:20px;font-size:15px}
+  .card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:10px;text-decoration:none;color:inherit;transition:.15s}
+  .card:hover{border-color:var(--acc);transform:translateX(3px)}
+  .card .t{font-size:17px;font-weight:700;margin-bottom:4px}.card .t span{color:var(--hot);margin-right:8px}
+  .card .d{color:var(--dim);font-size:13px}.card .m{color:var(--ok);font-size:12px;margin-top:6px;font-family:monospace}
+  .banner{background:linear-gradient(90deg,#1f3a5f,#161b22);border:1px solid var(--acc);border-radius:10px;padding:16px 18px;margin-bottom:20px}
+  code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}th{color:var(--dim)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:10px;background:#1f3a5f;color:var(--acc);font-size:12px;margin-right:5px}
+</style></head><body>
+<h1>可复用代码库 · 从《背包地牢》逆向提炼</h1>
+<div class="sub">这里不是"复刻游戏"，而是把游戏里<b>能拿到别的项目直接用的算法</b>抽成 7 个独立模块。每个 DEMO 喂的都是<b>真实游戏数据</b>——536 条真实物品定义、真实存档坐标、真实 seed。</div>
+
+<div class="banner">
+<b>一句话说清这套东西的价值</b><br>
+你把 <code>lib/shape.js</code> 和 <code>lib/grid.js</code> 复制到任何网格项目里，喂它自己的物品表和坐标，立刻获得"字符画定义形状 + 旋转 + 连通分组 + 外轮廓球道 + buff 接线"这一整套能力。<b>数据是可换的，算法是通用的。</b>
+</div>
+
+<h2>四个可交互 DEMO（双击即开，无需安装）</h2>
+
+<a class="card" href="demo_shape.html"><div class="t"><span>①</span>字符画形状解析器</div>
+<div class="d">选真实物品（探险者背包/狂暴之剑/龙牙/血石…），改字符画、点旋转，看触发点怎么"吸附"到格子边、边号怎么跟着转。</div>
+<div class="m">lib/shape.js · 真实数据：536 条物品定义</div></a>
+
+<a class="card" href="demo_grid.html"><div class="t"><span>②</span>网格布局引擎（分层 + 并查集 + 球道）</div>
+<div class="d">加载真实存档的 3 背包 + 7 武器。看武器怎么嵌在背包格子上、背包怎么连成组、球道怎么沿外缘生成；点按钮把背包挪开，球道一分为二。</div>
+<div class="m">lib/grid.js · 真实数据：存档 bags/items 坐标</div></a>
+
+<a class="card" href="demo_rng_save.html"><div class="t"><span>③</span>种子随机 + 存档校验</div>
+<div class="d">用真实 seed <code>nvCNzRiF</code> 抽两次商店商品证明复现；把真实存档 gzip+base64 打包，改一个字节看 SHA256 立刻对不上。</div>
+<div class="m">lib/rng.js + lib/save.js · 真实 seed 与存档</div></a>
+
+<a class="card" href="demo_battle.html"><div class="t"><span>④</span>事件总线 + 数值结算</div>
+<div class="d">事件总线/状态机单步演示；右边用真实存档的武器 buff 拓扑算一次伤害，拖动飞升/挑战倍率看拆解公式，复现并验证一个浮点边界 bug 的修复。</div>
+<div class="m">lib/events.js + lib/damage.js · 真实 buff 拓扑</div></a>
+
+<h2>七个模块速查</h2>
+<table><thead><tr><th>模块</th><th>解决什么</th><th>用在哪</th></tr></thead><tbody>
+<tr><td><code>shape.js</code></td><td>字符画 → 网格坐标/触发点/旋转</td><td>背包物品、塔防占地、拼图块、建筑蓝图</td></tr>
+<tr><td><code>grid.js</code></td><td>分层占位、连通分组、外轮廓、buff 接线</td><td>任何"容器 + 容器内摆放"结构</td></tr>
+<tr><td><code>rng.js</code></td><td>确定性随机（Mulberry32）</td><td>Roguelike 复现、回放、联机同步、测试</td></tr>
+<tr><td><code>events.js</code></td><td>事件总线 + 状态机</td><td>模块解耦、战斗/任务/交易流程</td></tr>
+<tr><td><code>damage.js</code></td><td>状态容器 + 伤害管线 + buff 包</td><td>任何 RPG 数值结算</td></tr>
+<tr><td><code>save.js</code></td><td>gzip+base64 封包 + SHA256 校验</td><td>本地存档防手改</td></tr>
+<tr><td><code>data.js</code></td><td>真实数据加载/查询</td><td>DEMO 与业务逻辑之间的一层适配</td></tr>
+</tbody></table>
+
+<h2>怎么用 / 怎么验证</h2>
+<div class="card" style="cursor:default">
+<div><span class="pill">零依赖</span><span class="pill">浏览器 + Node 双跑</span><span class="pill">真实数据案例</span></div>
+<p style="margin:10px 0 0">每个 <code>lib/*.js</code> 都是 UMD 包装：浏览器里 <code>&lt;script&gt;</code> 引入变成全局对象（如 <code>ShapeKit</code>），Node 里 <code>require()</code> 直接返回模块。不需要打包、不需要 npm install。</p>
+<p>跑全链路自测：<code>node reusable/selftest.js</code> → 22/22 通过（含真实存档封包往返、篡改检测、真实 seed 复现）。</p>
+<p>数据怎么来的：<code>node extract_real_data.js</code> 会从 <code>reverse_fmt/</code> 重新抽取 536 条物品定义 + 真实存档快照，覆盖 <code>case_data/</code>。</p>
+</div>
+</body></html>

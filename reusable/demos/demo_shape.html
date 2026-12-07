@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>通用模块 1 · 字符画形状解析器 | 背包地牢真实数据</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--hot:#f0883e;--pur:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;color:var(--acc)}
+  .sub{color:var(--dim);margin-bottom:14px}.wrap{display:grid;grid-template-columns:340px 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  summary{cursor:pointer;font-weight:600;color:var(--acc)}
+  select,button,textarea{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit}
+  select{width:100%;margin-bottom:8px}button{cursor:pointer;margin-right:6px}button:hover{border-color:var(--acc)}
+  textarea{width:100%;height:130px;font:15px/1.5 monospace;margin-top:8px}
+  .grid{display:grid;gap:3px;margin-top:10px}.cell{width:34px;height:34px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:18px;background:#0d1117}
+  .cell.fill{background:#1f3a5f;border-color:var(--acc)}
+  .trig{outline:2px solid var(--hot);outline-offset:-2px}.buff{outline:2px solid var(--pur);outline-offset:-2px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ok)}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:300px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#1f3a5f;color:var(--acc);font-size:12px;margin-right:6px}
+</style></head><body>
+<h1>通用模块 1 · 字符画形状解析器</h1>
+<div class="sub">同一份代码，读的是<b>背包地牢真实的 536 条物品定义</b>。改字符画 → 立刻看到格子和触发点怎么变。</div>
+
+<details><summary>【学什么】这个模块解决什么问题</summary>
+<p>任何"一个东西在网格上占哪几格、哪条边上能触发"的需求，都可以用几行字符描述：<code>▣</code>占格、<code>◉/◆</code>触发、<code>☆◇○</code>buff点。</p>
+<p>策划改几行字符就能改形状，不用碰代码。模块把它转成坐标，并支持旋转——旋转时<b>触发点贴的"边"也要跟着转</b>，这是最容易错的地方（本模块用 <code>side = (side + rotation) % 4</code>）。</p>
+<p>真实源码：<code>containerResize-D1RrDUGu.js:100528 parseShapePattern</code> / <code>:100825 rotateCell</code></p>
+</details>
+<details><summary>【怎么玩】三步上手</summary>
+<ol><li>左边下拉选一个真实物品（有背包、武器、护甲、媒介等）。</li>
+<li>看右边网格：<b>蓝色</b>=占位格，<b>橙框</b>=触发点，<b>紫框</b>=buff点。</li>
+<li>点旋转按钮，或直接在文本框改字符画（支持 <code>▣ ◉ ◆ ☆ ◇ ○</code>）。</li></ol>
+</details>
+<details><summary>【代码在哪】提炼自哪几行 / 怎么复用</summary>
+<pre>reusable/lib/shape.js  ← 从 reverse_fmt/containerResize-D1RrDUGu.js:100528 提炼
+  parse(pattern)        字符画 → {cells, triggers, buffPoints}
+  rotate(geom, r)       旋转含 side 修正
+  geometry(pat,r,x,y)   一步到位：解析+旋转+平移
+  abs(geom,x,y)         相对坐标 → 绝对坐标
+
+移植到别的项目：只依赖 GLYPHS 字符表，无外部引用。
+想要新符号（如 ▲ 陷阱）→ 在 GLYPHS 加一项即可。</pre>
+</details>
+
+<div class="wrap">
+  <div class="card">
+    <h2>选一个真实物品</h2>
+    <select id="itemSel"></select>
+    <div class="row"><button data-r="0">0°</button><button data-r="1">90°</button><button data-r="2">180°</button><button data-r="3">270°</button></div>
+    <div>当前旋转：<span class="tag" id="rotTag">0</span></div>
+    <h2 style="margin-top:14px">字符画（可编辑）</h2>
+    <textarea id="pat"></textarea>
+    <div class="sub" id="srcInfo" style="margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <h2>解析结果</h2>
+    <div id="gridBox"></div>
+    <h2 style="margin-top:16px">结构化数据</h2>
+    <pre id="out"></pre>
+  </div>
+</div>
+
+<script src="../case_data/real_items.js"></script>
+<script src="../lib/shape.js"></script>
+<script src="../lib/data.js"></script>
+<script>
+(function(){
+  const db = DataKit.fromGlobals();
+  // 挑形状有代表性的真实物品
+  const picks = ["starter_bag","valor_pack","arcane_pocket","frenzy_sword","torch","dragon_fang","reverse_scale_spaulder","blood_stone","blood_orb"];
+  const sel = document.getElementById("itemSel");
+  for (const id of picks) { const it = db.item(id); if (it) { const o=document.createElement("option"); o.value=id; o.textContent=id+"  ·  "+it.name; sel.appendChild(o); } }
+  let rot = 0;
+  const patBox = document.getElementById("pat");
+  function show(){
+    const id = sel.value, def = db.item(id);
+    const pat = patBox.value;
+    const g = Shape.parse(pat);
+    const r = Shape.rotate(g, rot);
+    document.getElementById("rotTag").textContent = rot*90+"°";
+    document.getElementById("srcInfo").innerHTML = '来源：真实物品 <code>'+id+'</code> · rarity=<code>'+(def&&def.rarity||"-")+'</code> · 描述：'+(def&&def.description||"无");
+    // 画网格
+    const maxX = Math.max(r.width, ...r.cells.map(c=>c.x+1), ...r.triggers.map(c=>c.x+1), ...r.buffPoints.map(c=>c.x+1), 1);
+    const cells = new Map(r.cells.map(c=>[c.x+","+c.y, c]));
+    const trig = new Map(r.triggers.map(c=>[c.x+","+c.y, c]));
+    const buff = new Map(r.buffPoints.map(c=>[c.x+","+c.y, c]));
+    let html = '<div class="grid" style="grid-template-columns:repeat('+maxX+',34px)">';
+    for (let y=0;y<r.height;y++) for (let x=0;x<maxX;x++){
+      const k=x+","+y, isCell=cells.has(k), t=trig.get(k), b=buff.get(k);
+      let ch="·", cls="cell";
+      if(isCell){cls+=" fill"; ch="▣";}
+      if(b){cls+=" buff"; ch=b.buffType==="star"?"☆":b.buffType==="diamondBuff"?"◇":"○";}
+      if(t){cls+=" trig"; ch=t.type==="circle"?"◉":"◆";}
+      const title = t ? ("触发点 side="+t.side) : b ? ("buff点 "+b.buffType) : isCell?"占位格":"空";
+      html += '<div class="'+cls+'" title="'+title+'">'+ch+'</div>';
+    }
+    html += '</div>';
+    document.getElementById("gridBox").innerHTML = html;
+    document.getElementById("out").textContent = JSON.stringify({pattern:pat, rotation:rot, ...r}, null, 2);
+  }
+  sel.onchange = ()=>{ rot=0; patBox.value = db.item(sel.value).shapePattern; show(); };
+  document.querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>{rot=Number(b.dataset.r);show();});
+  patBox.oninput = show;
+  sel.onchange();
+})();
+</script>
+</body></html>

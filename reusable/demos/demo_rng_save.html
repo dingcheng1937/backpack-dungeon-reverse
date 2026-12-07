@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>通用模块 3·4 · 种子随机 + 存档校验 | 背包地牢真实数据</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--hot:#f0883e;--red:#f85149}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;color:var(--acc)}
+  .sub{color:var(--dim);margin-bottom:14px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  summary{cursor:pointer;font-weight:600;color:var(--acc)}button{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer;font:inherit;margin-right:6px}
+  button:hover{border-color:var(--acc)}input{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit;width:150px}
+  code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ok)}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:230px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#1f3a5f;color:var(--acc);font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)}.bad{color:var(--red)}.hash{font:11px monospace;word-break:break-all;color:var(--dim)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:5px;text-align:left}th{color:var(--dim)}
+</style></head><body>
+<h1>通用模块 3·4 · 确定性随机 + 存档校验</h1>
+<div class="sub">两个"看不见但至关重要"的通用件。左边用<b>真实 seed <code id="seedShow"></code></b>证明同一局可复现；右边把<b>真实存档</b>打包压缩、改一个字节看哈希崩掉。</div>
+
+<details><summary>【学什么】为什么这两个模块值得单独拎出来</summary>
+<p><b>种子随机</b>：Roguelike 的存档只存种子，不存"第几层的第三个怪掉什么"。重开同种子 → 全流程一模一样。游戏真实用的是 Mulberry32 + 字符串哈希（<code>containerResize:102171</code>），本模块逐行照搬。</p>
+<p><b>存档校验</b>：JSON → gzip → base64 → 附带 SHA256。玩家手改存档，改一个字符整串哈希就变，读档时校验失败。注意它防的是"手改"，不是专业破解（密钥在客户端就不算安全）。</p>
+<p><b>关键区别</b>：随机数必须是"确定性的伪随机"，绝不能用 <code>Math.random</code>；否则种子复现、回放、测试全废。</p>
+</details>
+<details><summary>【代码在哪】</summary>
+<pre>reusable/lib/rng.js   ← containerResize-D1RrDUGu.js:102171 SeededRandom
+  new RNG(seed) / next / nextInt / chance / choice / shuffle / sample / weighted / fork
+  at(seed,n)  无状态版：给定序号直接算，不怕别人插队消耗
+
+reusable/lib/save.js  ← SavesDir/gameSave_saveData.json + save.json 的格式
+  SaveCodec.pack/unpack + browserAdapter（CompressionStream + WebCrypto）
+  节点侧用 nodeAdapter（zlib + crypto），同一封包格式</pre>
+</details>
+
+<div class="cols">
+  <div class="card">
+    <h2>① 种子复现实验</h2>
+    <div class="row">seed: <input id="seedIn"><button id="btnRoll">重新抽 8 个商品</button></div>
+    <div id="rngOut"></div>
+    <table><thead><tr><th>商品</th><th>第1次</th><th>第2次</th></tr></thead><tbody id="cmp"></tbody></table>
+    <div class="sub" id="rngNote"></div>
+  </div>
+  <div class="card">
+    <h2>② 存档封包 + 篡改检测</h2>
+    <div class="row"><button id="btnPack">打包真实存档</button><button id="btnTamper">篡改 1 个字符</button><button id="btnRestore">恢复正确</button></div>
+    <div id="saveOut"></div>
+    <div class="hash" id="hashOut"></div>
+    <pre id="packetOut"></pre>
+  </div>
+</div>
+
+<script src="../case_data/real_save.js"></script>
+<script src="../lib/rng.js"></script>
+<script src="../lib/save.js"></script>
+<script>
+(function(){
+  const SAVE = REAL_SAVE;
+  document.getElementById("seedShow").textContent = SAVE.seed;
+  document.getElementById("seedIn").value = SAVE.seed;
+  const codec = new SaveKit.SaveCodec(SaveKit.browserAdapter);
+  let packet=null, view=null;
+
+  function rollShop(){
+    const seed=document.getElementById("seedIn").value || SAVE.seed;
+    const ids=SAVE.shopItems.map(s=>s.id);
+    const a=new RNGKit.RNG(seed).shuffle(ids);
+    const b=new RNGKit.RNG(seed).shuffle(ids);
+    document.getElementById("cmp").innerHTML=a.map((id,i)=>'<tr><td>'+i+'</td><td>'+id+'</td><td class="'+(id===b[i]?'ok':'bad')+'">'+b[i]+'</td></tr>').join("");
+    const same=a.join()===b.join();
+    document.getElementById("rngNote").innerHTML = same
+      ? '<span class="ok">✓ 两次结果完全一致</span> — 这就是"只存种子就能复现整局"的原理。换一个 seed 再抽，商品顺序会变。'
+      : '<span class="bad">✗ 不一致</span>';
+    const r=new RNGKit.RNG(seed);
+    document.getElementById("rngOut").innerHTML='<span class="tag">前5个随机</span>'+Array.from({length:5},()=>r.next().toFixed(4)).join(" &nbsp; ");
+  }
+  document.getElementById("btnRoll").onclick=rollShop;
+  rollShop();
+
+  async function showPacket(){
+    document.getElementById("hashOut").innerHTML='SHA256: <span class="hash">'+packet.sha256+'</span>';
+    document.getElementById("packetOut").textContent=JSON.stringify({v:packet.v,payload:packet.payload.slice(0,90)+"…（共"+packet.payload.length+"字符）",sha256:packet.sha256},null,2);
+  }
+  async function doPack(){
+    packet=await codec.pack(SAVE);
+    const res=await codec.unpack(packet);
+    document.getElementById("saveOut").innerHTML='<span class="tag ok">原始存档校验通过</span> seed='+res.data.seed+' · 商品 '+res.data.shopItems.length+' 个 · 背包 '+res.data.bags.length+' 个';
+    await showPacket();
+  }
+  document.getElementById("btnPack").onclick=doPack;
+  document.getElementById("btnTamper").onclick=async()=>{
+    if(!packet){await doPack();}
+    const p={...packet,payload:packet.payload.slice(0,-4)+"AAAA"};
+    const res=await codec.unpack(p);
+    document.getElementById("saveOut").innerHTML='<span class="tag bad">✗ 校验失败</span> '+res.reason;
+    document.getElementById("hashOut").innerHTML='实际哈希: <span class="hash">'+res.actual+'</span><br>期望哈希: <span class="hash">'+res.expected+'</span>';
+  };
+  document.getElementById("btnRestore").onclick=async()=>{if(!packet)await doPack();else{const res=await codec.unpack(packet);document.getElementById("saveOut").innerHTML='<span class="tag ok">✓ 校验通过</span> seed='+res.data.seed;await showPacket();}};
+  doPack();
+})();
+</script>
+</body></html>
