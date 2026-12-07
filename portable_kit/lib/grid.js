@@ -3,16 +3,18 @@
  *
  * 解决什么问题：
  *   1) 占位/碰撞：一个物品旋转后占哪些格，能不能放这里
- *   2) 连通分组：相邻的块用并查集合并成一组
+ *   2) 连通分组：相邻的块用并查集合并成一组（按左上角稳定排序）
  *   3) 外轮廓：沿格子外缘走一圈，得到一条闭合边序列（球道/描边/巡逻路线）
- *   4) buff 接线：某些点会给"和它接触的格子上的物品"加效果
+ *   4) buff 接线与 O(1) 触发查找表
+ *   5) 球位 5 级平滑保持（挪动布局后不乱跳）
  *
  * 来源：背包地牢 reverse_fmt/index-BMaoztIh.js:64633 findConnectedBagGroups、
- *       :64731 calculateOuterContour、:64882 resolveBallTrackAfterBagsChange
- * 提炼改动：把"背包专属"抽象成任意带 {uid, cells:[{x,y}]} 的对象，
- *           getCells 由调用方注入；不引用任何游戏数据表。
+ *       :64731 calculateOuterContour、:64804 findClosestEdgeIndexOnTrack、
+ *       :64882 resolveBallTrackAfterBagsChange、:73921 cachedTriggerLookup
+ * 提炼改动：抽象成任意带 {uid, cells:[{x,y}]} 的对象；修复边 uid 归属与
+ *           5 级平滑跟随顺序；补充 LayeredGrid.removeBase/removeTop/isBaseEmpty。
  *
- * 边 side 约定：0=上 1=右 2=下 3=左（与游戏一致）
+ * 边 side 约定（顺时针，与游戏一致）：0=上 1=右 2=下 3=左
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
@@ -23,18 +25,66 @@
 
   const key = (x, y) => `${x},${y}`;
 
+  // 边中点坐标（格子单位，y 轴向下递增）
+  function edgeMidpoint(e) {
+    if (!e) return { x: 0, y: 0 };
+    if (e.side === 0) return { x: e.x + 0.5, y: e.y };
+    if (e.side === 1) return { x: e.x + 1, y: e.y + 0.5 };
+    if (e.side === 2) return { x: e.x + 0.5, y: e.y + 1 };
+    if (e.side === 3) return { x: e.x, y: e.y + 0.5 };
+    return { x: e.x + 0.5, y: e.y + 0.5 };
+  }
+
+  function distSq(a, b) {
+    const dx = a.x - b.x, dy = a.y - b.y;
+    return dx * dx + dy * dy;
+  }
+
+  function closestEdgeOnTrack(track, point) {
+    if (!track || !track.length) return { index: 0, dist: Infinity };
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < track.length; i++) {
+      const d = distSq(edgeMidpoint(track[i]), point);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return { index: best, dist: bestD };
+  }
+
   // ---------- 1. 占位表 ----------
   class Occupancy {
     constructor() { this.map = new Map(); } // "x,y" -> uid
     add(uid, cells) {
       for (const c of cells) {
         const k = key(c.x, c.y);
-        if (this.map.has(k) && this.map.get(k) !== uid) return { ok: false, reason: "被 " + this.map.get(k) + " 占用", at: k };
+        if (this.map.has(k) && this.map.get(k) !== uid) {
+          return { ok: false, reason: "被 " + this.map.get(k) + " 占用", at: k };
+        }
       }
       for (const c of cells) this.map.set(key(c.x, c.y), uid);
       return { ok: true };
     }
-    remove(uid, cells) { for (const c of cells) { const k = key(c.x, c.y); if (this.map.get(k) === uid) this.map.delete(k); } }
+    remove(uid, cells) {
+      if (cells) {
+        for (const c of cells) {
+          const k = key(c.x, c.y);
+          if (this.map.get(k) === uid) this.map.delete(k);
+        }
+      } else {
+        for (const [k, owner] of [...this.map.entries()]) {
+          if (owner === uid) this.map.delete(k);
+        }
+      }
+    }
+    cellsOf(uid) {
+      const out = [];
+      for (const [k, owner] of this.map) {
+        if (owner === uid) {
+          const [x, y] = k.split(",").map(Number);
+          out.push({ x, y });
+        }
+      }
+      return out;
+    }
     ownerOf(x, y) { return this.map.get(key(x, y)); }
     has(x, y) { return this.map.has(key(x, y)); }
     snapshot() { return new Map(this.map); }
@@ -42,9 +92,9 @@
   }
 
   // ---------- 2. 并查集连通分组 ----------
-  // items: [{uid, cells:[...]}]，相邻（上下左右）的合并成一组
+  // items: [{uid, cells:[...]}]，上下左右相邻合并成一组，按最左上角坐标稳定排序
   function connectedGroups(items) {
-    if (!items.length) return [];
+    if (!items || !items.length) return [];
     const parent = new Map();
     const cellOwner = new Map();
     for (const it of items) parent.set(it.uid, it.uid);
@@ -71,13 +121,22 @@
       if (!groups.has(root)) groups.set(root, []);
       groups.get(root).push(it);
     }
-    return [...groups.values()];
+    const topLeftOf = (g) => {
+      let minY = Infinity, minX = Infinity;
+      for (const it of g) for (const c of it.cells) {
+        if (c.y < minY || (c.y === minY && c.x < minX)) { minY = c.y; minX = c.x; }
+      }
+      return { x: minX, y: minY };
+    };
+    return [...groups.values()].sort((a, b) => {
+      const ta = topLeftOf(a), tb = topLeftOf(b);
+      return ta.y !== tb.y ? ta.y - tb.y : ta.x - tb.x;
+    });
   }
 
   // ---------- 3. 外轮廓跟踪 ----------
-  // 输入一个格子集合，返回闭合的边序列 [{x,y,side}]。
-  // 算法就是"贴着墙走"：沿当前朝向走，右手摸墙就右转、前方空了就右转，直到回到起点。
-  // 完全照搬游戏 calculateOuterContour（index:64731），只是不再依赖 bag/availableCells。
+  // 输入格子集合，返回闭合的边序列 [{x,y,side}]，每条边的 (x,y) 已是对应格子坐标。
+  // 算法：贴墙右手法则（完全对齐 index-BMaoztIh.js:64731 calculateOuterContour）。
   function outerContour(cells, maxSteps) {
     const grid = new Set(cells.map((c) => key(c.x, c.y)));
     if (grid.size === 0) return [];
@@ -126,27 +185,20 @@
     return path;
   }
 
-  // 所有连通组的外轮廓。每条边额外打上它属于哪个块（uid），
-  // 这样挪动布局后球才能按 uid 认回自己原来在哪条边上。
+  // 所有连通组的外轮廓。每条边的 (e.x, e.y) 已是所属格子，直接反查 uid。
   function allTracks(items) {
     return connectedGroups(items).map((g) => {
       const cells = g.flatMap((it) => it.cells);
       const owner = new Map();
       for (const it of g) for (const c of it.cells) owner.set(key(c.x, c.y), it.uid);
-      return outerContour(cells).map((e) => {
-        let cell;
-        if (e.side === 0) cell = [e.x, e.y];          // 上边 → 该格
-        else if (e.side === 1) cell = [e.x - 1, e.y]; // 右边 → 左邻格
-        else if (e.side === 2) cell = [e.x - 1, e.y - 1]; // 下边 → 左上格
-        else cell = [e.x, e.y - 1];                   // 左边 → 上邻格
-        return { ...e, uid: owner.get(key(cell[0], cell[1])) || null };
-      });
+      return outerContour(cells).map((e) => ({
+        ...e,
+        uid: owner.get(key(e.x, e.y)) || null,
+      }));
     });
   }
 
-  // ---------- 4. buff 接线拓扑 ----------
-  // points: [{ownerUid, x, y, buffType}]，格子上站着谁由 occupancy 决定。
-  // 返回 { [目标uid]: { [buffType]: 数量 } }，即"谁给谁加什么、加多少"。
+  // ---------- 4. buff 接线拓扑与 O(1) 触发查找表 ----------
   function buffTopology(points, occupancy) {
     const links = {};
     for (const p of points) {
@@ -158,23 +210,45 @@
     return links;
   }
 
+  // O(1) 边→触发点索引表（对应 BattleManager.cachedTriggerLookup @73921）
+  // entries: [{ uid, triggers: [{x, y, side, type}], ... }]
+  function buildTriggerLookup(entries) {
+    const map = new Map();
+    for (const item of entries || []) {
+      for (const trigger of item.triggers || []) {
+        const k = `${trigger.x},${trigger.y},${trigger.side}`;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push({ item, trigger });
+      }
+    }
+    return map;
+  }
+
   // ---------- 4.5 分层网格（背包地牢的核心机制） ----------
-  // 真实存档里，武器和背包共享同一批格子却不冲突——因为它们是两层：
-  //   底层 base：背包 → 决定外轮廓（球的跑道）
-  //   上层 top ：武器/遗物嵌在背包格子上 → 决定谁被球触发、谁吃 buff
-  // 任何"容器 + 容器内可摆放物"的结构（背包/插槽/棋盘/机架）都能这么用。
   class LayeredGrid {
     constructor() {
-      this.base = new Occupancy(); // 容器层
-      this.top = new Occupancy();  // 内容层
+      this.base = new Occupancy(); // 容器层（背包）
+      this.top = new Occupancy();  // 内容层（武器/饰品）
     }
     addBase(uid, cells) { return this.base.add(uid, cells); }
+    removeBase(uid, cells) {
+      if (!this.isBaseEmpty(uid)) return { ok: false, reason: "底层容器非空，无法移除" };
+      this.base.remove(uid, cells);
+      return { ok: true };
+    }
+    isBaseEmpty(uid) {
+      for (const c of this.base.cellsOf(uid)) {
+        if (this.top.has(c.x, c.y)) return false;
+      }
+      return true;
+    }
     addTop(uid, cells) {
-      // 上层内容必须落在某个底层格子里，且上层之间不能重叠
-      for (const c of cells) if (!this.base.has(c.x, c.y)) return { ok: false, reason: `(${c.x},${c.y}) 不在任何容器内` };
+      for (const c of cells) {
+        if (!this.base.has(c.x, c.y)) return { ok: false, reason: `(${c.x},${c.y}) 不在任何容器内` };
+      }
       return this.top.add(uid, cells);
     }
-    // 只由底层决定球道：先把"格子→uid"反查成"uid→格子列表"
+    removeTop(uid, cells) { this.top.remove(uid, cells); return { ok: true }; }
     tracks() {
       const byUid = new Map();
       for (const [k, uid] of this.base.map) {
@@ -184,36 +258,94 @@
       }
       return allTracks([...byUid].map(([uid, cells]) => ({ uid, cells })));
     }
-    // buff 点所在格子站着的上层物品
     buffLinks(points) { return buffTopology(points, this.top); }
   }
 
-  // ---------- 5. 球的位置在布局变化后如何保持 ----------
-  // 挪动物品后球不该瞬移回起点。策略：优先认 uid；认不出找同边；再找最近边。
-  function resolveTrackPosition(oldTrack, newTracks, index, edgeIndex) {
-    if (!newTracks.length) return { trackIndex: 0, edgeIndex: 0 };
-    const oldEdge = oldTrack && oldTrack[index] && oldTrack[index][edgeIndex];
+  // ---------- 5. 球道 5 级平滑保持（对齐 resolveBallTrackAfterBagsChange @64882） ----------
+  function resolveTrackPosition(oldTracks, newTracks, index, edgeIndex) {
+    if (!newTracks || !newTracks.length) return { trackIndex: 0, edgeIndex: 0 };
+    const oldTrack = oldTracks && oldTracks[index];
+    const safeIdx = oldTrack && oldTrack.length ? Math.min(Math.max(0, edgeIndex || 0), oldTrack.length - 1) : 0;
+    const oldEdge = oldTrack && oldTrack[safeIdx];
     if (!oldEdge) return { trackIndex: 0, edgeIndex: 0 };
-    // 同 uid 的边在哪个轨道上
+
+    const oldPoint = edgeMidpoint(oldEdge);
+    const oldUids = new Set(oldTrack.map((e) => e.uid).filter(Boolean));
+    const oldCells = new Set(oldTrack.map((e) => key(e.x, e.y)));
+    const newUidSets = newTracks.map((tr) => new Set(tr.map((e) => e.uid).filter(Boolean)));
+
+    // 1) 同 uid 且完全同坐标同边：布局未动或局部无影响时保持原地不跳边
     for (let ti = 0; ti < newTracks.length; ti++) {
-      const ei = newTracks[ti].findIndex((e) => e.uid === oldEdge.uid);
+      const ei = newTracks[ti].findIndex(
+        (e) => e.x === oldEdge.x && e.y === oldEdge.y && e.side === oldEdge.side && e.uid === oldEdge.uid
+      );
       if (ei >= 0) return { trackIndex: ti, edgeIndex: ei };
     }
-    // 退化：坐标+朝向相同的边
-    for (let ti = 0; ti < newTracks.length; ti++) {
-      const ei = newTracks[ti].findIndex((e) => e.x === oldEdge.x && e.y === oldEdge.y && e.side === oldEdge.side);
-      if (ei >= 0) return { trackIndex: ti, edgeIndex: ei };
+
+    // 2) 同 uid 集合的岛仍在：在该岛内找离旧边中点最近的边
+    if (oldUids.size > 0) {
+      const exactGroupIdx = newUidSets.findIndex((s) => {
+        if (s.size !== oldUids.size) return false;
+        for (const u of oldUids) if (!s.has(u)) return false;
+        return true;
+      });
+      if (exactGroupIdx >= 0 && newTracks[exactGroupIdx].length) {
+        return { trackIndex: exactGroupIdx, edgeIndex: closestEdgeOnTrack(newTracks[exactGroupIdx], oldPoint).index };
+      }
+
+      // 3) 岛被合并或拆分：找包含全部旧 uid 的最小岛；否则找包含当前边 uid 的最小岛
+      let bestTi = -1, bestSize = Infinity;
+      for (let ti = 0; ti < newTracks.length; ti++) {
+        const s = newUidSets[ti];
+        let hasAll = true;
+        for (const u of oldUids) if (!s.has(u)) { hasAll = false; break; }
+        if (hasAll && s.size < bestSize) { bestSize = s.size; bestTi = ti; }
+      }
+      if (bestTi < 0 && oldEdge.uid) {
+        for (let ti = 0; ti < newTracks.length; ti++) {
+          const s = newUidSets[ti];
+          if (s.has(oldEdge.uid) && s.size < bestSize) { bestSize = s.size; bestTi = ti; }
+        }
+      }
+      if (bestTi >= 0 && newTracks[bestTi].length) {
+        return { trackIndex: bestTi, edgeIndex: closestEdgeOnTrack(newTracks[bestTi], oldPoint).index };
+      }
     }
-    // 再退化：离旧坐标最近的一条边
+
+    // 4) 格子重叠数最多的岛
+    let bestOverlap = 0, overlapTi = -1;
+    for (let ti = 0; ti < newTracks.length; ti++) {
+      const seen = new Set();
+      let overlap = 0;
+      for (const e of newTracks[ti]) {
+        const k = key(e.x, e.y);
+        if (!seen.has(k) && oldCells.has(k)) { seen.add(k); overlap++; }
+      }
+      if (overlap > bestOverlap) { bestOverlap = overlap; overlapTi = ti; }
+    }
+    if (bestOverlap > 0 && overlapTi >= 0) {
+      return { trackIndex: overlapTi, edgeIndex: closestEdgeOnTrack(newTracks[overlapTi], oldPoint).index };
+    }
+
+    // 5) 全局兜底：所有轨道里离旧中点最近的一条边
     let best = { trackIndex: 0, edgeIndex: 0, dist: Infinity };
     for (let ti = 0; ti < newTracks.length; ti++) {
-      newTracks[ti].forEach((e, ei) => {
-        const d = Math.abs(e.x - oldEdge.x) + Math.abs(e.y - oldEdge.y);
-        if (d < best.dist) best = { trackIndex: ti, edgeIndex: ei, dist: d };
-      });
+      const c = closestEdgeOnTrack(newTracks[ti], oldPoint);
+      if (c.dist < best.dist) best = { trackIndex: ti, edgeIndex: c.index, dist: c.dist };
     }
     return { trackIndex: best.trackIndex, edgeIndex: best.edgeIndex };
   }
 
-  return { key, Occupancy, LayeredGrid, connectedGroups, outerContour, allTracks, buffTopology, resolveTrackPosition };
+  return {
+    key,
+    edgeMidpoint,
+    Occupancy,
+    LayeredGrid,
+    connectedGroups,
+    outerContour,
+    allTracks,
+    buffTopology,
+    buildTriggerLookup,
+    resolveTrackPosition,
+  };
 });

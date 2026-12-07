@@ -8,7 +8,8 @@
  *
  * 来源：背包地牢 BattleManager 开战时合并倍率（index:73094 起）、
  *       buff 拓扑 → buffPackages、本项目 battle.js DamagePipeline 提炼
- * 提炼改动：去掉 Unit/阵营耦合，只接受普通对象；乘区名可任意扩展。
+ * 提炼改动：去掉 Unit/阵营耦合，只接受普通对象；乘区支持 0 倍率（免疫），
+ *           默认 buff 规则同时兼容 ShapeKit 的 diamondBuff/circleBuff 与简写。
  *
  * 用法：
  *   const dp = new DamagePipeline({ ascension: 1.2, challenge: 1.5 });
@@ -33,7 +34,11 @@
     }
     get(type) { return this.map.get(type) || 0; }
     canAfford(cost) { return Object.entries(cost).every(([k, v]) => this.get(k) >= v); }
-    consume(cost) { if (!this.canAfford(cost)) return false; for (const [k, v] of Object.entries(cost)) this.remove(k, v); return true; }
+    consume(cost) {
+      if (!this.canAfford(cost)) return false;
+      for (const [k, v] of Object.entries(cost)) this.remove(k, v);
+      return true;
+    }
     snapshot() { return Object.fromEntries(this.map); }
     restore(s) { this.map = new Map(Object.entries(s || {})); return this; }
   }
@@ -45,7 +50,8 @@
     }
     setMultiplier(name, value) { this.multipliers[name] = value; return this; }
     get totalMultiplier() {
-      return Object.values(this.multipliers).reduce((a, b) => a * (b || 1), 1);
+      // 使用 ?? 1 而不是 || 1，确保 0 倍率（免疫/归零）不会被静默当成 1
+      return Object.values(this.multipliers).reduce((a, b) => a * (b ?? 1), 1);
     }
     // 纯计算，不修改任何对象。返回拆解明细，方便 UI 显示"这 24 点怎么来的"
     compute(base, opts) {
@@ -59,7 +65,8 @@
       // 导致 37.5 变成 37.49999 被 round 成 37。这是真实会错的边界值。
       const amount = Math.max(0, Math.round(raw - armor + 1e-9));
       return {
-        amount, blocked: Math.min(armor, Math.round(raw)),
+        amount,
+        blocked: Math.min(armor, Math.max(0, Math.round(raw + 1e-9))),
         breakdown: {
           base, flat, critMultiplier: crit, totalMultiplier: multiply, armor,
           formula: `(${base}+${flat}) × ${crit.toFixed(2)}(暴击) × ${multiply.toFixed(2)}(乘区) - ${armor}(护甲) = ${amount}`,
@@ -69,15 +76,15 @@
   }
 
   // ---------- buff 包合成：拓扑 → 可消费的效果对象 ----------
-  // links = { targetUid: { star: 2, diamond: 1 } }
+  // links = { targetUid: { star: 2, diamondBuff: 1 } }
   // map  = { star: p => ({strength: p*1, critDamageBonus: p*25}), ... }
-  // 想加新 buff 类型，只改 map，不动拓扑和结算。
   function buildBuffPackages(links, map) {
     const rules = map || {
       star: (n) => ({ strength: n, critDamageBonus: n * 25 }),
       diamond: (n) => ({ critChance: n * 5 }),
+      diamondBuff: (n) => ({ critChance: n * 5 }),
       circleBuff: (n) => ({ mana: n }),
-      circle: () => ({}),
+      circle: (n) => ({ mana: n }),
     };
     const out = {};
     for (const [uid, counts] of Object.entries(links || {})) {
