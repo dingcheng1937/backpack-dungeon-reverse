@@ -76,8 +76,8 @@
   function show(){
     const id = sel.value, def = db.item(id);
     const pat = patBox.value;
-    const g = Shape.parse(pat);
-    const r = Shape.rotate(g, rot);
+    const g = ShapeKit.parse(pat);
+    const r = ShapeKit.rotate(g, rot);
     document.getElementById("rotTag").textContent = rot*90+"°";
     document.getElementById("srcInfo").innerHTML = '来源：真实物品 <code>'+id+'</code> · rarity=<code>'+(def&&def.rarity||"-")+'</code> · 描述：'+(def&&def.description||"无");
     // 画网格

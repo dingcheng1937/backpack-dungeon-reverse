@@ -79,10 +79,10 @@ reusable/lib/damage.js  StatusHolder / DamagePipeline / buildBuffPackages
 
   // ---- 用真实存档算 buff 拓扑 ----
   const lg=new GridKit.LayeredGrid();
-  for(const b of db.save.bags){const g=Shape.geometry(all[b.id].shapePattern,b.rotation||0,b.x,b.y);lg.addBase(b.uid,g.cells);}
-  for(const it of db.save.items){const g=Shape.geometry(all[it.id].shapePattern,it.rotation||0,it.x,it.y);lg.addTop(it.uid,g.cells);}
+  for(const b of db.save.bags){const g=ShapeKit.geometry(all[b.id].shapePattern,b.rotation||0,b.x,b.y);lg.addBase(b.uid,g.cells);}
+  for(const it of db.save.items){const g=ShapeKit.geometry(all[it.id].shapePattern,it.rotation||0,it.x,it.y);lg.addTop(it.uid,g.cells);}
   const pts=[];
-  for(const it of db.save.items){const g=Shape.geometry(all[it.id].shapePattern,it.rotation||0,it.x,it.y);for(const b of g.buffPoints)pts.push({ownerUid:it.uid,x:b.x,y:b.y,buffType:b.buffType});}
+  for(const it of db.save.items){const g=ShapeKit.geometry(all[it.id].shapePattern,it.rotation||0,it.x,it.y);for(const b of g.buffPoints)pts.push({ownerUid:it.uid,x:b.x,y:b.y,buffType:b.buffType});}
   const links=lg.buffLinks(pts);
   const packs=DamageKit.buildBuffPackages(links);
   const receivers=Object.keys(packs);

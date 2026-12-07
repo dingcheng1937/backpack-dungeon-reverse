@@ -46,16 +46,18 @@ reusable/
 
 ---
 
-## 2. 七个模块速查
+## 2. 九个模块速查
 
 | 模块 | 解决什么问题 | 典型用途 | 外部依赖 |
 |---|---|---|---|
-| `shape.js` | 字符画 → 格子/触发点/buff点 + 旋转 | 网格物品、拼图、塔防占地、建筑蓝图 | 无 |
-| `grid.js` | 分层占位、连通分组、外轮廓、buff 接线、球位保持 | 任何"容器 + 容器内摆放" | 无 |
+| `shape.js` | 字符画 → 格子/触发点/buff点 + 旋转（保留前导缩进） | 网格物品、拼图、塔防占地、建筑蓝图 | 无 |
+| `grid.js` | 分层占位、连通分组、外轮廓、5级跟边、触发查找表、非空容器检测 | 任何"容器 + 容器内摆放" | 无 |
+| `track_runner.js` | 连续轨道进度、五源加速、拐角检测、最短圈时限速 | 弹珠自动战斗、轨道巡逻、塔防路径 | 无 |
+| `craft.js` | 发现式配方、5容器扣料优先级、非空守卫、拖拽事务、并查集互斥组 | 背包合成、装备升级链、多仓库交易 | 无 |
 | `rng.js` | 同种子 → 同随机序列 | Roguelike 复现、回放、联机、测试 | 无 |
 | `events.js` | 发布订阅 + 状态机 | 模块解耦、战斗/任务/交易流程 | 无 |
-| `damage.js` | 加法/乘区分开的伤害管线 + buff 合成 | 任何 RPG 数值结算 | 无 |
-| `save.js` | JSON→gzip→base64 + SHA256 | 本地存档防手改 | 浏览器原生 API / Node zlib |
+| `damage.js` | 加法/乘区分开的伤害管线（支持 0 倍率）+ buff 合成 | 任何 RPG 数值结算 | 无 |
+| `save.js` | JSON→gzip→base64 + SHA256（含 `file://` 纯 JS 兜底） | 本地存档防手改 | 浏览器原生 API / Node zlib |
 | `data.js` | 从 JSON 查物品、还原真实实例 | DEMO 与业务逻辑的适配 | 无 |
 
 ---
@@ -174,7 +176,40 @@ const codec2 = new SaveKit.SaveCodec(SaveKit.nodeAdapter(require("zlib"), requir
 
 ---
 
-### 3.7 `data.js` —— 真实数据适配层
+### 3.7 `track_runner.js` —— 连续轨道运动器
+
+```js
+const runner = new TrackRunnerKit.TrackRunner({ track, baseSpeed: 4, minLoopTime: 0.4 });
+runner.addSpeedBoost("turn", 0.5, 0.5, now);
+const step = runner.update(dt, now);
+// step = { triggeredEdges, turnedCorners, loopCompleted, lastLoopTime, speed, progress }
+```
+
+- **来源**：`index-BMaoztIh.js:66102 BallManager`、`:73869` 拐角检测。
+- **核心亮点**：一维浮点进度 + 原地双指针压缩过期加速（零 GC）+ 最短单圈时间反推速度上限 + 单帧跨多边不漏触发。
+
+**移植到 GDScript**：放在 `_physics_process(delta)` 中推进 `progress: float`，用 `Array[Dictionary]` 存加速项并从后往前删过期项；边索引变化时 `emit_signal("edge_crossed", edge_idx)`。
+
+---
+
+### 3.8 `craft.js` —— 多容器事务合成与互斥演化组
+
+```js
+const avail = CraftKit.listAvailableRecipes(recipes, ownedItems);
+const tx = new CraftKit.CraftTransaction();
+const res = tx.begin(recipe, containers, { isContainerEmpty: (bag) => lg.isBaseEmpty(bag.uid) });
+// 落格：tx.commit()；取消：containers = tx.rollback().containers
+const { groupById } = CraftKit.buildExclusiveGroups(allItems, { type: "relic" });
+```
+
+- **来源**：`index-BMaoztIh.js:118365-118539`、`containerResize-D1RrDUGu.js:20899-20947 ItemUnionFind`。
+- **核心亮点**：发现式配方展示（持有任一原料即浮现，可合成置顶）、`storage → temporary → items → 空bags → 非空bags → relics` 优先级扣料、非空背包拦截、以及事务快照回滚。
+
+**移植到 GDScript**：`containers` 用 `Dictionary[String, Array]`，事务快照用 `duplicate(true)`，互斥组在游戏启动时算一次缓存成 `Dictionary[String, PackedStringArray]`。
+
+---
+
+### 3.9 `data.js` —— 真实数据适配层
 
 把 `case_data/*.json` 包成可查询对象：`db.item(id)`、`db.byType(type)`、`db.instances()`、`db.geometryOf(inst, ShapeKit)`。
 这层不是通用算法，是 DEMO 专用适配；移植到自己的项目时**换掉它**，直接读自己的数据表即可。

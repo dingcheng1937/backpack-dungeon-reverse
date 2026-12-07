@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>通用模块 8 · 多容器事务合成与互斥组 | 背包地牢真实配方</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--hot:#f0883e;--red:#f85149;--pur:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;color:var(--acc)}
+  .sub{color:var(--dim);margin-bottom:14px}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  summary{cursor:pointer;font-weight:600;color:var(--acc)}button{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:5px 10px;cursor:pointer;font:inherit;margin:0 6px 6px 0}
+  button:hover{border-color:var(--acc)}button.ok{border-color:var(--ok);color:var(--ok)}button.bad{border-color:var(--red);color:var(--red)}
+  code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ok)}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:220px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#1f3a5f;color:var(--acc);font-size:12px;margin:0 5px 5px 0}
+  .tag.ready{background:#193b24;color:var(--ok)}.tag.warn{background:#3d1f1f;color:var(--red)}
+  .rec{border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px;background:#0d1117}
+  .rec.ready{border-color:var(--ok)}
+  .msg{padding:8px 10px;border-radius:6px;margin:8px 0;background:#111824;border-left:3px solid var(--acc)}
+  .msg.err{border-left-color:var(--red);color:#ffa198}.msg.ok{border-left-color:var(--ok);color:#7ee787}
+</style></head><body>
+<h1>通用模块 8 · 多容器事务合成与互斥演化组</h1>
+<div class="sub">直接读取《背包地牢》<b>536 条真实物品表中的全部真实 <code>recipe</code> 与遗物演化链</b>，演示“发现式配方 + 5 容器扣料优先级 + 非空背包拦截 + 拖拽事务回滚 + 并查集互斥组”。</div>
+
+<details><summary>【学什么】为什么真实合成系统不是简单扣库存？</summary>
+<p><b>① 发现式配方列表</b>：只要拥有任一原料即浮现，齐料配方自动置顶（<code>index:118430 getAvailableCraftRecipes</code>）。</p>
+<p><b>② 5 容器智能优先级</b>：优先烧 <code>storage(0) → temporary(1) → items(2) → 空 bags(3) → 非空 bags(4) → relics(5)</code>，尽量不拆玩家摆好的阵型（<code>index:118365</code>）。</p>
+<p><b>③ 非空背包守卫</b>：若合成要消耗背包且其内仍有武器，返回 <code>CONTAINER_NOT_EMPTY</code> 拒绝扣料（<code>index:118498</code>）。</p>
+<p><b>④ 拖拽事务</b>：左键拖出产物时先 <code>begin()</code> 预扣，放进格子调 <code>commit()</code>，放不下则 <code>rollback()</code> 一键复原。</p>
+<p><b>⑤ 并查集互斥组</b>：<code>buildExclusiveGroups()</code> 自动把同源升级遗物归组，商店刷新防重复（<code>containerResize:20899</code>）。</p>
+</details>
+<details><summary>【怎么玩】动手试</summary>
+<ol><li>切换“模拟背包里有武器”开关，再对需要消耗背包的配方点 <b>开始合成（预扣）</b>，观察非空拦截效果。</li>
+<li>对任意可合成配方点 <b>开始合成（预扣）</b> → 看右侧哪个容器的材料被优先扣掉 → 再点 <b>模拟落格（提交）</b> 或 <b>取消拖拽（回滚）</b>。</li>
+<li>下方展示从真实 <code>RelicItems</code> 算出的全部互斥遗物演化组。</li></ol>
+</details>
+<details><summary>【代码在哪】</summary>
+<pre>reusable/lib/craft.js ← index-BMaoztIh.js:118365-118539 + containerResize-D1RrDUGu.js:20899-20947
+  listAvailableRecipes()  发现式配方过滤与置顶
+  consumeMaterials()      5 容器优先级 + 非空守卫 + 原子扣料
+  CraftTransaction        begin() / commit() / rollback()
+  buildExclusiveGroups()  并查集互斥演化组</pre>
+</details>
+
+<div class="cols">
+  <div>
+    <div class="card">
+      <h2>① 发现式配方列表（来自真实物品表）</h2>
+      <div id="txBar"></div>
+      <div id="msg" class="msg">请选择下方任一绿框可合成配方，测试事务扣料与回滚。</div>
+      <div id="recipeList"></div>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>② 当前 5 个容器状态</h2>
+      <div>
+        <button id="btnToggleBag">背包内状态：有武器（会触发拦截）</button>
+        <button id="btnAddDup">往暂存区加一份同名原料</button>
+        <button id="btnReset">重置示例容器</button>
+      </div>
+      <pre id="containerView"></pre>
+    </div>
+    <div class="card">
+      <h2>③ 真实遗物互斥演化组（并查集自动计算）</h2>
+      <div id="groupStats"></div>
+      <pre id="groupView"></pre>
+    </div>
+  </div>
+</div>
+
+<script src="../case_data/real_items.js"></script>
+<script src="../lib/data.js"></script>
+<script src="../lib/craft.js"></script>
+<script>
+(function(){
+  const db = DataKit.fromGlobals();
+  const all = db.all;
+  const realRecipes = Object.values(all)
+    .filter(d => Array.isArray(d.recipe) && d.recipe.length > 0 && d.recipe.every(id => !!all[id]))
+    .map(d => ({ resultId: d.id, name: d.name, type: d.type, ingredients: d.recipe }));
+
+  // 挑一条含 bag 原料的真实配方和两条普通武器/饰品配方构造开局场景
+  const bagRecipe = realRecipes.find(r => r.ingredients.some(id => all[id]?.type === "bag")) || realRecipes[0];
+  const weaponRecipe = realRecipes.find(r => r.resultId === "heavy_greatsword") || realRecipes[1];
+
+  let uidN = 0;
+  const mk = (id, x, y) => ({ uid: `${id}_${++uidN}`, id, name: all[id]?.name || id, x: x || 0, y: y || 0 });
+
+  let bagHasItems = true;
+  let containers = null;
+  const tx = new CraftKit.CraftTransaction();
+
+  function reset(){
+    if(tx.isActive) tx.rollback();
+    uidN = 0;
+    bagHasItems = true;
+    containers = { storage: [], temporary: [], items: [], bags: [], relics: [] };
+    for(const id of bagRecipe.ingredients){
+      if(all[id].type === "bag") containers.bags.push(mk(id, 1, 1));
+      else containers.items.push(mk(id, 2, 1));
+    }
+    for(const id of weaponRecipe.ingredients){
+      containers.items.push(mk(id, 3, 2));
+    }
+    setMsg(`已加载 ${realRecipes.length} 条真实配方，并预置 [${bagRecipe.name}] 与 [${weaponRecipe.name}] 的原料。`);
+    render();
+  }
+
+  function setMsg(text, kind){
+    const el = document.getElementById("msg");
+    el.textContent = text;
+    el.className = "msg" + (kind ? " " + kind : "");
+  }
+
+  function ownedAll(){
+    return [...containers.storage, ...containers.temporary, ...containers.items, ...containers.bags, ...containers.relics];
+  }
+
+  function render(){
+    const avail = CraftKit.listAvailableRecipes(realRecipes, ownedAll());
+    document.getElementById("btnToggleBag").textContent = bagHasItems
+      ? "背包内状态：有武器（非空拦截开）"
+      : "背包内状态：已清空（允许消耗）";
+
+    document.getElementById("txBar").innerHTML = tx.isActive
+      ? `<span class="tag warn">拖拽事务进行中：${tx.pending.recipe.name}</span>
+         <button class="ok" id="btnCommit">模拟落格（提交）</button>
+         <button class="bad" id="btnRollback">取消拖拽（回滚）</button>`
+      : `<span class="tag">真实配方总数 ${realRecipes.length}</span><span class="tag ready">已发现 ${avail.length}</span><span class="tag ready">当前可合 ${avail.filter(r=>r.canCraft).length}</span>`;
+
+    if(tx.isActive){
+      document.getElementById("btnCommit").onclick = () => {
+        const res = tx.commit();
+        const def = all[res.recipe.resultId];
+        const dst = def.type === "bag" ? "bags" : def.type === "relic" ? "relics" : "items";
+        containers[dst].push(mk(def.id, 0, 0));
+        setMsg(`提交成功！产出 [${def.name}] 放入 ${dst}，已消耗：${res.removed.map(x=>`${x.item.name}(${x.source})`).join(" + ")}`, "ok");
+        render();
+      };
+      document.getElementById("btnRollback").onclick = () => {
+        const res = tx.rollback();
+        containers = res.containers;
+        setMsg("已取消拖拽，所有预扣材料原样回滚到原容器。", "ok");
+        render();
+      };
+    }
+
+    document.getElementById("recipeList").innerHTML = avail.slice(0, 12).map(r => `
+      <div class="rec ${r.canCraft ? "ready" : ""}">
+        <div><b>${r.name}</b> <code>${r.resultId}</code> ${r.canCraft ? '<span class="tag ready">可合成</span>' : '<span class="tag">缺料(已发现)</span>'}</div>
+        <div class="sub" style="margin:4px 0">原料：${r.ingredients.map(id => `${all[id]?.name || id}(${id})`).join(" + ")}</div>
+        ${r.canCraft ? `<button class="ok" data-craft="${r.resultId}" ${tx.isActive ? "disabled" : ""}>开始合成（预扣）</button>` : ""}
+      </div>`).join("") || '<div class="sub">当前容器无匹配配方，点右上角重置。</div>';
+
+    document.querySelectorAll("[data-craft]").forEach(btn => {
+      btn.onclick = () => {
+        const r = realRecipes.find(x => x.resultId === btn.dataset.craft);
+        const res = tx.begin(r, containers, {
+          isContainerEmpty: () => !bagHasItems,
+        });
+        if(!res.ok){
+          setMsg(`合成被拦截 [${res.errorCode}]：${res.reason}`, "err");
+          return;
+        }
+        containers = res.containers;
+        setMsg(`预扣成功！消耗来源：${res.removed.map(x=>`${x.item.name}@${x.source}`).join(" + ")}。请点“提交”或“回滚”。`, "ok");
+        render();
+      };
+    });
+
+    const summary = {};
+    for(const [k, arr] of Object.entries(containers)){
+      summary[k] = arr.map(x => `${x.name} (${x.id})${k==="bags" ? (bagHasItems ? " [非空]" : " [空]") : ""}`);
+    }
+    document.getElementById("containerView").textContent = JSON.stringify(summary, null, 2);
+  }
+
+  document.getElementById("btnToggleBag").onclick = () => { bagHasItems = !bagHasItems; render(); };
+  document.getElementById("btnAddDup").onclick = () => {
+    const id = weaponRecipe.ingredients[0];
+    containers.storage.push(mk(id, 0, 0));
+    setMsg(`已向 storage 暂存区加入 [${all[id].name}]：下次合成将优先扣 storage，不拆 items！`);
+    render();
+  };
+  document.getElementById("btnReset").onclick = reset;
+
+  // 并查集互斥遗物组（真实 536 条数据）
+  const ex = CraftKit.buildExclusiveGroups(Object.values(all), { type: "relic" });
+  document.getElementById("groupStats").innerHTML = `<span class="tag">互斥组数 ${ex.groups.length}</span><span class="tag">覆盖遗物 ${ex.groupById.size}</span>`;
+  document.getElementById("groupView").textContent = ex.groups
+    .map((g, i) => `#${i+1}: ${g.map(id => `${all[id]?.name||id}(${id})`).join(" ↔ ")}`)
+    .join("\n");
+
+  reset();
+})();
+</script>
+</body></html>

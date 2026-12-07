@@ -91,7 +91,7 @@ reusable/lib/save.js  ← SavesDir/gameSave_saveData.json + save.json 的格式
   document.getElementById("btnPack").onclick=doPack;
   document.getElementById("btnTamper").onclick=async()=>{
     if(!packet){await doPack();}
-    const p={...packet,payload:packet.payload.slice(0,-4)+"AAAA"};
+    const p={...packet,payload:packet.payload.slice(0,10)+(packet.payload[10]==="A"?"B":"A")+packet.payload.slice(11)};
     const res=await codec.unpack(p);
     document.getElementById("saveOut").innerHTML='<span class="tag bad">✗ 校验失败</span> '+res.reason;
     document.getElementById("hashOut").innerHTML='实际哈希: <span class="hash">'+res.actual+'</span><br>期望哈希: <span class="hash">'+res.expected+'</span>';
