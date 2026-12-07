@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目1 · 背包系统 DEMO</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.55;padding:20px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;margin-bottom:8px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:8px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .wrap{display:grid;grid-template-columns:190px minmax(0,1fr) 270px;gap:14px;margin-top:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--accent)}
+  .palette{display:flex;flex-direction:column;gap:6px}
+  .pitem{background:#1c2230;border:1px solid var(--line);border-radius:7px;padding:8px 10px;cursor:pointer;font-size:12px}
+  .pitem:hover{border-color:var(--accent)}.pitem.sel{border-color:var(--accent);background:#1f6feb33}
+  .pitem .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:middle}
+  .pitem small{color:var(--dim);display:block;margin-top:2px}
+  canvas{background:#0d1117;border:1px solid var(--line);border-radius:6px;cursor:crosshair;display:block}
+  .toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
+  .stat b{color:var(--accent);font-family:Consolas,monospace}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:9px;font-family:Consolas,monospace;font-size:11px;color:#a5d6ff;max-height:190px;overflow:auto;margin:8px 0}
+  .toast{font-size:12px;min-height:18px;margin-top:6px;color:var(--green)}
+  .toast.bad{color:var(--red)}
+  .legend{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.8}
+  .lg{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:3px}
+</style>
+</head>
+<body>
+<h1>项目 1 · 背包系统</h1>
+<div class="sub">完整实现：字符画形状 → 旋转 → 占位合法性 → 并查集连通 → 轮廓球道 → 存档序列化</div>
+
+<details><summary>📖 学什么</summary>
+<p>背包是整个游戏的地基。核心是三件事：① 物品形状用字符画定义（策划自己改）；② 摆放时要检查越界和重叠；③ 背包拼一起会连通，系统自动算出外轮廓当"球道"。这套代码对标真实源码的 <code>parseShapePattern</code>、<code>canPlace</code>、<code>findConnectedBagGroups</code>、<code>calculateOuterContour</code>。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 左侧选一个物品 → ② 在网格上<b>左键点</b>放下 → ③ <b>右键点</b>已放物品删除 → ④ 选中工具后点"旋转"再放，或点已放物品选中后按 R 旋转 → ⑤ 拖动背包拼在一起看绿色球道合并 → ⑥ 点"存档/读档"验证序列化。</p></details>
+<details><summary>🔍 代码在哪</summary>
+<p>核心实现 <code>../core/inventory.js</code>（约 260 行，分区注释标了每个算法）。打开控制台能直接调 <code>InvCore</code> 命名空间测试。</p></details>
+
+<div class="wrap">
+  <div class="card">
+    <h3>物品面板</h3>
+    <div class="palette" id="palette"></div>
+    <div class="toolbar">
+      <button id="rotBtn">旋转 🔄</button>
+      <button id="clearBtn">清空</button>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="legend">
+      <span class="lg" style="background:var(--green)"></span>绿色线=球道<br>
+      <span class="lg" style="background:var(--red)"></span>红色=放置非法<br>
+      <span class="lg" style="background:var(--gold)"></span>圆点=武器触发点
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>背包网格（左键放 / 右键删 / 点选后按R旋转）</h3>
+    <canvas id="cv" width="560" height="440"></canvas>
+    <div class="toolbar" style="font-size:12px;color:var(--dim)">
+      当前：<span id="curItem" style="color:var(--accent)">-</span> ｜ 旋转：<span id="curRot" style="color:var(--accent)">0</span>°
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>运行时数据</h3>
+    <div class="stat"><span>已放物品</span><b id="s1">0</b></div>
+    <div class="stat"><span>背包格数</span><b id="s2">0</b></div>
+    <div class="stat"><span>连通组数</span><b id="s3">0</b></div>
+    <div class="stat"><span>球道条数</span><b id="s4">0</b></div>
+    <div class="stat"><span>球道总边长</span><b id="s5">0</b></div>
+    <div class="stat"><span>buff接线数</span><b id="s6">0</b></div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="saveBtn">导出存档</button><button id="loadBtn">读回存档</button>
+    </div>
+    <pre id="saveBox">存档 JSON 显示在这里…</pre>
+  </div>
+</div>
+
+<script src="../core/inventory.js"></script>
+<script>
+const { ItemDefs, Grid, Inventory, getGeometry } = InvCore;
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const TILE=40, COLS=14, ROWS=11;
+const grid=new Grid(COLS,ROWS);
+const inv=new Inventory(grid,ItemDefs);
+let selected='starter_bag', rot=0, placedSel=null, saved=null;
+
+// 初始布局
+inv.add('starter_bag',1,1,0);
+inv.add('starter_bag',5,1,0);
+inv.add('iron_sword',2,2,0);
+inv.add('torch',6,2,0);
+inv.add('charm',3,4,0);
+
+// 物品面板
+$('palette').innerHTML=Object.values(ItemDefs).map(d=>
+  `<div class="pitem${d.id==='starter_bag'?' sel':''}" data-id="${d.id}"><span class="sw" style="background:${d.color}"></span>${d.name}<small>${d.type} · ${d.desc}</small></div>`).join('');
+document.querySelectorAll('.pitem').forEach(el=>el.onclick=()=>{
+  selected=el.dataset.id;placedSel=null;rot=0;
+  document.querySelectorAll('.pitem').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
+  $('curItem').textContent=ItemDefs[selected].name;$('curRot').textContent='0';say('选中 '+ItemDefs[selected].name);
+});
+function say(t,bad){const e=$('toast');e.textContent=t;e.className='toast'+(bad?' bad':'');}
+
+$('rotBtn').onclick=()=>{rot=(rot+1)%4;$('curRot').textContent=rot*90;if(placedSel){const r=inv.rotate(placedSel);say(r.ok?'已旋转':'旋转失败: '+r.reason,!r.ok);}refresh();};
+$('clearBtn').onclick=()=>{inv.items=[];placedSel=null;refresh();say('已清空');};
+document.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&placedSel){$('rotBtn').click();}});
+
+// 命中测试：点的是哪个已放物品
+function hitItem(px,py){
+  const x=Math.floor(px/TILE),y=Math.floor(py/TILE);
+  for(let i=inv.items.length-1;i>=0;i--){const it=inv.items[i];
+    if(inv.absoluteCells(it).some(c=>c.x===x&&c.y===y))return it;}
+  return null;
+}
+cv.onmousedown=e=>{
+  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const x=Math.floor(px/TILE),y=Math.floor(py/TILE);
+  if(e.button===2){ // 右键删除
+    const it=hitItem(px,py);if(it){inv.remove(it.uid);placedSel=null;say('删除 '+ItemDefs[it.id].name);refresh();}
+    return;
+  }
+  const it=hitItem(px,py);
+  if(it){placedSel=it;selected=it.id;rot=it.rotation;$('curItem').textContent=ItemDefs[it.id].name;$('curRot').textContent=rot*90;say('选中已放物品，按 R 旋转');refresh();return;}
+  // 放置
+  const res=inv.add(selected,x,y,rot);
+  if(res.ok){say('放置成功');placedSel=res.item;}
+  else say('放置失败：'+res.reason,true);
+  refresh();
+};
+cv.oncontextmenu=e=>e.preventDefault();
+
+// 画
+function draw(){
+  ctx.fillStyle='#0d1117';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#21262d';ctx.lineWidth=1;
+  for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(x*TILE,0);ctx.lineTo(x*TILE,ROWS*TILE);ctx.stroke();}
+  for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*TILE);ctx.lineTo(COLS*TILE,y*TILE);ctx.stroke();}
+  // 球道
+  const tracks=inv.allTracks();
+  tracks.forEach(t=>{
+    ctx.strokeStyle='#3fb950';ctx.lineWidth=2.5;ctx.beginPath();
+    t.forEach((e,i)=>{const m=Inventory.edgeMid(e);i?ctx.lineTo(m.x*TILE,m.y*TILE):ctx.moveTo(m.x*TILE,m.y*TILE);});
+    if(t.length){const m=Inventory.edgeMid(t[0]);ctx.lineTo(m.x*TILE,m.y*TILE);}
+    ctx.stroke();
+  });
+  // 物品
+  inv.items.forEach(it=>{
+    const def=ItemDefs[it.id];
+    inv.absoluteCells(it).forEach(c=>{
+      ctx.fillStyle=def.color+'aa';ctx.fillRect(c.x*TILE+2,c.y*TILE+2,TILE-4,TILE-4);
+      ctx.strokeStyle=it.uid===placedSel?'#fff':'#0d1117';ctx.lineWidth=it.uid===placedSel?2:1;
+      ctx.strokeRect(c.x*TILE+2,c.y*TILE+2,TILE-4,TILE-4);
+    });
+    // 触发点
+    inv.absoluteTriggers(it).forEach(t=>{
+      const m=Inventory.edgeMid(t);
+      ctx.fillStyle='#d29922';ctx.beginPath();ctx.arc(m.x*TILE,m.y*TILE,5,0,7);ctx.fill();
+    });
+    // buff点
+    inv.absoluteBuffs(it).forEach(b=>{
+      ctx.fillStyle='#3fb950';ctx.beginPath();ctx.arc((b.x+.5)*TILE,(b.y+.5)*TILE,4,0,7);ctx.fill();
+    });
+  });
+}
+function refresh(){
+  draw();
+  $('s1').textContent=inv.items.length;
+  $('s2').textContent=inv.bagCells().size;
+  const groups=inv.connectedGroups();
+  $('s3').textContent=groups.length;
+  const tracks=inv.allTracks();
+  $('s4').textContent=tracks.length;
+  $('s5').textContent=tracks.reduce((n,t)=>n+t.length,0);
+  $('s6').textContent=inv.buffTopology().length;
+}
+$('saveBtn').onclick=()=>{saved=inv.serialize();$('saveBox').textContent=JSON.stringify(saved,null,2);say('已导出 '+inv.items.length+' 个物品');};
+$('loadBtn').onclick=()=>{
+  if(!saved){say('先点导出存档',true);return;}
+  const inv2=Inventory.deserialize(saved,ItemDefs);
+  inv.items=inv2.items;placedSel=null;refresh();say('读档成功');
+};
+refresh();
+</script>
+</body>
+</html>

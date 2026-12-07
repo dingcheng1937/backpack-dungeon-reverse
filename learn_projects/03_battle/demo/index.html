@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目3 · 战斗系统 DEMO</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.55;padding:20px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;margin-bottom:8px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:8px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;margin-top:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--accent)}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent);color:var(--accent)}button.primary{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:bold}
+  button:disabled{opacity:.4}
+  .bar{height:24px;background:#0d1117;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:5px 0;position:relative}
+  .bar>i{display:block;height:100%;transition:width .3s}.bar .lbl{position:absolute;inset:0;text-align:center;font-size:12px;line-height:24px;color:#fff;text-shadow:0 1px 2px #000}
+  .unit{margin-bottom:12px}.unit .name{font-size:13px;display:flex;justify-content:space-between}
+  .statuses{font-size:11px;color:var(--dim);margin-top:3px}
+  .chip{display:inline-block;background:#1f6feb22;color:#79c0ff;border:1px solid #1f6feb44;border-radius:10px;padding:1px 7px;margin:1px 3px 1px 0}
+  .log{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:8px;font-family:Consolas,monospace;font-size:11px;height:240px;overflow:auto}
+  .log div{padding:2px 0;border-bottom:1px solid #161b22}
+  .log .trigger{color:var(--gold)}.log .damage{color:var(--red)}.log .enemy\:attack{color:var(--purple)}.log .battle\:end{color:var(--green);font-weight:bold}.log .battle\:start{color:var(--accent)}
+  .ctrl{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px}
+  .ctrl label{display:flex;justify-content:space-between;align-items:center}
+  .ctrl input[type=range]{width:100px}
+  .stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+  .stat b{font-family:Consolas,monospace;color:var(--accent)}
+  .note{background:#1c2230;border-left:3px solid var(--green);padding:8px 12px;border-radius:0 6px 6px 0;font-size:12px;margin-top:8px;color:#c9d1d9}
+  .note b{color:var(--green)}
+  .trg{background:#1c2230;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+  .trg input{width:60px;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:4px;padding:3px 5px}
+</style>
+</head>
+<body>
+<h1>项目 3 · 战斗系统</h1>
+<div class="sub">完整实现：事件驱动内核 → 状态系统 → 伤害管线 → buff拓扑 → 连锁 → 单步/自动</div>
+
+<details><summary>📖 学什么</summary>
+<p>内核只做一件事：<b>产生事件</b>。日志、飘字、音效都是事件的消费者，互不干扰。伤害走一条管线：基础值 → 力量/虚弱 → 乘区（飞升×挑战×遗物，开战就合并）→ 暴击 → 护甲。这和真实游戏的 <code>BattleManager</code> 是同一套思路。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 调右边的飞升/挑战倍率 → ② 点"单步"逐帧看触发和伤害 → ③ 点"自动"连续打 → ④ 给玩家加"力量/护甲/中毒"状态，看管线怎么算 → ⑤ 看日志，理解每个事件。</p></details>
+<details><summary>🔍 代码在哪</summary>
+<p>核心实现 <code>../core/battle.js</code>（~290 行，分区注释）。事件总线、状态、伤害管线、拓扑、引擎各成一节。</p></details>
+
+<div class="wrap">
+<div>
+  <div class="card">
+    <h3>战场</h3>
+    <div class="unit">
+      <div class="name"><span>🗡 冒险者（玩家）</span><span id="php">200/200</span></div>
+      <div class="bar"><i id="phbar" style="width:100%;background:linear-gradient(90deg,#238636,#3fb950)"></i><div class="lbl" id="phlbl">玩家</div></div>
+      <div class="statuses" id="pstat">状态：无</div>
+    </div>
+    <div class="unit">
+      <div class="name"><span>👹 训练木桩（敌人）</span><span id="ehp">150/150</span></div>
+      <div class="bar"><i id="ehbar" style="width:100%;background:linear-gradient(90deg,#da3633,#f85149)"></i><div class="lbl" id="ehlbl">敌人</div></div>
+      <div class="statuses" id="estat">状态：无</div>
+    </div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+      <button class="primary" id="play">▶ 自动</button>
+      <button id="step">单步 ▸</button>
+      <button id="reset">重置</button>
+      <button id="speed">速度 ×1</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>触发器配置（武器）</h3>
+    <div id="trgs"></div>
+    <div style="font-size:12px;color:var(--dim);margin-top:8px">给玩家加状态试试：</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+      <button class="addstat" data-s="strength">+力量2</button>
+      <button class="addstat" data-s="armor">+护甲3</button>
+      <button class="addstat" data-s="poison" data-target="enemy">给敌人+中毒3</button>
+      <button class="addstat" data-s="mana">+法力3</button>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h3>开战乘区（startBattle 合并）</h3>
+    <div class="ctrl">
+      <label>飞升 <input id="asc" type="range" min="0" max="100" value="20"><b id="ascv">1.20</b></label>
+      <label>挑战 <input id="chal" type="range" min="0" max="100" value="50"><b id="chalv">1.50</b></label>
+      <label>遗物 <input id="rel" type="range" min="0" max="100" value="0"><b id="relv">1.00</b></label>
+    </div>
+    <div class="note"><b>总乘区 = <span id="mul">1.80</span></b>，开战时算一次，战斗中直接用。</div>
+  </div>
+
+  <div class="card">
+    <h3>战斗统计</h3>
+    <div class="stat"><span>帧数</span><b id="st0">0</b></div>
+    <div class="stat"><span>触发次数</span><b id="st1">0</b></div>
+    <div class="stat"><span>总伤害</span><b id="st2">0</b></div>
+    <div class="stat"><span>暴击次数</span><b id="st3">0</b></div>
+    <div class="stat"><span>护甲抵挡</span><b id="st4">0</b></div>
+    <div class="stat"><span>状态</span><b id="st5">idle</b></div>
+  </div>
+
+  <div class="card">
+    <h3>事件日志（内核产出，UI 只是消费者）</h3>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+</div>
+
+<script src="../core/battle.js"></script>
+<script>
+const {BattleEngine,EventBus}=BattleCore;
+const $=id=>document.getElementById(id);
+let eng,autoTimer=null,speedMs=250;
+
+const trgCfg=[
+  {uid:"sword",name:"铁剑",damage:10,interval:2,critRate:5,cost:{mana:1}},
+  {uid:"torch",name:"火把",damage:6,interval:3,critRate:10},
+];
+
+function mul(){const a=1+ +$('asc').value/100,c=1+ +$('chal').value/100,r=1+ +$('rel').value/100;
+  $('ascv').textContent=a.toFixed(2);$('chalv').textContent=c.toFixed(2);$('relv').textContent=r.toFixed(2);
+  $('mul').textContent=(a*c*r).toFixed(2);}
+['asc','chal','rel'].forEach(id=>$(id).oninput=mul);
+
+function logEv(e){
+  const l=$('log');const d=document.createElement('div');d.className=e.type;
+  const p=e.payload;let txt='';
+  if(e.type==='battle:start')txt=`▶ 开战：${p.player} vs ${p.enemies.join(',')}`;
+  else if(e.type==='trigger')txt=`⚔ ${p.name} 触发 → ${p.damage} 伤害${p.crit?' [暴击!]':''}${p.blocked?' (挡'+p.blocked+')':''} ｜ 敌HP ${p.targetHp}`;
+  else if(e.type==='enemy:attack')txt=`👹 ${p.enemy} 反击 → ${p.damage} 伤害${p.blocked?' (挡'+p.blocked+')':''} ｜ 我HP ${p.playerHp}`;
+  else if(e.type==='damage')txt=`☠ ${p.source} 持续伤害 ${p.amount} ｜ ${p.target}HP ${p.hp}`;
+  else if(e.type==='trigger:fail')txt=`✗ ${p.uid} 触发失败：${p.reason}`;
+  else if(e.type==='battle:end')txt=`🏁 ${p.victory?'胜利':'战败'}！总伤害 ${p.stats.totalDamage}，${p.ticks} 帧`;
+  else txt=e.type;
+  d.textContent=`#${e.seq} ${txt}`;l.appendChild(d);l.scrollTop=l.scrollHeight;
+}
+
+function renderTrgs(){
+  $('trgs').innerHTML=trgCfg.map((t,i)=>`<div class="trg"><span>${t.name} · ${t.damage}伤 · 每${t.interval}帧${t.cost?' · 耗法力1':''}</span>
+    <input type="number" min="1" value="${t.damage}" data-i="${i}" title="伤害"></div>`).join('');
+  document.querySelectorAll('[data-i]').forEach(inp=>inp.onchange=()=>{trgCfg[+inp.dataset.i].damage=Math.max(1,+inp.value||1);init();});
+}
+
+function render(){
+  const s=eng.snapshot();
+  $('php').textContent=s.player.hp+'/'+s.player.maxHp;$('phbar').style.width=s.player.hp/s.player.maxHp*100+'%';
+  $('pstat').innerHTML='状态：'+(Object.entries(s.player.statuses).length?Object.entries(s.player.statuses).map(([k,v])=>`<span class="chip">${k} ${v}</span>`).join(''):'无');
+  const e=s.enemies[0];$('ehp').textContent=e.hp+'/'+e.maxHp;$('ehbar').style.width=e.hp/e.maxHp*100+'%';
+  const es=eng.enemies[0].statuses.snapshot();
+  $('estat').innerHTML='状态：'+(Object.entries(es).length?Object.entries(es).map(([k,v])=>`<span class="chip">${k} ${v}</span>`).join(''):'无');
+  $('st0').textContent=s.tick;$('st1').textContent=s.stats.triggers;$('st2').textContent=s.stats.totalDamage;
+  $('st3').textContent=s.stats.crits;$('st4').textContent=s.stats.blocked;$('st5').textContent=s.state;
+  if(s.state==='victory'||s.state==='defeat')stopAuto();
+}
+function step(){eng.tick();render();}
+function startAuto(){if(eng.state==='idle')eng.start();if(eng.state==='running'&&!autoTimer)autoTimer=setInterval(step,speedMs);$('play').textContent='⏸ 暂停';}
+function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}$('play').textContent='▶ 自动';}
+$('play').onclick=()=>{autoTimer?stopAuto():startAuto();};
+$('step').onclick=()=>{stopAuto();if(eng.state==='idle')eng.start();if(eng.state==='paused')eng.resume();step();};
+$('reset').onclick=()=>init();
+$('speed').onclick=function(){speedMs=speedMs===250?120:speedMs===120?500:250;this.textContent='速度 ×'+(250/speedMs).toFixed(1);if(autoTimer){stopAuto();startAuto();}};
+document.querySelectorAll('.addstat').forEach(b=>b.onclick=()=>{
+  const holder=b.dataset.target==='enemy'?eng.enemies[0].statuses:eng.player.statuses;
+  holder.add(b.dataset.s,b.dataset.s==='poison'?3:b.dataset.s==='mana'?3:2);render();
+});
+
+function init(){
+  stopAuto();
+  eng=new BattleEngine({
+    playerHp:200,
+    enemies:[{id:"e1",name:"训练木桩",hp:150,attack:8}],
+    pipeline:{ascension:1+ +$('asc').value/100,challenge:1+ +$('chal').value/100,relicBonus:1+ +$('rel').value/100},
+    triggers:JSON.parse(JSON.stringify(trgCfg)),
+  });
+  eng.bus.on('*',logEv);
+  $('log').innerHTML='';render();
+}
+renderTrgs();mul();init();
+</script>
+</body>
+</html>

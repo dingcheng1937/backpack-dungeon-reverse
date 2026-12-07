@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目2 · 物品合成系统 DEMO</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.55;padding:20px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;margin-bottom:8px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:8px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .wrap{display:grid;grid-template-columns:260px minmax(0,1fr) 280px;gap:14px;margin-top:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--accent)}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .mat{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px}
+  .mat .n{font-family:Consolas,monospace;font-weight:bold}
+  .mat.low .n{color:var(--red)}.mat.ok .n{color:var(--green)}
+  .mat input{width:52px;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:4px;padding:3px 6px;text-align:center}
+  .recipe{background:#1c2230;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+  .recipe.ready{border-color:var(--green)}.recipe.locked{opacity:.55;border-style:dashed}
+  .recipe .head{display:flex;justify-content:space-between;align-items:center}
+  .recipe .title{font-size:13px;font-weight:bold}
+  .recipe .rar{font-size:10px;padding:1px 7px;border-radius:9px}
+  .recipe .inputs{font-size:11px;color:var(--dim);margin:6px 0}
+  .recipe .inputs span.ok{color:var(--green)}.recipe .inputs span.no{color:var(--red)}
+  .recipe .act{display:flex;gap:6px;margin-top:6px}
+  .recipe .why{font-size:11px;color:var(--gold);margin-top:4px}
+  .toast{font-size:12px;min-height:20px;margin-top:8px;color:var(--green)}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:9px;font-family:Consolas,monospace;font-size:11px;color:#a5d6ff;max-height:200px;overflow:auto;margin:8px 0}
+  .chip{display:inline-block;background:#1f6feb22;color:var(--accent);border:1px solid #1f6feb44;border-radius:10px;padding:2px 8px;font-size:11px;margin:2px}
+  .chip.ach{cursor:pointer;user-select:none}
+  .chip.ach.on{background:#3fb95022;color:var(--green);border-color:#3fb95066}
+</style>
+</head>
+<body>
+<h1>项目 2 · 物品合成系统</h1>
+<div class="sub">完整实现：配方表驱动 → 材料消耗 → 解锁条件 → 批量合成 → 撤销 → 依赖树</div>
+
+<details><summary>📖 学什么</summary>
+<p>这个系统的核心纪律是<b>"规则写成数据，引擎只认数据"</b>。加一个新配方只要往表里加一行，不用碰引擎代码。真实游戏里的厚重大剑配方就是 <code>recipe: ["strength_emblem","iron_sword"]</code>。这里还加了稀有度、解锁条件（成就/等级）、批量合成和依赖树展开。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 左边改材料数量 → ② 中间配方会实时变绿（可做）或变红（缺料/锁定）→ ③ 点"合成"看材料扣掉、产物进包 → ④ 点"批量"一口气做最多 → ⑤ 点"撤销"回退 → ⑥ 点成就芯片解锁"幸运之袋"，点等级加减解锁"亵渎圣剑"。</p></details>
+<details><summary>🔍 代码在哪</summary>
+<p>核心实现 <code>../core/crafting.js</code>（~230 行）。配方表 <code>RECIPES</code> 在文件顶部，直接改它就能加配方。</p></details>
+
+<div class="wrap">
+  <div class="card">
+    <h3>材料库存（可改数字）</h3>
+    <div id="mats"></div>
+    <div style="margin-top:12px;font-size:12px;color:var(--dim)">成就（点击切换）：</div>
+    <div id="achs"></div>
+    <div class="toolbar" style="margin-top:10px;display:flex;gap:6px;align-items:center">
+      <span style="font-size:12px">等级</span>
+      <button id="lvlDown">−</button><b id="lvl" style="color:var(--accent)">99</b><button id="lvlUp">+</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>配方列表（实时反映可做状态）</h3>
+    <div id="recipes"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="card">
+    <h3>依赖树 & 存档</h3>
+    <div style="font-size:12px;color:var(--dim)">点任意配方标题看"它需要哪些基础材料"：</div>
+    <pre id="tree">（点配方标题展开）</pre>
+    <div style="display:flex;gap:6px">
+      <button id="undo">↩ 撤销上次</button><button id="export">导出存档</button>
+    </div>
+    <pre id="saveBox">存档 JSON…</pre>
+  </div>
+</div>
+
+<script src="../core/crafting.js"></script>
+<script>
+const {ITEMS,RARITY,RECIPES,CraftingEngine}=CraftCore;
+const $=id=>document.getElementById(id);
+const initStock={iron_ore:6,wood:4,cloth:5,coin:6,strength_emble:2,soul_essence:5,leather_bag:1};
+let eng=new CraftingEngine({stock:initStock,level:99,achievements:[]});
+
+function say(t,bad){const e=$('toast');e.textContent=t;e.style.color=bad?'var(--red)':'var(--green)';}
+
+function renderMats(){
+  // 列出所有在配方里出现过的材料
+  const ids=new Set();RECIPES.forEach(r=>Object.keys(r.inputs).forEach(id=>ids.add(id)));
+  $('mats').innerHTML=[...ids].map(id=>{
+    const it=ITEMS[id],n=eng.stock.get(id);
+    return `<div class="mat ${n>0?'ok':'low'}"><span style="color:${it.color}">■</span> ${it.name}<span><input type="number" min="0" value="${n}" data-m="${id}"><span class="n"></span></span></div>`;
+  }).join('');
+  document.querySelectorAll('[data-m]').forEach(inp=>inp.onchange=()=>{
+    eng.stock.counts[inp.dataset.m]=Math.max(0,parseInt(inp.value)||0);renderAll();
+  });
+}
+function renderAch(){
+  $('achs').innerHTML=[['RELIC_FULL','遗物收藏家'],['BOSS_SLAIN','屠龙者']].map(([k,n])=>
+    `<span class="chip ach${eng.achievements.has(k)?' on':''}" data-a="${k}">${n}</span>`).join(' ');
+  document.querySelectorAll('[data-a]').forEach(c=>c.onclick=()=>{
+    const k=c.dataset.a;eng.achievements.has(k)?eng.achievements.delete(k):eng.achievements.add(k);renderAll();
+  });
+  $('lvl').textContent=eng.level;
+}
+function renderRecipes(){
+  const list=eng.listRecipes();
+  $('recipes').innerHTML=list.map(r=>{
+    const rar=RARITY[ITEMS[r.output.id].rarity];
+    const inputs=Object.entries(r.inputs).map(([id,n])=>{
+      const have=eng.stock.get(id);return `<span class="${have>=n?'ok':'no'}">${ITEMS[id].name} ${have}/${n}</span>`;
+    }).join(' + ');
+    return `<div class="recipe ${!r.unlocked?'locked':(r.canCraft?'ready':'')}">
+      <div class="head"><span class="title" data-t="${r.id}" style="cursor:pointer">${ITEMS[r.output.id].name} ×${r.output.count}</span>
+      <span class="rar" style="background:${ITEMS[r.output.id].color}33;color:${ITEMS[r.output.id].color}">${rar}</span></div>
+      <div class="inputs">${inputs} → <b>${ITEMS[r.output.id].name}</b></div>
+      ${!r.unlocked?`<div class="why">🔒 ${r.unlockReason}</div>`:''}
+      <div class="act"><button data-c="${r.id}" ${!r.canCraft?'disabled':''}>合成 1</button>
+      <button data-max="${r.id}" ${!r.canCraft?'disabled':''}>批量合成</button></div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+    const r=eng.craft(b.dataset.c);if(r.ok){say('✓ 合成成功');}else say('✗ '+r.reason,true);renderAll();
+  });
+  document.querySelectorAll('[data-max]').forEach(b=>b.onclick=()=>{
+    const r=eng.craftMax(b.dataset.max);if(r.ok){say('✓ 批量合成 '+r.record.times+' 个');}else say('✗ '+r.reason,true);renderAll();
+  });
+  document.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{
+    const tree=eng.resolveTree(RECIPES.find(r=>r.id===t.dataset.t).output.id);
+    $('tree').textContent=JSON.stringify(tree,(k,v)=>k==='sub'||k==='inputs'?v:v,null,2).slice(0,1500);
+  });
+}
+function renderAll(){renderMats();renderAch();renderRecipes();}
+
+$('lvlDown').onclick=()=>{eng.level=Math.max(1,eng.level-1);renderAll();};
+$('lvlUp').onclick=()=>{eng.level=Math.min(99,eng.level+1);renderAll();};
+$('undo').onclick=()=>{const r=eng.undo();say(r.ok?'↩ 已撤销':'✗ '+r.reason,!r.ok);renderAll();};
+$('export').onclick=()=>{$('saveBox').textContent=JSON.stringify(eng.serialize(),null,2);};
+
+renderAll();
+</script>
+</body>
+</html>
