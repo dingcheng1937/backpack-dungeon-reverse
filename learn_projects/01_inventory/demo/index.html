@@ -91,12 +91,12 @@ const grid=new Grid(COLS,ROWS);
 const inv=new Inventory(grid,ItemDefs);
 let selected='starter_bag', rot=0, placedSel=null, saved=null;
 
-// 初始布局
+// 初始布局（分层：底层先摆背包，上层把护符放在铁剑左侧使其 buff 点命中铁剑）
 inv.add('starter_bag',1,1,0);
-inv.add('starter_bag',5,1,0);
-inv.add('iron_sword',2,2,0);
-inv.add('torch',6,2,0);
-inv.add('charm',3,4,0);
+inv.add('starter_bag',4,1,0);
+inv.add('charm',1,1,0);
+inv.add('iron_sword',3,1,0);
+inv.add('torch',5,1,0);
 
 // 物品面板
 $('palette').innerHTML=Object.values(ItemDefs).map(d=>
@@ -108,27 +108,32 @@ document.querySelectorAll('.pitem').forEach(el=>el.onclick=()=>{
 });
 function say(t,bad){const e=$('toast');e.textContent=t;e.className='toast'+(bad?' bad':'');}
 
-$('rotBtn').onclick=()=>{rot=(rot+1)%4;$('curRot').textContent=rot*90;if(placedSel){const r=inv.rotate(placedSel);say(r.ok?'已旋转':'旋转失败: '+r.reason,!r.ok);}refresh();};
+$('rotBtn').onclick=()=>{rot=(rot+1)%4;$('curRot').textContent=rot*90;if(placedSel){const r=inv.rotate(placedSel.uid);say(r.ok?'已旋转':'旋转失败: '+r.reason,!r.ok);}refresh();};
 $('clearBtn').onclick=()=>{inv.items=[];placedSel=null;refresh();say('已清空');};
 document.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&placedSel){$('rotBtn').click();}});
 
-// 命中测试：点的是哪个已放物品
-function hitItem(px,py){
+// 命中测试：优先命中上层非背包物品，其次底层背包
+function hitItem(px,py,preferTopOnly){
   const x=Math.floor(px/TILE),y=Math.floor(py/TILE);
   for(let i=inv.items.length-1;i>=0;i--){const it=inv.items[i];
-    if(inv.absoluteCells(it).some(c=>c.x===x&&c.y===y))return it;}
+    if(ItemDefs[it.id].type!=='bag'&&inv.absoluteCells(it).some(c=>c.x===x&&c.y===y))return it;}
+  if(preferTopOnly)return null;
+  for(let i=inv.items.length-1;i>=0;i--){const it=inv.items[i];
+    if(ItemDefs[it.id].type==='bag'&&inv.absoluteCells(it).some(c=>c.x===x&&c.y===y))return it;}
   return null;
 }
 cv.onmousedown=e=>{
   const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   const x=Math.floor(px/TILE),y=Math.floor(py/TILE);
-  if(e.button===2){ // 右键删除
-    const it=hitItem(px,py);if(it){inv.remove(it.uid);placedSel=null;say('删除 '+ItemDefs[it.id].name);refresh();}
+  if(e.button===2){ // 右键删除：先删上层物品；若删非空背包会被拦截
+    const it=hitItem(px,py,false);
+    if(it){const rm=inv.remove(it.uid);if(rm.ok){placedSel=null;say('删除 '+ItemDefs[it.id].name);}else{say('删除失败：'+rm.reason,true);}refresh();}
     return;
   }
-  const it=hitItem(px,py);
+  const placingNonBag=ItemDefs[selected].type!=='bag';
+  const it=hitItem(px,py,placingNonBag);
   if(it){placedSel=it;selected=it.id;rot=it.rotation;$('curItem').textContent=ItemDefs[it.id].name;$('curRot').textContent=rot*90;say('选中已放物品，按 R 旋转');refresh();return;}
-  // 放置
+  // 放置（选非背包物品点在背包空位上可直接嵌到上层）
   const res=inv.add(selected,x,y,rot);
   if(res.ok){say('放置成功');placedSel=res.item;}
   else say('放置失败：'+res.reason,true);
@@ -150,13 +155,16 @@ function draw(){
     if(t.length){const m=Inventory.edgeMid(t[0]);ctx.lineTo(m.x*TILE,m.y*TILE);}
     ctx.stroke();
   });
-  // 物品
-  inv.items.forEach(it=>{
-    const def=ItemDefs[it.id];
+  // 物品（先画底层背包，再画上层武器/护符，保证嵌在背包里的武器可见）
+  const ordered=[...inv.items].sort((a,b)=>(ItemDefs[a.id].type==='bag'?0:1)-(ItemDefs[b.id].type==='bag'?0:1));
+  ordered.forEach(it=>{
+    const def=ItemDefs[it.id], isBag=def.type==='bag';
+    const pad=isBag?2:5;
     inv.absoluteCells(it).forEach(c=>{
-      ctx.fillStyle=def.color+'aa';ctx.fillRect(c.x*TILE+2,c.y*TILE+2,TILE-4,TILE-4);
-      ctx.strokeStyle=it.uid===placedSel?'#fff':'#0d1117';ctx.lineWidth=it.uid===placedSel?2:1;
-      ctx.strokeRect(c.x*TILE+2,c.y*TILE+2,TILE-4,TILE-4);
+      ctx.fillStyle=def.color+(isBag?'66':'cc');ctx.fillRect(c.x*TILE+pad,c.y*TILE+pad,TILE-pad*2,TILE-pad*2);
+      const isSel=placedSel&&it.uid===placedSel.uid;
+      ctx.strokeStyle=isSel?'#fff':'#0d1117';ctx.lineWidth=isSel?2:1;
+      ctx.strokeRect(c.x*TILE+pad,c.y*TILE+pad,TILE-pad*2,TILE-pad*2);
     });
     // 触发点
     inv.absoluteTriggers(it).forEach(t=>{

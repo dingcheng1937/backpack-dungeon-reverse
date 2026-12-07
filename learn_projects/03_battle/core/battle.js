@@ -149,6 +149,21 @@
     return packages;
   }
 
+  // 轻量内置确定性随机（Mulberry32），替代 Math.random 确保战斗可复现
+  function createRng(seed) {
+    let h = 0;
+    const s = String(seed ?? "battle-default");
+    for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; }
+    let state = Math.abs(h);
+    return function next() {
+      state += 1831565813;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   // ============ 6. 战斗引擎（复刻 BattleManager 的核心）============
   class BattleEngine {
     constructor(cfg) {
@@ -157,9 +172,13 @@
       this.player = new Unit({ id: "player", name: cfg.playerName || "冒险者", hp: cfg.playerHp || 200, isPlayer: true });
       this.enemies = (cfg.enemies || [{ id: "e1", name: "训练木桩", hp: 150 }]).map((e) => new Unit(e));
       this.pipeline = new DamagePipeline(cfg.pipeline);
-      // 触发器：{uid, name, damage, damageType, cost:{}, statuses:[], interval}
+      // 触发器：{uid, name, damage, damageType, cost:{}, staminaCost, statuses:[], interval}
       this.triggers = cfg.triggers || [];
       this.buffPackages = cfg.buffPackages || {};
+      this.maxStamina = cfg.maxStamina ?? 100;
+      this.stamina = cfg.stamina ?? this.maxStamina;
+      this.staminaRegenPerTick = cfg.staminaRegenPerTick ?? 15; // 对齐原游戏按比例持续回体力
+      this.rng = typeof cfg.rng === "function" ? cfg.rng : createRng(cfg.seed);
       this.tickCount = 0;
       this.state = "idle"; // idle | running | paused | victory | defeat
       this.speed = 1;
@@ -180,6 +199,8 @@
     tick() {
       if (this.state !== "running") return false;
       this.tickCount++;
+      // 体力恢复（对应 BattleManager.startGameLoop @73731）
+      this.stamina = Math.min(this.maxStamina, this.stamina + this.staminaRegenPerTick);
       // 回合开始：处理 dot（中毒/燃烧）
       this._tickDots(this.player, "player");
       this.enemies.forEach((e) => { if (e.alive) this._tickDots(e, "enemy"); });
@@ -190,10 +211,15 @@
       let fired = false;
       for (const tr of this.triggers) {
         if ((this.tickCount % (tr.interval || 3)) !== 0) continue;
+        if (tr.staminaCost && this.stamina < tr.staminaCost) {
+          this.bus.emit("trigger:fail", { uid: tr.uid, reason: "体力不足" });
+          continue;
+        }
         if (tr.cost && !this.player.statuses.canAfford(tr.cost)) {
           this.bus.emit("trigger:fail", { uid: tr.uid, reason: "资源不足" });
           continue;
         }
+        if (tr.staminaCost) this.stamina -= tr.staminaCost;
         if (tr.cost) this.player.statuses.consume(tr.cost);
         this._fireTrigger(tr);
         fired = true;
@@ -230,12 +256,12 @@
       // 应用 buff 包里的力量
       if (pack.strength) this.player.statuses.add("strength", pack.strength);
       if (pack.armor) this.player.statuses.add("armor", pack.armor);
-      const critRate = Math.min(100, (tr.critRate || 5) + pack.critRate);
-      const crit = Math.random() * 100 < critRate;
+      const critRate = Math.min(100, (tr.critRate ?? 5) + (pack.critRate || 0));
+      const crit = this.rng() * 100 < critRate;
       const dmg = this.pipeline.compute(tr.damage || 10, {
         damageType: tr.damageType || "physical",
         attacker: this.player.statuses, defender: target.statuses,
-        crit, critDamage: (tr.critDamage || 200) + pack.critDamageBonus,
+        crit, critDamage: (tr.critDamage ?? 200) + (pack.critDamageBonus || 0),
       });
       target.takeDamage(dmg.amount);
       this.stats.totalDamage += dmg.amount;

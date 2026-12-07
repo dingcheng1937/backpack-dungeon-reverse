@@ -108,7 +108,8 @@
 
     /** 检查某个配方能否合成，返回详细原因 */
     canCraft(recipeId, times) {
-      times = times || 1;
+      if (times === undefined) times = 1;
+      if (!Number.isInteger(times) || times <= 0) return { ok: false, reason: "合成次数必须是正整数" };
       const r = this.getRecipe(recipeId);
       if (!r) return { ok: false, reason: "无此配方" };
       if (!this.isUnlocked(r)) return { ok: false, reason: this.unlockReason(r) };
@@ -123,25 +124,23 @@
 
     /** 执行一次合成 */
     craft(recipeId, times) {
-      times = times || 1;
+      if (times === undefined) times = 1;
       const chk = this.canCraft(recipeId, times);
       if (!chk.ok) return chk;
       const r = this.getRecipe(recipeId);
       const snapshot = this.stock.serialize();
+      const consumed = Object.fromEntries(Object.entries(r.inputs).map(([id, n]) => [id, n * times]));
+      const produced = { [r.output.id]: r.output.count * times };
       this.stock.consume(r.inputs, times);
       this.stock.add(r.output.id, r.output.count * times);
       const record = {
         recipeId, times, at: Date.now(),
-        consumed: { ...r.inputs },
-        produced: { [r.output.id]: r.output.count * times },
+        consumed,
+        produced,
         _snapshot: snapshot,
       };
       this.history.push(record);
-      return {
-        ok: true, record,
-        produced: { [r.output.id]: r.output.count * times },
-        consumed: Object.fromEntries(Object.entries(r.inputs).map(([id, n]) => [id, n * times])),
-      };
+      return { ok: true, record, produced, consumed };
     }
 
     /** 批量合成：尽可能多地做 */
@@ -155,11 +154,21 @@
       return this.craft(recipeId, max);
     }
 
-    /** 撤销上一次合成 */
+    /** 撤销上一次合成（反序列化后无 _snapshot 时，按 consumed/produced 逆向回退，不再清空库存） */
     undo() {
       const rec = this.history.pop();
       if (!rec) return { ok: false, reason: "没有可撤销的操作" };
-      this.stock = Stock.deserialize(rec._snapshot);
+      if (rec._snapshot) {
+        this.stock = Stock.deserialize(rec._snapshot);
+        return { ok: true, undone: rec };
+      }
+      // 无快照时校验产物是否仍在库存中，再做逆向回滚
+      if (!this.stock.canAfford(rec.produced, 1)) {
+        this.history.push(rec);
+        return { ok: false, reason: "产物已被消耗，无法撤销" };
+      }
+      this.stock.consume(rec.produced, 1);
+      for (const [id, n] of Object.entries(rec.consumed || {})) this.stock.add(id, n);
       return { ok: true, undone: rec };
     }
 

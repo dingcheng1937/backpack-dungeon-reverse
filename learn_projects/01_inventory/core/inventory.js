@@ -34,9 +34,13 @@
       pattern: "▣☆◇\n▣▣○", color: "#3fb950", desc: "带 3 个 buff 点，给邻居加成" },
   };
 
-  // ============ 2. 形状解析（复刻 parseShapePattern）============
+  // ============ 2. 形状解析（复刻 parseShapePattern，保留前导缩进）============
   function parsePattern(pattern) {
-    const lines = pattern.trim().split("\n").map((l) => l.trim());
+    const rawLines = String(pattern || "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/\s+$/, ""));
+    let start = 0, end = rawLines.length - 1;
+    while (start <= end && rawLines[start].trim() === "") start++;
+    while (end >= start && rawLines[end].trim() === "") end--;
+    const lines = start <= end ? rawLines.slice(start, end + 1) : [];
     const cells = [], circles = [], diamonds = [], buffs = [];
     let maxW = 0;
     lines.forEach((line, y) => {
@@ -51,11 +55,13 @@
         else if (ch === "○") buffs.push({ x, y, buffType: "circle" });
       });
     });
-    if (!cells.length) return { cells: [], triggers: [], buffs: [], width: maxW, height: lines.length };
+    if (!cells.length) return { cells: [], triggers: [], buffs: [], width: 0, height: 0 };
 
     // 归一化：左上角对齐到 (0,0)
     const minX = Math.min(...cells.map((c) => c.x));
     const minY = Math.min(...cells.map((c) => c.y));
+    const maxX = Math.max(...cells.map((c) => c.x));
+    const maxY = Math.max(...cells.map((c) => c.y));
     const nCells = cells.map((c) => ({ x: c.x - minX, y: c.y - minY }));
     const cellSet = new Set(nCells.map((c) => c.x + "," + c.y));
 
@@ -78,7 +84,7 @@
     circles.forEach((p) => absorb(p, "circle"));
     diamonds.forEach((p) => absorb(p, "diamond"));
     const nBuffs = buffs.map((b) => ({ x: b.x - minX, y: b.y - minY, buffType: b.buffType }));
-    return { cells: nCells, triggers, buffs: nBuffs, width: maxW, height: lines.length };
+    return { cells: nCells, triggers, buffs: nBuffs, width: maxX - minX + 1, height: maxY - minY + 1 };
   }
 
   // ============ 3. 旋转（复刻 rotateCell + getRotatedGeometry）============
@@ -171,42 +177,63 @@
       }));
     }
 
-    /** 占位表：cellKey -> item（忽略某 uid） */
-    buildOccupied(ignoreUid) {
+    /** 分层占位表：layer = "bag"（底层）或 "item"（上层），互不冲突 */
+    buildOccupied(ignoreUid, layer) {
       const map = new Map();
       for (const it of this.items) {
         if (it.uid === ignoreUid) continue;
+        const isBag = this.getDef(it.id)?.type === "bag";
+        if (layer === "bag" && !isBag) continue;
+        if (layer === "item" && isBag) continue;
         for (const c of this.absoluteCells(it)) map.set(this.grid.key(c.x, c.y), it);
       }
       return map;
     }
-    /** 所有背包提供的可用格（并进 grid.unlocked） */
-    bagCells() {
+    /** 所有背包提供的可用格 */
+    bagCells(ignoreUid) {
       const set = new Set();
       for (const it of this.items) {
+        if (it.uid === ignoreUid) continue;
         if (this.getDef(it.id)?.type !== "bag") continue;
         for (const c of this.absoluteCells(it)) set.add(this.grid.key(c.x, c.y));
       }
       return set;
     }
+    /** 检查某背包上层是否完全为空（对应原游戏 checkBagRemoval） */
+    isBagEmpty(uid) {
+      const bag = this.items.find((i) => i.uid === uid);
+      if (!bag || this.getDef(bag.id)?.type !== "bag") return true;
+      const topOcc = this.buildOccupied(null, "item");
+      return this.absoluteCells(bag).every((c) => !topOcc.has(this.grid.key(c.x, c.y)));
+    }
 
-    /** 摆放合法性检查 —— 返回 {ok, reason, conflicts} */
+    /** 摆放合法性检查（分层：背包放底层、武器/遗物必须落在背包格上层） */
     canPlace(itemId, x, y, rotation, ignoreUid) {
       const def = this.getDef(itemId);
       if (!def) return { ok: false, reason: "未知物品", conflicts: [] };
+      const isBag = def.type === "bag";
       const cells = getGeometry(def, rotation || 0).cells.map((c) => ({ x: c.x + x, y: c.y + y }));
-      // 越界 / 未解锁
+      // 1) 越界 / 未解锁
       for (const c of cells) {
         if (!this.grid.isUnlocked(c.x, c.y)) return { ok: false, reason: "超出可用区", conflicts: [] };
       }
-      // 重叠
-      const occ = this.buildOccupied(ignoreUid);
+      // 2) 非背包物品必须完全落在底层背包格内
+      if (!isBag) {
+        const bags = this.bagCells();
+        for (const c of cells) {
+          if (!bags.has(this.grid.key(c.x, c.y))) {
+            return { ok: false, reason: "必须放在背包格子上", conflicts: [] };
+          }
+        }
+      }
+      // 3) 同层重叠检测（底层与底层判重，上层与上层判重）
+      const occ = this.buildOccupied(ignoreUid, isBag ? "bag" : "item");
       const conflicts = [];
       for (const c of cells) {
         const owner = occ.get(this.grid.key(c.x, c.y));
         if (owner && !conflicts.includes(owner.uid)) conflicts.push(owner.uid);
       }
-      if (conflicts.length) return { ok: false, reason: "与其他物品重叠", conflicts };
+      if (conflicts.length) return { ok: false, reason: isBag ? "与其他背包重叠" : "与其他物品重叠", conflicts };
       return { ok: true, reason: "", conflicts: [] };
     }
 
@@ -217,21 +244,32 @@
       this.items.push(item);
       return { ok: true, item };
     }
-    remove(uid) {
+    remove(uid, opts) {
       const i = this.items.findIndex((it) => it.uid === uid);
       if (i < 0) return { ok: false, reason: "找不到" };
+      const target = this.items[i];
+      if (!opts?.force && this.getDef(target.id)?.type === "bag" && !this.isBagEmpty(uid)) {
+        return { ok: false, reason: "背包内仍有物品，请先移出" };
+      }
       return { ok: true, item: this.items.splice(i, 1)[0] };
     }
     move(uid, x, y, rotation) {
       const it = this.items.find((i) => i.uid === uid);
       if (!it) return { ok: false, reason: "找不到" };
+      if (this.getDef(it.id)?.type === "bag" && !this.isBagEmpty(uid)) {
+        return { ok: false, reason: "背包内仍有物品，请先移出再移动" };
+      }
       const chk = this.canPlace(it.id, x, y, rotation === undefined ? it.rotation : rotation, uid);
       if (!chk.ok) return chk;
       it.x = x; it.y = y;
       if (rotation !== undefined) it.rotation = rotation;
       return { ok: true, item: it };
     }
-    rotate(uid) { return this.move(uid, this.items.find((i) => i.uid === uid).x, this.items.find((i) => i.uid === uid).y, (this.items.find((i) => i.uid === uid).rotation + 1) % 4); }
+    rotate(uid) {
+      const it = this.items.find((i) => i.uid === uid);
+      if (!it) return { ok: false, reason: "找不到" };
+      return this.move(uid, it.x, it.y, (it.rotation + 1) % 4);
+    }
 
     // ============ 5. 并查集连通分组（复刻 findConnectedBagGroups）============
     connectedGroups() {
@@ -305,14 +343,20 @@
       return { x: e.x, y: e.y + 0.5 };
     }
 
-    /** buff 拓扑：谁给谁加（复刻 calculateBattleTopology 的核心） */
+    /** buff 拓扑：只统计上层物品之间的接线（复刻 calculateBattleTopology 的核心） */
     buffTopology() {
       const owner = new Map();
-      for (const it of this.items) for (const c of this.absoluteCells(it)) owner.set(this.grid.key(c.x, c.y), it.uid);
+      for (const it of this.items) {
+        if (this.getDef(it.id)?.type === "bag") continue;
+        for (const c of this.absoluteCells(it)) owner.set(this.grid.key(c.x, c.y), it.uid);
+      }
       const adds = []; // {from, to, buffType}
-      for (const it of this.items) for (const b of this.absoluteBuffs(it)) {
-        const target = owner.get(this.grid.key(b.x, b.y));
-        if (target && target !== it.uid) adds.push({ from: it.uid, to: target, buffType: b.buffType });
+      for (const it of this.items) {
+        if (this.getDef(it.id)?.type === "bag") continue;
+        for (const b of this.absoluteBuffs(it)) {
+          const target = owner.get(this.grid.key(b.x, b.y));
+          if (target && target !== it.uid) adds.push({ from: it.uid, to: target, buffType: b.buffType });
+        }
       }
       return adds;
     }

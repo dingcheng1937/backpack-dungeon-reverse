@@ -1,0 +1,14 @@
+{
+  "name": "backpack-dungeon-reverse",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Backpack Dungeons reverse-engineering docs, reusable game algorithm modules, and standalone learning projects",
+  "scripts": {
+    "test": "node reusable/selftest.js && node portable_kit/quickstart.js && node learn_projects/selftest.js",
+    "test:reusable": "node reusable/selftest.js",
+    "test:portable": "node portable_kit/quickstart.js",
+    "test:learn": "node learn_projects/selftest.js",
+    "extract": "node extract_real_data.js",
+    "portable": "node make_portable.js"
+  }
+}
