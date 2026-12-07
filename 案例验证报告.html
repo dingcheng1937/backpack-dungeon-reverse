@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背包地牢逆向项目 · 案例数据验证报告</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2128; --bd:#30363d;
+    --fg:#e6edf3; --dim:#8b949e; --dim2:#6e7681;
+    --green:#3fb950; --blue:#58a6ff; --purple:#bc8cff; --orange:#d29922; --red:#f85149;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    line-height:1.65;font-size:15px}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 64px}
+  header{border-bottom:1px solid var(--bd);padding-bottom:24px;margin-bottom:28px}
+  h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
+  .sub{color:var(--dim);font-size:14px}
+  .verdict{margin-top:18px;padding:14px 18px;background:linear-gradient(90deg,#3a1d1d,#161b22);
+    border:1px solid #f8514955;border-left:4px solid var(--red);border-radius:8px;font-size:16px}
+  .verdict b{color:var(--red)}
+  .verdict .ok{color:var(--green)}
+  h2{font-size:20px;margin:38px 0 14px;padding-left:11px;border-left:3px solid var(--blue)}
+  h3{font-size:16px;margin:24px 0 10px;color:var(--dim)}
+  .note{color:var(--dim);font-size:13px;margin:6px 0 14px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:18px 20px}
+  .card .label{color:var(--dim);font-size:13px}
+  .card .num{font-size:34px;font-weight:700;line-height:1.2;margin:6px 0 2px}
+  .card .foot{font-size:12px;color:var(--dim2)}
+  .g{color:var(--green)} .b{color:var(--blue)} .p{color:var(--purple)} .o{color:var(--orange)} .r{color:var(--red)}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--bd);border-radius:8px;overflow:hidden;font-size:13.5px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--bd);vertical-align:top}
+  th{background:var(--card2);color:var(--dim);font-weight:600;font-size:12.5px}
+  tr:last-child td{border-bottom:none}
+  .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .pill.ok{background:#1b3a24;color:var(--green)}
+  .pill.no{background:#3d1d1d;color:var(--red)}
+  .pill.info{background:#2b2540;color:var(--purple)}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#a5d6ff;background:#1c2128;padding:1px 5px;border-radius:4px}
+
+  .bar-row{display:grid;grid-template-columns:130px 1fr 58px;gap:12px;align-items:center;margin:8px 0}
+  .bar-name{font-size:12.5px;color:var(--dim)}
+  .bar-track{height:20px;background:var(--card2);border:1px solid var(--bd);border-radius:5px;overflow:hidden}
+  .bar-fill{height:100%;display:flex;align-items:center;padding-left:8px;color:#07140b;font-size:11.5px;font-weight:700}
+  .bar-val{font-size:12.5px;text-align:right;color:var(--fg)}
+
+  .flow{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;overflow-x:auto}
+  .flow svg{min-width:840px;width:100%;height:auto}
+  pre{background:#080b10;border:1px solid var(--bd);border-radius:8px;padding:14px 16px;
+    overflow-x:auto;font-size:12px;color:#b7c3d0;font-family:ui-monospace,Consolas,monospace;line-height:1.55}
+  .cmd{color:var(--green)} .kw{color:var(--purple)}
+  .callout{background:#1c2128;border:1px solid var(--bd);border-left:3px solid var(--orange);
+    border-radius:8px;padding:12px 16px;margin:14px 0;font-size:14px}
+  .callout b{color:var(--orange)}
+  footer{margin-top:42px;padding-top:18px;border-top:1px solid var(--bd);color:var(--dim2);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>背包地牢逆向项目 · 案例数据验证报告</h1>
+  <div class="sub">验证时间：2026-12-08（GMT+8）　·　对象：<code>reusable/case_data/</code> 的真实游戏案例数据及其消费链路　·　方式：真跑脚本 + 真查源码</div>
+  <div class="verdict">一句话结论：<span class="ok">算法和链路全部健康</span>（项目自带测试 <b style="color:var(--green)">71/71</b> 全绿，536 条字符画全部能解析），但<b>案例数据本身有 3 项检查失败，根因是同一个</b>：抽取脚本没解析游戏源码里的常量，把 6 条遗物的 id 写成了常量名，连带 2 条合成链断掉。这 6 条在修好之前不能当真实数据用。</div>
+</header>
+
+<h2>一、总览：三个数字一句话</h2>
+<div class="cards">
+  <div class="card"><div class="label">案例数据自检</div><div class="num r">21/24</div><div class="foot">3 项 FAIL，同一根因</div></div>
+  <div class="card"><div class="label">项目自带测试</div><div class="num g">71/71</div><div class="foot">四段全绿，退出码 0</div></div>
+  <div class="card"><div class="label">代码 / 页面</div><div class="num b">34 / 19</div><div class="foot">JS 语法 / HTML 结构全过（含本报告）</div></div>
+</div>
+<div class="note" style="margin-top:14px">注意：21/24 是<b>这次新写的案例专项检查</b>，项目原有的 <code>npm test</code> 不知道这 3 个问题——它只检查"542 条里的 194 条有效配方"，恰好把 2 条断链当成没有配方而跳过了。</div>
+
+<h2>二、案例是什么：536 条真货 + 一份真存档</h2>
+<div class="note">案例数据 = 从游戏打包文件里抽出来的真实物品定义（<code>real_items.json</code> 428 KB）+ 解开后的真实存档快照（<code>real_save.json</code> 5.4 KB，种子 <code>nvCNzRiF</code>）。浏览器版 <code>.js</code> 与 <code>.json</code> 内容严格一致，24 个实例的 id 全部能在物品表查到。</div>
+<div class="card">
+  <div class="bar-row"><div class="bar-name">背包 BagItems</div><div class="bar-track"><div class="bar-fill" style="width:17.3%;background:var(--blue)"></div></div><div class="bar-val">27</div></div>
+  <div class="bar-row"><div class="bar-name">武器 WeaponItems</div><div class="bar-track"><div class="bar-fill" style="width:84%;background:var(--blue)">131</div></div><div class="bar-val">131</div></div>
+  <div class="bar-row"><div class="bar-name">防具 DefenseItems</div><div class="bar-track"><div class="bar-fill" style="width:21.2%;background:var(--blue)"></div></div><div class="bar-val">33</div></div>
+  <div class="bar-row"><div class="bar-name">配饰 AccessoryItems</div><div class="bar-track"><div class="bar-fill" style="width:76.9%;background:var(--purple)">120</div></div><div class="bar-val">120</div></div>
+  <div class="bar-row"><div class="bar-name">媒介 MediumItems</div><div class="bar-track"><div class="bar-fill" style="width:25.6%;background:var(--purple)"></div></div><div class="bar-val">40</div></div>
+  <div class="bar-row"><div class="bar-name">遗物 RelicItems</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--orange)">156 ← 6 条有问题</div></div><div class="bar-val r">156</div></div>
+  <div class="bar-row"><div class="bar-name">消耗品 Consumable</div><div class="bar-track"><div class="bar-fill" style="width:18.6%;background:var(--blue)"></div></div><div class="bar-val">29</div></div>
+</div>
+<div class="note" style="margin-top:12px">物品总数 536，其中 174 条带触发点、166 条带 buff 点、196 条带配方。存档 24 个实例：3 背包 / 7 上场物品 / 2 遗物 / 4 仓库 / 8 商店位。</div>
+
+<h2>三、最优先的一件事：6 条遗物数据被污染</h2>
+<div class="callout">先看这 3 个 FAIL 分别是什么：<b>① 4 条物品的 key 与内部 id 不一致</b>；<b>② 6 条物品 id 是外部常量名而不是真实 id</b>；<b>③ 2 条配方的原料 id 指向不存在的东西</b>。它们不是三个 bug，是同一条流水线上漏了一个环节。</div>
+
+<div class="flow">
+<svg viewBox="0 0 840 210" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#8b949e"/></marker></defs>
+  <rect x="8" y="30" width="170" height="92" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="93" y="55" text-anchor="middle" fill="#58a6ff" font-size="14" font-weight="700">游戏源码</text>
+  <text x="93" y="78" text-anchor="middle" fill="#8b949e" font-size="11">const ABYSSAL_STELE</text>
+  <text x="93" y="94" text-anchor="middle" fill="#8b949e" font-size="11">_ITEM_ID = "abyssal_stele"</text>
+  <text x="93" y="111" text-anchor="middle" fill="#8b949e" font-size="11">（第 17868 行）</text>
+  <line x1="180" y1="76" x2="222" y2="76" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar)"/>
+  <rect x="226" y="30" width="180" height="92" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="316" y="55" text-anchor="middle" fill="#d29922" font-size="14" font-weight="700">抽取器兜底逻辑</text>
+  <text x="316" y="78" text-anchor="middle" fill="#8b949e" font-size="11">vm 沙箱 Proxy 遇到不认识</text>
+  <text x="316" y="94" text-anchor="middle" fill="#8b949e" font-size="11">的标识符就返回它的名字</text>
+  <text x="316" y="111" text-anchor="middle" fill="#8b949e" font-size="11">return String(k)</text>
+  <line x1="408" y1="76" x2="450" y2="76" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar)"/>
+  <rect x="454" y="30" width="176" height="92" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="542" y="55" text-anchor="middle" fill="#f85149" font-size="14" font-weight="700">案例数据被写死</text>
+  <text x="542" y="78" text-anchor="middle" fill="#8b949e" font-size="11">id: "ABYSSAL_STELE</text>
+  <text x="542" y="94" text-anchor="middle" fill="#8b949e" font-size="11">_ITEM_ID" ← 常量名</text>
+  <text x="542" y="111" text-anchor="middle" fill="#8b949e" font-size="11">计算属性键也变成常量名</text>
+  <line x1="632" y1="76" x2="674" y2="76" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar)"/>
+  <rect x="678" y="30" width="154" height="92" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="755" y="55" text-anchor="middle" fill="#f85149" font-size="14" font-weight="700">下游影响</text>
+  <text x="755" y="78" text-anchor="middle" fill="#8b949e" font-size="11">合成链原料找不到</text>
+  <text x="755" y="94" text-anchor="middle" fill="#8b949e" font-size="11">图鉴 id 对不上</text>
+  <text x="755" y="111" text-anchor="middle" fill="#8b949e" font-size="11">测试静默跳过 2 条</text>
+  <text x="420" y="165" text-anchor="middle" fill="#8b949e" font-size="12">根因：抽取时没把源码里 56 个 <tspan fill="#bc8cff">const NAME = "字面量"</tspan> 注入沙箱，兜底把常量名当成了值</text>
+  <text x="420" y="188" text-anchor="middle" fill="#3fb950" font-size="12">修法已实测可行：注入这 56 个常量后重抽，156 条遗物 0 污染、id 全部自洽</text>
+</svg>
+</div>
+
+<h3>受影响的 6 条（全部在 RelicItems 遗物表里）</h3>
+<table>
+<thead><tr><th>案例表里的 key</th><th>被写进去的 id（错误）</th><th>源码里的真实 id</th><th>是否有断链</th></tr></thead>
+<tbody>
+<tr><td><code>POVERTY_CERTIFICATE_ITEM_ID</code></td><td class="r"><code>POVERTY_CERTIFICATE_ITEM_ID</code></td><td class="g"><code>poverty_certificate</code></td><td>—</td></tr>
+<tr><td><code>ANCIENT_WILL_ITEM_ID</code></td><td class="r"><code>ANCIENT_WILL_ITEM_ID</code></td><td class="g"><code>ancient_will</code></td><td>—</td></tr>
+<tr><td><code>abyssal_stele</code></td><td class="r"><code>ABYSSAL_STELE_ITEM_ID</code></td><td class="g"><code>abyssal_stele</code></td><td>被下一条引用</td></tr>
+<tr><td><code>abyssal_command_stele</code></td><td class="r"><code>ABYSSAL_COMMAND_STELE_ITEM_ID</code></td><td class="g"><code>abyssal_command_stele</code></td><td>被下一条引用</td></tr>
+<tr><td><code>abyssal_edict_stele</code></td><td class="r"><code>ABYSSAL_EDICT_STELE_ITEM_ID</code></td><td class="g"><code>abyssal_edict_stele</code></td><td>—</td></tr>
+<tr><td><code>death_curse_reliquary</code></td><td class="r"><code>DEATH_CURSE_RELIQUARY_ITEM_ID</code></td><td class="g"><code>death_curse_reliquary</code></td><td>—</td></tr>
+</tbody>
+</table>
+<div class="note">2 条断链：<code>abyssal_command_stele → ABYSSAL_STELE_ITEM_ID</code>、<code>abyssal_edict_stele → ABYSSAL_COMMAND_STELE_ITEM_ID</code>。这解释了为什么案例里有 196 条配方，而自测只认出 194 条——差的正好是这 2 条。</div>
+
+<h3>修复方案（已验证可行，尚未应用到项目）</h3>
+<p>在 <code>extract_real_data.js</code> 建沙箱前，先从源码里捞出所有简单常量，作为沙箱初值：</p>
+<pre><span class="kw">// 在 extractObject 的 vm.createContext 之前加</span>
+<span class="kw">const</span> consts = {};
+<span class="kw">for</span> (<span class="kw">const</span> m <span class="kw">of</span> src.matchAll(<span class="cmd">/const\s+([A-Z][A-Z0-9_]*)\s*=\s*["']([^"']+)["']\s*;/g</span>))
+  consts[m[1]] = m[2];
+<span class="kw">const</span> sandbox = <span class="kw">new</span> Proxy(Object.assign({}, consts, { ALL_TRIGGER_COUNT_SOURCE_TYPES: [] }), { ... });</pre>
+<p>实测结果：从源码解析出 <b>56 个常量</b>；重抽 RelicItems 仍是 <b>156 条</b>，大写常量名残留 <b>0</b>，key 与 id 不一致 <b>0</b>，合成链恢复为 <code>abyssal_command_stele → mandrake</code>。修完只需重跑 <code>node extract_real_data.js</code> 与 <code>npm test</code>。</p>
+
+<h2>四、其余检查：都能过</h2>
+<table>
+<thead><tr><th style="width:60px">结果</th><th>检查项</th><th>实测证据</th></tr></thead>
+<tbody>
+<tr><td><span class="pill ok">PASS</span></td><td>JSON 可解析、JS 镜像一致</td><td><code>real_items.js</code> 与 <code>.json</code> 严格相等（391148 / 391126 字符，差的是包装前缀）；存档同理</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>7 类物品表 / 536 条</td><td>30 秒数对得上：27+131+33+120+40+156+29 = 536</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>536 条字符画全部可解析</td><td>ShapeKit 解析 536/536，旋转 4 次均不抛错，空几何体 0 条</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>触发符全部吸附成功</td><td>174 条含触发点、166 条含 buff 点，悬空触发符 0</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>存档引用闭包</td><td>24 个实例的 id 全部命中物品表；16 个网格实例 uid 唯一、坐标非负、旋转 0~3；8 个商店条目字段合法</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>加载器还原几何体</td><td><code>DataKit.fromGlobals</code> 把 12 个上场实例全部还原；按类型分组条数与原始表一致</td></tr>
+<tr><td><span class="pill ok">PASS</span></td><td>6 个案例 DEMO 引用无断链</td><td>所有本地 <code>&lt;script src&gt;</code> 都能解析到真实文件</td></tr>
+<tr><td><span class="pill no">FAIL</span></td><td>key / id 一致、id 未被常量名污染、配方原料存在</td><td>同一根因，6 条遗物 + 2 条断链，见上一节</td></tr>
+</tbody>
+</table>
+
+<h2>五、消费链路：案例数据往下走到了哪里</h2>
+<div class="flow">
+<svg viewBox="0 0 840 240" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#8b949e"/></marker></defs>
+  <rect x="8" y="20" width="190" height="64" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="103" y="45" text-anchor="middle" fill="#58a6ff" font-size="13" font-weight="700">案例数据</text>
+  <text x="103" y="66" text-anchor="middle" fill="#8b949e" font-size="11">536 物品 + 24 存档实例</text>
+  <line x1="200" y1="52" x2="248" y2="52" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar2)"/>
+  <rect x="252" y="20" width="170" height="64" rx="8" fill="#161b22" stroke="#bc8cff"/>
+  <text x="337" y="45" text-anchor="middle" fill="#bc8cff" font-size="13" font-weight="700">data.js 加载器</text>
+  <text x="337" y="66" text-anchor="middle" fill="#8b949e" font-size="11">按 id 查 / 还原实例几何</text>
+  <line x1="424" y1="52" x2="472" y2="52" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar2)"/>
+  <rect x="476" y="20" width="180" height="64" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="566" y="45" text-anchor="middle" fill="#3fb950" font-size="13" font-weight="700">9 个通用模块</text>
+  <text x="566" y="66" text-anchor="middle" fill="#8b949e" font-size="11">shape / grid / craft / save …</text>
+  <line x1="658" y1="52" x2="700" y2="52" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar2)"/>
+  <rect x="704" y="20" width="128" height="64" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="768" y="45" text-anchor="middle" fill="#d29922" font-size="13" font-weight="700">可玩产物</text>
+  <text x="768" y="66" text-anchor="middle" fill="#8b949e" font-size="11">DEMO / 切片</text>
+  <line x1="566" y1="86" x2="566" y2="130" stroke="#8b949e" stroke-width="1.6" marker-end="url(#ar2)"/>
+  <rect x="330" y="134" width="470" height="86" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="565" y="158" text-anchor="middle" fill="#e6edf3" font-size="13" font-weight="700">验证覆盖</text>
+  <text x="565" y="181" text-anchor="middle" fill="#8b949e" font-size="11">6 个真实数据 DEMO　·　3 套独立实现（背包 / 合成 / 战斗）</text>
+  <text x="565" y="202" text-anchor="middle" fill="#8b949e" font-size="11">3 层可玩切片（20 种子平衡：白板 0% vs 构筑 100%）</text>
+</svg>
+</div>
+<div class="note" style="margin-top:12px">项目自带 <code>npm test</code> 四段合计 71 项，比上次报告的 61 项多出 10 项——新增的是 3 层切片的无头门禁（含 20 种子平衡模拟）。</div>
+<div class="card">
+  <div class="bar-row"><div class="bar-name">reusable 通用库</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green)">39 项</div></div><div class="bar-val g">39/39</div></div>
+  <div class="bar-row"><div class="bar-name">portable_kit 便携包</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--blue)">8 项</div></div><div class="bar-val b">8/8</div></div>
+  <div class="bar-row"><div class="bar-name">learn_projects 三套实现</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--purple)">14 项</div></div><div class="bar-val p">14/14</div></div>
+  <div class="bar-row"><div class="bar-name">vertical_slice 切片门禁</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--orange)">10 项</div></div><div class="bar-val o">10/10</div></div>
+</div>
+
+<h2>六、原始输出（不修饰）</h2>
+<h3>案例专项核验 · 24 项</h3>
+<pre>PASS JSON 两个文件均可解析
+PASS real_items.js 与 .json 内容严格一致 | js=391148 json=391126
+PASS real_save.js 与 .json 内容严格一致 | js=5557 json=5536
+PASS 浏览器全局 REAL_ITEMS / REAL_SAVE 可注入
+PASS 物品表分为 7 类 | BagItems,WeaponItems,DefenseItems,AccessoryItems,MediumItems,RelicItems,ConsumableItems
+PASS 物品总数 536 | 实际 536
+INFO 各分类条数 | BagItems=27 WeaponItems=131 DefenseItems=33 AccessoryItems=120 MediumItems=40 RelicItems=156 ConsumableItems=29
+FAIL 每个条目的 key 与内部 id 一致 | abyssal_stele,abyssal_command_stele,abyssal_edict_stele,death_curse_reliquary
+PASS 每条物品都有名称 | 0 条缺失
+PASS 每条物品都有字符画形状 | 0 条缺失
+FAIL 物品 id 未被外部常量名污染 | POVERTY_CERTIFICATE_ITEM_ID,ANCIENT_WILL_ITEM_ID,abyssal_stele,abyssal_command_stele,abyssal_edict_stele,death_curse_reliquary
+PASS 536 条字符画全部可被 ShapeKit 解析 | 解析 536 条
+PASS 解析后无空几何体 | 0 条
+INFO 形状统计 | 含触发点 174 条，含 buff 点 166 条
+PASS 触发符都能吸附到真实格子上 | 0 条悬空
+FAIL 真实配方的原料 id 全部存在 | abyssal_command_stele-&gt;ABYSSAL_STELE_ITEM_ID,abyssal_edict_stele-&gt;ABYSSAL_COMMAND_STELE_ITEM_ID
+INFO 真实配方数量 | 196
+PASS 存档 seed 存在且非空 | seed=nvCNzRiF
+PASS 存档中所有实例 id 都能在物品表查到 | 实例 24 个，0 处悬空
+PASS 存档 16 个网格实例 uid 均非空 | 0 条缺失
+PASS 存档网格实例 uid 全局唯一 | 0 处重复
+PASS 存档网格坐标均为非负整数 | 0 条异常
+PASS 商店 8 个条目 shopId/slotIndex/id 合法 | 0 条异常
+PASS 存档旋转值都在 0~3 | 0 条异常
+INFO 存档实例分布 | bags=3 items=7 relics=2 temporaryItems=0 storage=4 shopItems=8
+PASS 加载器能把每个实例还原成几何体 | 成功 12 / 12
+PASS 加载器按类型分组与原始表一致
+PASS 6 个案例 DEMO 的本地脚本引用都存在 | 0 处断链
+
+合计 PASS 21 / 24，FAIL 3</pre>
+
+<h3>项目门禁 · 命令与关键行</h3>
+<pre><span class="cmd">$ npm test</span>
+通过 39 / 39                       <span class="cmd">← reusable</span>
+通过 8/8                           <span class="cmd">← portable_kit</span>
+通过 14 / 14                       <span class="cmd">← learn_projects</span>
+PASS 端到端联动: 合成大剑 → 背包分层摆放 → buff接线 → 自动战斗胜利 | state=victory ticks=3 totalDmg=150
+PASS 门禁4: 同种子完整 3 层流程 100% 确定性复现 | phase=victory hp=53 gold=30 dmg=483
+PASS 门禁5: 局内存档 SHA-256 封包往返续打 + 篡改拦截 | payload=784chars floor2=victory
+白板初始装: {"wins":0,"winRate":0,"avgFloor":"2.85","avgDmg":285,"avgCorners":70}
+合成+商店装: {"wins":20,"winRate":100,"avgFloor":"3.00","avgDmg":499,"avgCorners":45}
+PASS 门禁6: 合成+商店策略通关率显著高于白板装（验证构筑深度）
+切片门禁通过 10 / 10
+EXIT=0
+
+<span class="cmd">$ node verify_files.js</span>
+JS 文件总数 34 | node --check 通过 34 | 失败 0
+HTML 文件总数 19 | 结构完整 19 | 异常 0（含本报告）
+案例数据 real_items.json 大小 428.3 KB</pre>
+<div class="note">文件统计口径：排除 <code>node_modules/</code>、<code>.git/</code> 与逆向原始产物 <code>reverse_src/</code>、<code>reverse_fmt/</code>，只统计项目自产代码与页面。</div>
+
+<h2>七、Go / No-Go：哪些能直接用</h2>
+<table>
+<thead><tr><th style="width:90px">结论</th><th>范围</th><th>理由</th></tr></thead>
+<tbody>
+<tr><td><span class="pill ok">GO</span></td><td>9 个通用算法模块、3 套独立实现、3 层可玩切片、6 个案例 DEMO</td><td>71/71 全绿；536 条字符画解析、球道分层、存档封包、20 种子平衡均有实测证据</td></tr>
+<tr><td><span class="pill ok">GO</span></td><td>存档快照（seed <code>nvCNzRiF</code>）做布局 / 球道 / 种子复现研究</td><td>24 个实例引用闭包完整，uid 唯一，坐标与旋转合法，封包往返与篡改检测通过</td></tr>
+<tr><td><span class="pill no">NO-GO</span></td><td>6 条遗物，以及它们参与的合成链 / 图鉴 / id 映射</td><td>id 是常量名不是真 id；2 条配方断链；现有测试会静默跳过，不会报警</td></tr>
+</tbody>
+</table>
+<div class="callout"><b>需要你拍板的一件事：</b>抽取器修复方案已经在本报告里验证过（注入 56 个常量 → 重抽 0 污染）。要不要我把修复应用到 <code>extract_real_data.js</code>、重新生成 <code>case_data/</code>、再跑一遍全套测试？这会把 6 条遗物的 id 改回真实值，属于案例数据变更，所以先问你。改完再决定要不要提交。</div>
+
+<footer>
+本报告由实际运行的核验脚本输出生成；核验脚本放在临时工作区（<code>C:/Users/Administrator/WorkBuddy/spaces/2026_12_07_23-58-39/</code>），未写入项目目录。<br>
+项目源文件与游戏源文件均未修改。生成时间：2026-12-08。
+</footer>
+
+</div>
+</body>
+</html>
