@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEMO 3 · 一次触发的结算流水线</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+  .wrap{display:grid;grid-template-columns:1fr 340px;gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+  .card h3{margin:0 0 12px;font-size:15px;color:var(--accent)}
+  .pipe{display:flex;align-items:stretch;gap:6px;margin:8px 0;flex-wrap:wrap}
+  .step{flex:1;min-width:110px;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;transition:.25s;position:relative}
+  .step .n{font-size:11px;color:var(--dim)}.step .t{font-size:13px;margin-top:4px}.step .v{font-size:12px;color:var(--accent);margin-top:6px;font-family:Consolas,monospace;min-height:16px}
+  .step.active{border-color:var(--green);box-shadow:0 0 0 1px var(--green),0 0 18px rgba(63,185,80,.25);transform:translateY(-2px)}
+  .step.done{border-color:#2ea043}
+  .arrow{align-self:center;color:var(--dim);font-size:18px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .primary{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:bold}
+  .log{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:10px;font-family:Consolas,monospace;font-size:12px;height:200px;overflow:auto}
+  .log div{padding:2px 0;border-bottom:1px solid #161b22}.log .hi{color:var(--green)}.log .dmg{color:var(--red)}.log .gold{color:var(--gold)}
+  .bar{height:22px;background:#0d1117;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:6px 0}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#da3633,#f85149);transition:width .4s}
+  .enemybox{text-align:center;font-size:13px}
+  .decision{background:#1c2230;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;padding:10px 12px;font-size:12px;margin-top:8px;color:#c9d1d9}
+  .decision b{color:var(--gold)}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:10px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .note{background:#1c2230;border-left:3px solid var(--accent);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;margin-top:8px;color:#c9d1d9}
+  .note b{color:var(--accent)}
+  .chip{display:inline-block;background:#1f6feb33;color:#79c0ff;border:1px solid #1f6feb66;border-radius:12px;padding:2px 9px;font-size:11px;margin:2px}
+</style>
+</head>
+<body>
+<h1>DEMO 3 · 一次触发的结算流水线</h1>
+<div class="sub">对应文档 03 —— 战斗循环 & 触发结算 ｜ 复刻 worker 的 buff 拓扑 + 开战合并乘区</div>
+
+<details><summary>📖 这页学什么</summary>
+<p>球撞到武器触发点后，游戏不是"直接扣血"，而是走一条<b>流水线</b>：合并 buff → 算谁给谁加 → 套乘区 → 结算 → 记日志。这样加一个新效果只要填表，不用改战斗循环。点"单步"你能看清每一格在干嘛。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 先勾选"背包给铁剑加的 buff" → ② 点<b>单步执行</b>逐格看流水线点亮 → ③ 或点<b>连续触发几次</b>看怪物掉血 → ④ 改右上角的飞升/挑战倍率，看开战合并的乘区怎么变。</p></details>
+<details><summary>🔍 对应真实源码</summary>
+<p><code>battleCalculation.worker:20</code> calculateBattleTopology（谁给谁加buff）<br>
+<code>index-BMaoztIh.js:73094</code> startBattle（开战合并乘区）<br>
+<code>:66552</code> buildTriggerSourceBuffs（效果字段打包）</p></details>
+
+<div class="wrap">
+<div>
+  <div class="card">
+    <h3>结算流水线（点单步点亮）</h3>
+    <div class="pipe" id="pipe">
+      <div class="step" data-i="0"><div class="n">STEP 1</div><div class="t">球撞触发点</div><div class="v" id="v0"></div></div>
+      <div class="arrow">→</div>
+      <div class="step" data-i="1"><div class="n">STEP 2</div><div class="t">合并 buff</div><div class="v" id="v1"></div></div>
+      <div class="arrow">→</div>
+      <div class="step" data-i="2"><div class="n">STEP 3</div><div class="t">算 buff 拓扑</div><div class="v" id="v2"></div></div>
+      <div class="arrow">→</div>
+      <div class="step" data-i="3"><div class="n">STEP 4</div><div class="t">套乘区结算</div><div class="v" id="v3"></div></div>
+      <div class="arrow">→</div>
+      <div class="step" data-i="4"><div class="n">STEP 5</div><div class="t">发事件/日志</div><div class="v" id="v4"></div></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="step">单步执行 ▸</button>
+      <button id="auto">连续触发 5 次</button>
+      <button id="reset">重置</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>配置：背包给"铁剑"加了什么 buff</h3>
+    <div id="buffOpts"></div>
+    <div class="decision">
+      <b>这就是 worker 干的事：</b>程序先扫一遍所有格子，算出"探险者背包盖住了铁剑的 ☆ buff 点" →
+      生成一张 <code>谁给谁加</code> 的表，战斗时 O(1) 查表，不用每次撞都重扫全盘。
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>开战乘区（startBattle 里一次性合并）</h3>
+    <div class="row" style="margin:0 0 8px">
+      <label>飞升加成 <input id="asc" type="range" min="0" max="100" value="20"> <b id="ascv">20%</b></label>
+      <label>挑战加成 <input id="chal" type="range" min="0" max="100" value="50"> <b id="chalv">50%</b></label>
+    </div>
+    <div class="chip">基础伤害 10</div><div class="chip">× 飞升 <span id="c1">1.20</span></div>
+    <div class="chip">× 挑战 <span id="c2">1.50</span></div><div class="chip">= 最终 <b id="final" style="color:var(--gold)">18.0</b></div>
+    <div class="note"><b>要点：</b>这些乘区在开战那一刻合成一个系数，战斗循环里不反复查 —— 快，而且不会算错。</div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h3>敌人（木桩）</h3>
+    <div class="enemybox">
+      <div style="font-size:14px">训练木桩 <span id="hpTxt" style="color:var(--red)">200 / 200</span></div>
+      <div class="bar"><i id="hpBar" style="width:100%"></i></div>
+    </div>
+    <div class="row"><span>累计伤害 <b id="total" style="color:var(--red)">0</b></span> ｜ 触发 <b id="cnt" style="color:var(--accent)">0</b> 次</div>
+  </div>
+  <div class="card">
+    <h3>战斗日志（事件流）</h3>
+    <div class="log" id="log"><div style="color:var(--dim)">等待触发…</div></div>
+  </div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const buffDefs=[
+  {key:'armor_on_trigger',label:'护甲 +3',dmg:0,desc:'bagEffect: 触发时给3层护甲'},
+  {key:'strength',label:'力量 +5',dmg:5,desc:'永久战斗状态：每层+1伤害'},
+  {key:'addCritDamage',label:'暴伤 +50%',dmg:0,desc:'暴击时伤害更高'},
+  {key:'convertDamageType',label:'转火焰伤害',dmg:2,desc:'物理→火焰'},
+];
+let enabled=new Set([1]); // 默认开力量
+let hp=200,total=0,count=0,stepIdx=-1;
+
+// buff 选项
+$('buffOpts').innerHTML=buffDefs.map((b,i)=>
+  `<label style="display:block;padding:4px 0;font-size:13px"><input type="checkbox" data-b="${i}" ${enabled.has(i)?'checked':''}> ${b.label} <span style="color:var(--dim)">— ${b.desc}</span></label>`).join('');
+document.querySelectorAll('[data-b]').forEach(cb=>cb.onchange=()=>{
+  cb.checked?enabled.add(+cb.dataset.b):enabled.delete(+cb.dataset.b);calcMul();
+});
+
+function calcMul(){
+  const a=1+ +$('asc').value/100, c=1+ +$('chal').value/100;
+  $('ascv').textContent=$('asc').value+'%';$('chalv').textContent=$('chal').value+'%';
+  $('c1').textContent=a.toFixed(2);$('c2').textContent=c.toFixed(2);
+  $('final').textContent=(10*a*c).toFixed(1);
+}
+$('asc').oninput=$('chal').oninput=calcMul;calcMul();
+
+function logLine(txt,cls=''){
+  const l=$('log');if(l.dataset.empty){l.innerHTML='';delete l.dataset.empty;}
+  const d=document.createElement('div');d.className=cls;d.textContent=txt;l.appendChild(d);l.scrollTop=l.scrollHeight;
+}
+$('log').dataset.empty=1;
+
+function doStep(){
+  stepIdx++;
+  document.querySelectorAll('.step').forEach(s=>{s.classList.remove('active');if(+s.dataset.i<stepIdx)s.classList.add('done');});
+  if(stepIdx>4){stepIdx=0;document.querySelectorAll('.step').forEach(s=>s.classList.remove('done'));}
+  const s=document.querySelector(`.step[data-i="${stepIdx}"]`);s.classList.add('active');
+  const mul=(1+ +$('asc').value/100)*(1+ +$('chal').value/100);
+  const bonus=[...enabled].reduce((sum,i)=>sum+buffDefs[i].dmg,0);
+  if(stepIdx===0){$('v0').textContent='铁剑·圆触发';logLine('① 球撞到铁剑的圆形触发点');}
+  if(stepIdx===1){$('v1').textContent=enabled.size+' 个buff';logLine('② 合并基础属性 + side 覆盖', 'hi');}
+  if(stepIdx===2){
+    const src=[...enabled].map(i=>buffDefs[i].key).join(',');
+    $('v2').textContent=enabled.size+' 条接线';logLine('③ 拓扑表: 背包 → 铁剑 ['+src+']','hi');
+  }
+  if(stepIdx===3){const dmg=(10+bonus)*mul;$('v3').textContent='(10+'+bonus+')×'+mul.toFixed(2);logLine('④ 结算伤害 = '+dmg.toFixed(1),'dmg');}
+  if(stepIdx===4){
+    const dmg=(10+bonus)*mul;hp=Math.max(0,hp-dmg);total+=dmg;count++;
+    $('v4').textContent='发 BattleEvent';logLine('⑤ -'+dmg.toFixed(1)+' HP → 剩余 '+hp.toFixed(0),'dmg');
+    $('hpTxt').textContent=hp.toFixed(0)+' / 200';$('hpBar').style.width=(hp/200*100)+'%';
+    $('total').textContent=total.toFixed(1);$('cnt').textContent=count;
+    document.querySelectorAll('.step').forEach(x=>x.classList.add('done'));
+    stepIdx=5;
+  }
+}
+$('step').onclick=doStep;
+$('auto').onclick=()=>{
+  let n=0;const t=setInterval(()=>{doStep();if(stepIdx===5){n++;if(n>=5){clearInterval(t);}else{stepIdx=-1;}}},350);
+};
+$('reset').onclick=()=>{hp=200;total=0;count=0;stepIdx=-1;$('hpTxt').textContent='200 / 200';$('hpBar').style.width='100%';$('total').textContent='0';$('cnt').textContent='0';$('log').innerHTML='<div style="color:var(--dim)">等待触发…</div>';$('log').dataset.empty=1;document.querySelectorAll('.step').forEach(s=>{s.classList.remove('active','done');});document.querySelectorAll('.step .v').forEach(v=>v.textContent='');};
+</script>
+</body>
+</html>

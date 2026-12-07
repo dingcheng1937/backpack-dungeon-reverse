@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEMO 1 · 字符画形状的秘密</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2230;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--cell:#2d333b;--circle:#f0883e;--diamond:#bc8cff;--buff:#3fb950;}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h3{margin:0 0 12px;font-size:15px;color:var(--accent)}
+  textarea{width:100%;height:150px;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:12px;font-family:Consolas,monospace;font-size:16px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent);color:var(--accent)}button.on{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:bold}
+  .legend{font-size:12px;color:var(--dim);margin-top:10px}.legend b{color:var(--txt)}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:middle;margin-right:4px}
+  #board{display:grid;gap:2px;justify-content:center;margin:10px 0;min-height:160px}
+  .cell{width:34px;height:34px;border:1px solid var(--line);border-radius:4px;position:relative;background:#0d1117}
+  .cell.solid{background:var(--cell);border-color:#484f58}
+  .cell .mark{position:absolute;font-size:18px;display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+  .tp{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid var(--bg)}
+  .tp.circle{background:var(--circle)}.tp.diamond{background:var(--diamond);border-radius:2px;transform:rotate(45deg)}
+  .bp{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--buff);opacity:.9}
+  .bp.star{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+  .bp.diamond{border-radius:1px;transform:rotate(45deg);background:#d29922}
+  .bp.circle{background:#39c5cf}
+  pre{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:12px;font-family:Consolas,monospace;font-size:12px;color:#a5d6ff;overflow:auto;max-height:230px;margin:0}
+  .note{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;margin-bottom:16px;color:#c9d1d9}
+  .note b{color:var(--accent)}details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:10px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .fullscreen{grid-column:1/-1}
+</style>
+</head>
+<body>
+<h1>DEMO 1 · 字符画形状的秘密</h1>
+<div class="sub">对应文档 01 —— 物品数据 & 形状系统 ｜ 把真实的 <code>parseShapePattern</code> 逻辑原样搬来了</div>
+
+<details><summary>📖 这页学什么（先看这里）</summary>
+<p>游戏里每个物品都是一张"像素贴纸"，策划用几行字符画就定义了它占哪几格、球撞哪条边会触发。<b>改形状不用碰任何坐标代码</b>。你要亲手改字符、转方向，看程序怎么把它翻译成数据。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 在左边输入框改字符画 → ② 右边立刻显示解析结果 → ③ 点旋转按钮看坐标怎么变 → ④ 试试把 ◉ 放到不同位置，看它"吸附"到哪条边。</p></details>
+<details><summary>🔍 对应真实源码</summary>
+<p><code>containerResize-D1RrDUGu.js:100528</code> parseShapePattern（字符解析+吸附）<br>
+<code>:100668</code> getRotatedGeometry（旋转，side=(side+rotation)%4）<br>
+<code>:8790</code> BagItems 表 ／ <code>:9167</code> WeaponItems 表</p></details>
+
+<div class="grid">
+  <div class="card">
+    <h3>① 输入字符画</h3>
+    <textarea id="inp"></textarea>
+    <div class="row">
+      <button data-preset="0" class="preset on">铁剑</button>
+      <button data-preset="1" class="preset">探险者背包</button>
+      <button data-preset="2" class="preset">板砖</button>
+      <button data-preset="3" class="preset">三层叠buff</button>
+    </div>
+    <div class="legend">
+      <b>图例</b>：<span class="sw" style="background:var(--cell)"></span>▣ 占位格 ｜
+      <span class="sw" style="background:var(--circle)"></span>◉ 圆触发 ｜
+      <span class="sw" style="background:var(--diamond)"></span>◆ 菱触发 ｜
+      <span class="sw" style="background:var(--buff)"></span>☆◇○ 三种 buff 点
+    </div>
+    <div class="row" style="margin-top:14px">
+      <span style="font-size:13px;color:var(--dim)">旋转：</span>
+      <button class="rot on" data-r="0">0°</button><button class="rot" data-r="1">90°</button>
+      <button class="rot" data-r="2">180°</button><button class="rot" data-r="3">270°</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>② 解析后的网格</h3>
+    <div id="board"></div>
+    <div class="legend" id="dimInfo"></div>
+    <div class="row"><span style="font-size:13px;color:var(--dim)">圆点 = 触发点吸附到的边；彩色小标记 = buff 点</span></div>
+  </div>
+
+  <div class="card fullscreen">
+    <h3>③ 程序算出来的数据（这就是战斗真正读的东西）</h3>
+    <pre id="out"></pre>
+  </div>
+</div>
+
+<div class="note" style="margin-top:18px">
+  <b>动手试：</b>把铁剑的 ◉ 从 (0,0) 挪到中间某个空格子（比如写成 <code>▣</code> 行上方空一格），看触发点的 side 从 0 变成什么。<b>想一想：</b>为什么游戏非要把它"吸附"到格子的边，而不是留在原地？<span style="color:var(--dim)">（提示：因为球是贴着格子边缘跑的，下一页你就看到了）</span>
+</div>
+
+<script>
+// ===== 以下是从游戏源码逐行复刻的逻辑（简化掉缓存）=====
+const presets = [
+  "◉\n▣\n▣\n▣",              // 铁剑
+  "▣▣▣\n▣▣▣\n▣▣▣",          // 探险者背包
+  "◉\n▣\n▣",                  // 板砖
+  "◉▣◇\n▣▣☆\n◆▣○",          // 三层叠 buff
+];
+const inp = document.getElementById('inp');
+inp.value = presets[0];
+
+function parseShapePattern(pattern){
+  const lines = pattern.trim().split('\n').map(l=>l.trim());
+  const shapeCells=[], circle=[], diamond=[], buffs=[];
+  let maxW=0;
+  lines.forEach((line,y)=>{
+    const chars=Array.from(line); maxW=Math.max(maxW,chars.length);
+    chars.forEach((ch,x)=>{
+      if(ch==='▣')shapeCells.push({x,y});
+      else if(ch==='◉')circle.push({x,y});
+      else if(ch==='◆')diamond.push({x,y});
+      else if(ch==='☆')buffs.push({x,y,buffType:'star'});
+      else if(ch==='◇')buffs.push({x,y,buffType:'diamond'});
+      else if(ch==='○')buffs.push({x,y,buffType:'circle'});
+    });
+  });
+  if(shapeCells.length===0)return{shapeCells,triggerPoints:[],buffPoints:[],width:maxW,height:lines.length};
+  const minX=Math.min(...shapeCells.map(c=>c.x)), minY=Math.min(...shapeCells.map(c=>c.y));
+  const nCells=shapeCells.map(c=>({x:c.x-minX,y:c.y-minY}));
+  const cellSet=new Set(nCells.map(c=>`${c.x},${c.y}`));
+  const dirs=[{dx:0,dy:1,side:0},{dx:-1,dy:0,side:1},{dx:0,dy:-1,side:2},{dx:1,dy:0,side:3}];
+  const trig=[];
+  const absorb=(pos,type)=>{
+    const tx=pos.x-minX, ty=pos.y-minY;
+    for(const d of dirs){
+      const cx=tx+d.dx, cy=ty+d.dy;
+      if(cellSet.has(`${cx},${cy}`)){trig.push({x:cx,y:cy,side:d.side,type});break;}
+    }
+  };
+  circle.forEach(p=>absorb(p,'circle'));diamond.forEach(p=>absorb(p,'diamond'));
+  const nBuffs=buffs.map(b=>({x:b.x-minX,y:b.y-minY,buffType:b.buffType}));
+  return{shapeCells:nCells,triggerPoints:trig,buffPoints:nBuffs,width:maxW,height:lines.length};
+}
+function rotateCell(c,r){let{x,y}=c;for(let i=0;i<r;i++){const nx=-y,ny=x;x=nx;y=ny;}return{x,y};}
+function rotateGeometry(parsed,r){
+  const cells=parsed.shapeCells, tp=parsed.triggerPoints, bp=parsed.buffPoints;
+  if(!cells.length)return{normalizedCells:[],normalizedTriggers:[],normalizedBuffPoints:[],width:0,height:0};
+  const rc=cells.map(c=>rotateCell(c,r));
+  const minX=Math.min(...rc.map(c=>c.x)),minY=Math.min(...rc.map(c=>c.y));
+  const maxX=Math.max(...rc.map(c=>c.x)),maxY=Math.max(...rc.map(c=>c.y));
+  return{
+    normalizedCells:rc.map(c=>({x:c.x-minX,y:c.y-minY})),
+    normalizedTriggers:tp.map(t=>{const q=rotateCell(t,r);return{x:q.x-minX,y:q.y-minY,side:(t.side+r)%4,type:t.type};}),
+    normalizedBuffPoints:bp.map(b=>{const q=rotateCell(b,r);return{x:q.x-minX,y:q.y-minY,buffType:b.buffType};}),
+    width:maxX-minX+1,height:maxY-minY+1
+  };
+}
+const SIDE_NAME=['上边','右边','下边','左边'];
+let rotation=0;
+function render(){
+  const parsed=parseShapePattern(inp.value);
+  const geo=rotateGeometry(parsed,rotation);
+  // 网格
+  const board=document.getElementById('board');
+  board.style.gridTemplateColumns=`repeat(${Math.max(geo.width,1)},34px)`;
+  board.innerHTML='';
+  const cellMap=new Map(geo.normalizedCells.map(c=>[`${c.x},${c.y}`,c]));
+  // buff 点先铺
+  const buffMap=new Map();geo.normalizedBuffPoints.forEach(b=>buffMap.set(`${b.x},${b.y}`,b));
+  const w=Math.max(geo.width,1),h=Math.max(geo.height,1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const d=document.createElement('div');d.className='cell'+(cellMap.has(`${x},${y}`)?' solid':'');
+    if(cellMap.has(`${x},${y}`)){
+      // 触发点：贴在这个格子的某条边
+      geo.normalizedTriggers.filter(t=>t.x===x&&t.y===y).forEach(t=>{
+        const p=document.createElement('div');p.className='tp '+t.type;p.title=`触发点 ${t.type} @(${x},${y}) ${SIDE_NAME[t.side]}`;
+        const pos={0:'top:-5px;left:12px',1:'right:-5px;top:12px',2:'bottom:-5px;left:12px',3:'left:-5px;top:12px'}[t.side];
+        p.style.cssText=pos;d.appendChild(p);
+      });
+      const b=buffMap.get(`${x},${y}`);
+      if(b){const bm=document.createElement('div');bm.className='bp '+b.buffType;bm.title=`buff ${b.buffType}`;bm.style.cssText='left:12px;top:12px';d.appendChild(bm);}
+    }
+    board.appendChild(d);
+  }
+  document.getElementById('dimInfo').innerHTML=`宽 <b>${geo.width}</b> 格 × 高 <b>${geo.height}</b> 格 ｜ 占位 ${geo.normalizedCells.length} ｜ 触发点 ${geo.normalizedTriggers.length} ｜ buff 点 ${geo.normalizedBuffPoints.length}`;
+  // 输出
+  document.getElementById('out').textContent=JSON.stringify({
+    归一化后几何:geo,
+    人话解读:{
+      占位格:geo.normalizedCells.map(c=>`(${c.x},${c.y})`).join(' '),
+      触发点:geo.normalizedTriggers.map(t=>`${t.type}在(${t.x},${t.y})的${SIDE_NAME[t.side]}`).join('；')||'无',
+      buff点:geo.normalizedBuffPoints.map(b=>`${b.buffType}@(${b.x},${b.y})`).join('；')||'无'
+    }
+  },null,2);
+}
+inp.addEventListener('input',()=>{document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));render();});
+document.querySelectorAll('.preset').forEach(btn=>btn.onclick=()=>{
+  inp.value=presets[+btn.dataset.preset];rotation=0;
+  document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+  document.querySelectorAll('.rot').forEach(b=>b.classList.toggle('on',b.dataset.r==='0'));
+  render();
+});
+document.querySelectorAll('.rot').forEach(btn=>btn.onclick=()=>{
+  rotation=+btn.dataset.r;document.querySelectorAll('.rot').forEach(b=>b.classList.remove('on'));btn.classList.add('on');render();
+});
+render();
+</script>
+</body>
+</html>

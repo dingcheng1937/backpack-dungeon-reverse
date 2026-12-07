@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEMO 4 · 存档的压缩、校验与种子</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+  .card h3{margin:0 0 12px;font-size:15px;color:var(--accent)}
+  textarea{width:100%;height:120px;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:10px;font-family:Consolas,monospace;font-size:12px;resize:vertical}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent);color:var(--accent)}button.primary{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:bold}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .metric{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .metric b{font-family:Consolas,monospace;color:var(--accent)}
+  .hash{font-family:Consolas,monospace;font-size:11px;word-break:break-all;background:#0d1117;padding:8px;border-radius:5px;border:1px solid var(--line);color:var(--purple)}
+  .bad{color:var(--red);font-weight:bold}.good{color:var(--green);font-weight:bold}
+  .bar{height:20px;border-radius:4px;overflow:hidden;display:flex;margin:6px 0;font-size:11px;line-height:20px;text-align:center;color:#06121f;font-weight:bold}
+  .bar>i.raw{background:var(--red)}.bar>i.zip{background:var(--green)}
+  .shop{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .item{background:#1c2230;border:1px solid var(--line);border-radius:7px;padding:8px 12px;font-size:12px;min-width:90px}
+  .item .rar{font-weight:bold}.item.common{color:#c9d1d9}.item.rare{color:var(--accent)}.item.epic{color:var(--purple)}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:10px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .note{background:#1c2230;border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;margin-top:10px;color:#c9d1d9}
+  .note b{color:var(--gold)}
+  .full{grid-column:1/-1}
+</style>
+</head>
+<body>
+<h1>DEMO 4 · 存档的压缩、校验与种子</h1>
+<div class="sub">对应文档 04 —— 存档 & 元进度 ｜ 浏览器原生 gzip + 真 SHA256，改一个字节看效果</div>
+
+<details><summary>📖 这页学什么</summary>
+<p>存档三件事：<b>压缩</b>省空间、<b>哈希</b>防篡改、<b>存种子</b>让随机可复现。这页全部用真实浏览器 API 跑，不是模拟 —— 你会亲眼看到改一个字符，哈希天翻地覆。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p><b>左上</b>：点压缩，看 10KB 变多小。 <b>左下</b>：先算哈希，再把 JSON 里的数字改一位，重算 → 对比。 <b>右</b>：输入同一个种子点两次，看商店商品<b>一模一样</b>；换个种子就全变。</p></details>
+<details><summary>🔍 对应真实源码</summary>
+<p>游戏存档：`SavesDir/save.json` 的 <code>format/compression/sha256/payload</code> 字段<br>
+本 demo 复刻其包装思路（gzip→base64→SHA256），并用种子驱动商店</p></details>
+
+<div class="grid">
+  <div class="card">
+    <h3>① 压缩：gzip + base64</h3>
+    <textarea id="json"></textarea>
+    <div class="row"><button class="primary" id="zipBtn">压缩看看</button><span id="zipStatus" style="font-size:12px;color:var(--dim)"></span></div>
+    <div style="margin-top:10px">
+      <div class="metric"><span>原始 JSON</span><b id="rawSize">-</b></div>
+      <div class="metric"><span>gzip 压缩后</span><b id="zipSize">-</b></div>
+      <div class="bar"><i class="raw" id="barRaw" style="width:100%">原始</i></div>
+      <div class="bar"><i class="zip" id="barZip" style="width:30%">压缩</i></div>
+    </div>
+    <div class="hash" id="b64" style="margin-top:8px;max-height:70px;overflow:auto">base64 结果会出现在这里…</div>
+  </div>
+
+  <div class="card">
+    <h3>② 校验：SHA256 防篡改</h3>
+    <div class="row"><button id="hashBtn" class="primary">计算当前哈希</button><button id="tamper">偷偷改一个字节</button></div>
+    <div style="margin-top:10px;font-size:12px;color:var(--dim)">原始存档哈希：</div>
+    <div class="hash" id="h0">（先点上面计算）</div>
+    <div style="margin-top:8px;font-size:12px;color:var(--dim)">当前内容哈希：</div>
+    <div class="hash" id="h1">-</div>
+    <div id="verdict" style="margin-top:10px;font-size:13px"></div>
+    <div class="note"><b>为什么有用：</b>只有一个字节不同，整串哈希就完全不同。服务器/玩家改了存档内容，哈希对不上立刻发现 —— 这就是游戏检测改档的原理。</div>
+  </div>
+
+  <div class="card full">
+    <h3>③ 种子复现：同样的种子 = 同样的商店</h3>
+    <div class="row">
+      <label>随机种子 <input id="seed" value="nvCNzRiF" style="background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:6px;width:140px;font-family:Consolas,monospace"></label>
+      <button class="primary" id="rollBtn">生成商店</button>
+      <span style="font-size:12px;color:var(--dim)">试试：同一输入连点两次 → 商品完全一样</span>
+    </div>
+    <div class="shop" id="shop"></div>
+    <div class="note"><b>关键：</b>游戏只存种子 <code>seed: "nvCNzRiF"</code>，不存每次随机结果。要复现一局，重新用同一种子跑一遍随机序列即可 —— 存档小，还能回放 bug。</div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const sample={seed:"nvCNzRiF",floor:4,gold:67,playerMaxHealth:140,
+  bags:[{id:"starter_bag",x:3,y:3,rotation:0},{id:"valor_pack",x:3,y:1,rotation:0}],
+  runPhysicalDamage:298,runBattleLoopCount:11};
+$('json').value=JSON.stringify(sample,null,2);
+
+// ---------- ① gzip + base64 ----------
+function toB64(buf){const bytes=new Uint8Array(buf);let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.slice(i,i+8192));return btoa(s);}
+$('zipBtn').onclick=async()=>{
+  try{
+    const raw=new TextEncoder().encode($('json').value);
+    const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+    const zipped=new Uint8Array(await new Response(stream).arrayBuffer());
+    const b64=toB64(zipped.buffer);
+    $('rawSize').textContent=raw.length+' 字节';$('zipSize').textContent=zipped.length+' 字节';
+    $('barRaw').style.width='100%';$('barZip').style.width=Math.max(3,zipped.length/raw.length*100)+'%';
+    $('b64').textContent=b64.slice(0,200)+'…（共 '+b64.length+' 字符）';
+    $('zipStatus').textContent='压缩率 '+(100-zipped.length/raw.length*100).toFixed(0)+'%';
+  }catch(e){$('zipStatus').textContent='浏览器不支持 CompressionStream，原理见文档';}
+};
+
+// ---------- ② SHA256（真·Web Crypto，file://下多数浏览器可用）----------
+async function sha256(str){
+  if(crypto&&crypto.subtle){
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  // fallback: 简易 FNV（仅演示"改字节→哈希变"，非真SHA）
+  let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16).padStart(8,'0')+'…(演示哈希)';
+}
+let baseHash=null;
+$('hashBtn').onclick=async()=>{baseHash=await sha256($('json').value);$('h0').textContent=baseHash;$('h1').textContent='（改字节后重算，点按钮更新）';$('verdict').textContent='';};
+$('tamper').onclick=async()=>{
+  // 把 gold 的数字改掉
+  const cur=$('json').value;
+  const changed=cur.replace(/"gold":\s*\d+/,'"gold":'+(100+Math.floor(Math.random()*899)));
+  $('json').value=changed;
+  const h=await sha256(changed);$('h1').textContent=h;
+  if(baseHash){
+    const same=h===baseHash;
+    $('verdict').innerHTML=same?'<span class="good">⚠ 哈希相同（内容没变）</span>':'<span class="bad">✗ 哈希完全不同！存档被判定为已篡改</span>';
+  }
+};
+
+// ---------- ③ 种子驱动商店 ----------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+const pool=[
+  {name:'铁剑',rar:'common'},{name:'火把',rar:'common'},{name:'探险者背包',rar:'rare'},
+  {name:'狂战之刃',rar:'rare'},{name:'亵渎圣剑',rar:'epic'},{name:'万灵之核',rar:'epic'},
+  {name:'便携口袋',rar:'common'},{name:'幸运之袋',rar:'rare'},{name:'上古魔晶',rar:'epic'},
+];
+$('rollBtn').onclick=()=>{
+  const rng=mulberry32(hashSeed($('seed').value));
+  const picks=[];const used=new Set();
+  while(picks.length<4){const i=Math.floor(rng()*pool.length);if(used.has(i))continue;used.add(i);
+    const price=10+Math.floor(rng()*90);picks.push({...pool[i],price});}
+  $('shop').innerHTML=picks.map(p=>`<div class="item ${p.rar}"><div class="rar">[${p.rar}]</div><div>${p.name}</div><div style="color:var(--gold)">${p.price} 金</div></div>`).join('');
+};
+$('rollBtn').click();
+</script>
+</body>
+</html>

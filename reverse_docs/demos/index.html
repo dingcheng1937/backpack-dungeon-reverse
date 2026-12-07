@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>背包地牢逆向 · 学习 DEMO 中心</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--purple:#bc8cff;--gold:#d29922}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6;padding:32px;max-width:1100px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 6px}.sub{color:var(--dim);font-size:14px;margin-bottom:28px}
+  .banner{background:linear-gradient(135deg,#161b22,#1c2230);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:28px}
+  .banner b{color:var(--accent)}.banner p{margin:6px 0 0;font-size:13px;color:#c9d1d9}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;text-decoration:none;color:inherit;transition:.2s;display:block}
+  .demo:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  .demo .num{font-size:12px;color:var(--accent);font-family:Consolas,monospace;font-weight:bold}
+  .demo h2{font-size:17px;margin:8px 0 6px}.demo p{font-size:13px;color:var(--dim);margin:0}
+  .demo .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;margin-top:12px;background:#1f6feb22;color:var(--accent);border:1px solid #1f6feb44}
+  .demo .tag.g{background:#3fb95022;color:var(--green);border-color:#3fb95044}
+  .demo .tag.p{background:#bc8cff22;color:var(--purple);border-color:#bc8cff44}
+  .demo .tag.y{background:#d2992222;color:var(--gold);border-color:#d2992244}
+  .arrow{float:right;color:var(--dim);font-size:20px}
+  .footer{margin-top:32px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;font-size:13px;color:#c9d1d9}
+  .footer b{color:var(--accent)}code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  ol{margin:8px 0;padding-left:20px}li{margin:5px 0}
+</style>
+</head>
+<body>
+<h1>🎮 背包地牢逆向 · 学习 DEMO 中心</h1>
+<div class="sub">5 个可交互 DEMO，对应 5 份学习文档 · 全部双击即开，无需安装任何东西</div>
+
+<div class="banner">
+  <b>怎么用：</b>建议按 ① → ⑤ 顺序过一遍。每个 DEMO 页面顶部都有【学什么 / 怎么玩 / 对应源码】三个折叠块，<b>先展开"怎么玩"再动手</b>。
+  <p>这些 DEMO 复刻的是游戏里<b>真实的核心算法</b>（形状解析、并查集、边界跟踪、buff拓扑、gzip+SHA256、种子随机），不是花架子动画 —— 代码逻辑和真实源码一一对应，你改参数看到的规律就是游戏里的规律。</p>
+</div>
+
+<div class="cards">
+  <a class="demo" href="demo1_shape.html">
+    <span class="num">DEMO 01 · 对应文档 01</span><span class="arrow">↗</span>
+    <h2>字符画形状的秘密</h2>
+    <p>输入 ▣◉◆☆◇○ 字符画，实时看程序怎么把它解析成占位格、触发点、buff 点。旋转 0~270° 看坐标变化。</p>
+    <span class="tag">parseShapePattern</span> <span class="tag g">改形状不用写代码</span>
+  </a>
+
+  <a class="demo" href="demo2_track.html">
+    <span class="num">DEMO 02 · 对应文档 02</span><span class="arrow">↗</span>
+    <h2>球道是怎么长出来的</h2>
+    <p>点格子摆背包，看并查集合并连通组、边界跟踪画出球道，球沿轨道跑。把两团背包连起来，看球道合并。</p>
+    <span class="tag">并查集</span> <span class="tag g">边界跟踪</span> <span class="tag y">游戏最核心机制</span>
+  </a>
+
+  <a class="demo" href="demo3_battle.html">
+    <span class="num">DEMO 03 · 对应文档 03</span><span class="arrow">↗</span>
+    <h2>一次触发的结算流水线</h2>
+    <p>单步点亮 5 格流水线：撞触发点→合并buff→算拓扑→套乘区→发事件。改飞升/挑战倍率看伤害怎么变。</p>
+    <span class="tag">buff 拓扑 worker</span> <span class="tag p">开战合并乘区</span>
+  </a>
+
+  <a class="demo" href="demo4_save.html">
+    <span class="num">DEMO 04 · 对应文档 04</span><span class="arrow">↗</span>
+    <h2>存档的压缩、校验与种子</h2>
+    <p>浏览器真做 gzip+base64 压缩、真 SHA256 校验（改一个字节看哈希剧变）、种子驱动商店（同种子完全复现）。</p>
+    <span class="tag">gzip+SHA256</span> <span class="tag y">种子复现</span>
+  </a>
+
+  <a class="demo" href="demo5_experiment.html">
+    <span class="num">DEMO 05 · 对应文档 05</span><span class="arrow">↗</span>
+    <h2>动手实验：摆放值多少钱</h2>
+    <p>给<strong>你自己的项目</strong>用的验证方法：三种布局跑模拟，看伤害差异是否 >30%，据此判断"摆放"有没有策略深度。</p>
+    <span class="tag p">可迁移到 Godot</span> <span class="tag g">功能性验收</span>
+  </a>
+</div>
+
+<div class="footer">
+  <b>完整学习路径：</b>
+  <ol>
+    <li>先读 <code>00_逆向总览与学习路线.md</code> 建立整体框架（10 分钟）</li>
+    <li>按顺序玩 5 个 DEMO，每个先展开"怎么玩"，边玩边对照页面里的"对应源码"</li>
+    <li>玩完一个再读对应文档，此时文档里的代码你会觉得"哦这个我刚玩过"</li>
+    <li>最后做 DEMO 05 的实验，把结论迁移到你自己的 Godot 项目（隔离 demo，别碰已验证的平衡）</li>
+  </ol>
+  <b>文档位置：</b>上级目录 <code>reverse_docs/00~05_*.md</code>　｜　<b>格式化源码：</b><code>reverse_fmt/</code>（想深挖时查行号）
+</div>
+</body>
+</html>

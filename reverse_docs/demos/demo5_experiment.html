@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEMO 5 · 动手实验：摆放位置值多少钱</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+  .card h3{margin:0 0 12px;font-size:15px;color:var(--accent)}
+  canvas{background:#0d1117;border:1px solid var(--line);border-radius:6px;cursor:pointer;display:block}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  button{background:#1c2230;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--accent);color:var(--accent)}button.primary{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:bold}
+  button.on{background:var(--accent);color:#06121f;border-color:var(--accent)}
+  .verdict{font-size:22px;font-weight:bold;margin:8px 0}
+  .verdict.yes{color:var(--green)}.verdict.no{color:var(--gold)}
+  .stepbar{display:flex;gap:4px;margin:10px 0}
+  .stepbar button{flex:1;padding:6px 4px;font-size:12px}
+  .bars{margin-top:12px}
+  .brow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+  .brow .name{width:64px;color:var(--dim)}
+  .brow .track{flex:1;background:#0d1117;border-radius:4px;height:22px;overflow:hidden}
+  .brow .track>i{display:block;height:100%;background:linear-gradient(90deg,#1f6feb,#58a6ff);transition:width .5s}
+  .brow .val{width:46px;text-align:right;font-family:Consolas,monospace;color:var(--accent)}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:bold}details p{margin:10px 0 0;color:#c9d1d9}
+  code{background:#0d1117;padding:1px 5px;border-radius:4px;color:#79c0ff;font-family:Consolas,monospace;font-size:12px}
+  .note{background:#1c2230;border-left:3px solid var(--purple);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;margin-top:10px;color:#c9d1d9}
+  .note b{color:var(--purple)}
+  .hint{font-size:12px;color:var(--dim);margin-top:6px}
+</style>
+</head>
+<body>
+<h1>DEMO 5 · 动手实验：摆放位置值多少钱</h1>
+<div class="sub">对应文档 05 —— 这是给你自己项目用的验证方法：不改战斗内核，就能测出"摆放"有没有策略深度</div>
+
+<details><summary>📖 这页学什么</summary>
+<p>文档05里有个判断标准：<b>同一个武器放在角落/边缘/中心，伤害差异如果 >30%，说明"摆放即配装"值得深化</b>。这页把那个实验做成可玩的。”你要亲手放背包、跑模拟、看结论怎么变。</p></details>
+<details><summary>🎮 怎么玩</summary>
+<p>① 用三种预设布局（分开/连成环/塞满）→ ② 点"跑一轮模拟" → ③ 看左边球的路线和右边伤害对比 → ④ 自己点格子改布局再跑，验证你的直觉。</p></details>
+<details><summary>🔍 这个实验怎么搬到你的 Godot 项目</summary>
+<p>在 formation_arena 里造 3×3 网格 + 一个"每2秒向相邻格攻击"的武器，只改位置、固定随机种子，跑同一批敌人。详见文档 05 第 5 节。<b>关键：隔离 demo 里做，不碰你已验证的 10 层 100% 胜率门禁。</b></p></details>
+
+<div class="wrap">
+<div>
+  <div class="card">
+    <h3>实验场（点格子放背包）</h3>
+    <canvas id="cv" width="480" height="360"></canvas>
+    <div class="row">
+      <button class="preset on" data-p="0">① 分开两团</button>
+      <button class="preset" data-p="1">② 连成一个环</button>
+      <button class="preset" data-p="2">③ 塞满一大块</button>
+    </div>
+    <div class="row">
+      <button class="primary" id="run">▶ 跑一轮模拟</button>
+      <button id="clear">清空</button>
+    </div>
+    <div class="hint">球沿背包外缘跑，每撞到一个"武器触发点"就打一次木桩。环越长、拐角越多 → 撞击机会分布不同。</div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h3>模拟结果</h3>
+    <div class="verdict" id="verdict">还没跑</div>
+    <div class="hint" id="verdictHint">点"跑一轮模拟"看结论</div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="card">
+    <h3>本次布局</h3>
+    <div class="metric" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><span>背包格数</span><b id="m1" style="color:var(--accent)">0</b></div>
+    <div class="metric" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><span>球道长度</span><b id="m2" style="color:var(--accent)">0</b></div>
+    <div class="metric" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><span>模拟触发次数</span><b id="m3" style="color:var(--accent)">0</b></div>
+    <div class="metric" style="display:flex;justify-content:space-between;padding:5px 0;font-size:13px"><span>总伤害</span><b id="m4" style="color:var(--red)">0</b></div>
+    <div class="note"><b>判断标准（文档05）：</b>不同布局的伤害差异 >30% → 摆放有真实策略深度，值得在你的项目里做；差异很小 → 光靠位置撑不起来，得加 buff 点机制。</div>
+  </div>
+</div>
+</div>
+
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const COLS=12,ROWS=9,TILE=40;
+let grid=new Set();
+function ck(x,y){return x+','+y;}
+// 并查集 + 轮廓（同 DEMO2，复用）
+function groups(){
+  const p=new Map();grid.forEach(k=>p.set(k,k));
+  const f=k=>{while(p.get(k)!==k){p.set(k,p.get(p.get(k)));k=p.get(k);}return k;};
+  grid.forEach(k=>{const[x,y]=k.split(',').map(Number);[[x+1,y],[x-1,y],[x,y+1],[x,y-1]].forEach(([a,b])=>{const n=ck(a,b);if(grid.has(n)){const pa=f(k),pb=f(n);if(pa!==pb)p.set(pa,pb);}});});
+  const m=new Map();grid.forEach(k=>{const r=f(k);if(!m.has(r))m.set(r,[]);m.get(r).push(k);});return[...m.values()];
+}
+function contour(g){
+  const s=new Set(g);if(!s.length)return[];
+  let mnx=999,mny=999;g.forEach(k=>{const[x,y]=k.split(',').map(Number);if(y<mny||(y===mny&&x<mnx)){mnx=x;mny=y;}});
+  const bag=(x,y)=>s.has(ck(x,y));
+  const path=[];let hx=mnx,hy=mny,face=1,steps=0;
+  do{
+    let e=null;
+    if(face===1)e={x:hx,y:hy,side:0};else if(face===2)e={x:hx-1,y:hy,side:1};else if(face===3)e={x:hx-1,y:hy-1,side:2};else e={x:hx,y:hy-1,side:3};
+    if(e)path.push(e);
+    if(face===1)hx++;else if(face===2)hy++;else if(face===3)hx--;else hy--;
+    let nf=-1;
+    if(face===1){if(!bag(hx,hy))nf=2;else if(!bag(hx,hy-1))nf=1;else nf=0;}
+    else if(face===2){if(!bag(hx-1,hy))nf=3;else if(!bag(hx,hy))nf=2;else nf=1;}
+    else if(face===3){if(!bag(hx-1,hy-1))nf=0;else if(!bag(hx-1,hy))nf=3;else nf=2;}
+    else{if(!bag(hx,hy-1))nf=1;else if(!bag(hx-1,hy-1))nf=0;else nf=3;}
+    face=nf;steps++;
+  }while((hx!==mnx||hy!==mny||face!==1)&&steps<300);
+  return path;
+}
+function mid(e){if(e.side===0)return{x:e.x+.5,y:e.y};if(e.side===1)return{x:e.x+1,y:e.y+.5};if(e.side===2)return{x:e.x+.5,y:e.y+1};return{x:e.x,y:e.y+.5};}
+function draw(){
+  ctx.fillStyle='#0d1117';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#21262d';ctx.lineWidth=1;
+  for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(x*TILE,0);ctx.lineTo(x*TILE,ROWS*TILE);ctx.stroke();}
+  for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*TILE);ctx.lineTo(COLS*TILE,y*TILE);ctx.stroke();}
+  grid.forEach(k=>{const[x,y]=k.split(',').map(Number);ctx.fillStyle='#1f6feb';ctx.fillRect(x*TILE+2,y*TILE+2,TILE-4,TILE-4);ctx.fillStyle='#58a6ff';ctx.fillRect(x*TILE+2,y*TILE+2,TILE-4,5);});
+  groups().forEach(g=>{const c=contour(g);if(!c.length)return;ctx.strokeStyle='#3fb950';ctx.lineWidth=2.5;ctx.beginPath();c.forEach((e,i)=>{const m=mid(e);i?ctx.lineTo(m.x*TILE,m.y*TILE):ctx.moveTo(m.x*TILE,m.y*TILE);});const m0=mid(c[0]);ctx.lineTo(m0.x*TILE,m0.y*TILE);ctx.stroke();});
+  document.getElementById('m1').textContent=grid.size;
+  const totalEdges=groups().reduce((n,g)=>n+contour(g).length,0);
+  document.getElementById('m2').textContent=totalEdges;
+}
+cv.onclick=e=>{const r=cv.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/TILE),y=Math.floor((e.clientY-r.top)/TILE);const k=ck(x,y);grid.has(k)?grid.delete(k):grid.add(k);document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));draw();};
+
+const presets=[
+  [[2,2],[3,2],[8,6],[9,6],[9,7]],                                  // 分开
+  [[3,3],[4,3],[5,3],[3,4],[5,4],[3,5],[4,5],[5,5]],                // 环
+  [[2,2],[3,2],[4,2],[5,2],[2,3],[3,3],[4,3],[5,3],[2,4],[3,4],[4,4],[5,4]], // 满块
+];
+document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
+  grid=new Set(presets[+b.dataset.p].map(([x,y])=>ck(x,y)));
+  document.querySelectorAll('.preset').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  resetResult();draw();
+});
+document.getElementById('clear').onclick=()=>{grid.clear();resetResult();draw();};
+
+let results=[];
+function resetResult(){results=[];$('bars').innerHTML='';$('verdict').textContent='还没跑';$('verdict').className='verdict';$('verdictHint').textContent='点"跑一轮模拟"看结论';$('m3').textContent='0';$('m4').textContent='0';}
+$('run').onclick=()=>{
+  const cs=groups().map(contour).filter(c=>c.length);
+  if(!cs.length){$('verdict').textContent='没有背包！';$('verdict').className='verdict no';return;}
+  // 简化模型：球沿每条道跑固定圈数，每经过一个"拐角边"算一次武器触发（10伤）
+  const corners=c=>c.filter((e,i)=>e.side!==c[(i+c.length-1)%c.length].side).length;
+  let triggers=0;cs.forEach(c=>{triggers+=Math.max(1,corners(c))*2;}); // 2圈
+  const dmg=triggers*10;
+  document.getElementById('m3').textContent=triggers;
+  document.getElementById('m4').textContent=dmg;
+
+  // 收集当前这次结果
+  const label='本次布局';
+  results.push({label,dmg});
+  if(results.length>5)results.shift();
+  $('bars').innerHTML=results.map((r,i)=>`<div class="brow"><div class="name">${r.label}</div><div class="track"><i style="width:${Math.min(100,r.dmg/ (Math.max(...results.map(x=>x.dmg))||1)*100)}%"></i></div><div class="val">${r.dmg}</div></div>`).join('');
+
+  // 对照：分别跑三种预设，算差异
+  const dmgs=presets.map(p=>{const saved=grid;grid=new Set(p.map(([x,y])=>ck(x,y)));
+    const cc=groups().map(contour).filter(c=>c.length);let t=0;cc.forEach(c=>t+=Math.max(1,c.filter((e,i)=>e.side!==c[(i+c.length-1)%c.length].side).length)*2);grid=saved;return t*10;});
+  const max=Math.max(...dmgs),min=Math.min(...dmgs);
+  const diff=max?((max-min)/max*100):0;
+  if(diff>30){$('verdict').textContent='差异 '+diff.toFixed(0)+'% ✓';$('verdict').className='verdict yes';$('verdictHint').textContent='摆放有真实策略深度 → 值得深化';}
+  else{$('verdict').textContent='差异 '+diff.toFixed(0)+'%';$('verdict').className='verdict no';$('verdictHint').textContent='差异偏小 → 需加 buff 点机制才撑得起策略';}
+};
+grid=new Set(presets[0].map(([x,y])=>ck(x,y)));draw();
+</script>
+</body>
+</html>
