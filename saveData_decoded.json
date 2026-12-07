@@ -1,0 +1,1393 @@
+{
+  "characterId": "adventurer",
+  "characterSkinId": "default",
+  "gameMode": "normal",
+  "challengeId": null,
+  "nightmareChallenge": false,
+  "ascensionLevel": 0,
+  "ascensionModifiers": {},
+  "seed": "nvCNzRiF",
+  "events": [
+    {
+      "eventId": "golden_knuckle_merchant",
+      "floor": 5
+    },
+    {
+      "eventId": "npc_biologist",
+      "floor": 8
+    },
+    {
+      "eventId": "item_restoration",
+      "floor": 3
+    },
+    {
+      "eventId": "npc_lilith",
+      "floor": 28
+    },
+    {
+      "eventId": "forge",
+      "floor": 18
+    },
+    {
+      "eventId": "grid_contest",
+      "floor": 25
+    },
+    {
+      "eventId": "npc_lost_alchemist",
+      "floor": 23
+    },
+    {
+      "eventId": "void_traveler",
+      "floor": 6
+    },
+    {
+      "eventId": "divination",
+      "floor": 24
+    }
+  ],
+  "currentFloor": 4,
+  "currentStageIndex": 0,
+  "altarSacrificeCount": 0,
+  "counterValues": {},
+  "playerStatuses": [],
+  "gold": 67,
+  "playerHealth": 140,
+  "playerMaxHealth": 140,
+  "playerMaxStamina": 65,
+  "playerStaminaRegen": 0.15,
+  "goldSpendMaxStaminaBonus": 0,
+  "bags": [
+    {
+      "uid": "starter_bag_0_1796649254536",
+      "id": "starter_bag",
+      "x": 3,
+      "y": 3,
+      "rotation": 0,
+      "type": "bag"
+    },
+    {
+      "uid": "0.7587657860361081",
+      "id": "valor_pack",
+      "x": 3,
+      "y": 1,
+      "rotation": 0,
+      "type": "bag"
+    },
+    {
+      "uid": "0.6832447865728553",
+      "id": "arcane_pocket",
+      "x": 5,
+      "y": 1,
+      "rotation": 0,
+      "type": "bag"
+    }
+  ],
+  "items": [
+    {
+      "uid": "craft-1796650049456",
+      "id": "frenzy_sword",
+      "x": 3,
+      "y": 1,
+      "rotation": 0,
+      "type": "weapon"
+    },
+    {
+      "uid": "0.8039856995076787",
+      "id": "torch",
+      "x": 4,
+      "y": 2,
+      "rotation": 1,
+      "type": "weapon"
+    },
+    {
+      "uid": "0.5330923531232358",
+      "id": "stone",
+      "x": 4,
+      "y": 4,
+      "rotation": 1,
+      "type": "weapon"
+    },
+    {
+      "uid": "despair_blade_2_1796649254536",
+      "id": "despair_blade",
+      "x": 4,
+      "y": 1,
+      "rotation": 1,
+      "type": "weapon"
+    },
+    {
+      "uid": "0.05423212117589271",
+      "id": "dragon_fang",
+      "x": 4,
+      "y": 3,
+      "rotation": 3,
+      "type": "accessory"
+    },
+    {
+      "uid": "craft-1796649830742",
+      "id": "reverse_scale_spaulder",
+      "x": 3,
+      "y": 4,
+      "rotation": 2,
+      "type": "defense"
+    },
+    {
+      "uid": "0.35576546910026363",
+      "id": "blood_stone",
+      "x": 5,
+      "y": 5,
+      "rotation": 0,
+      "type": "accessory"
+    }
+  ],
+  "temporaryItems": [],
+  "storage": [
+    {
+      "uid": "health_potion_small_3_1796649254536",
+      "id": "health_potion_small",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "type": "weapon"
+    },
+    {
+      "uid": "0.7783604132870622",
+      "id": "apple",
+      "x": 5,
+      "y": 0,
+      "rotation": 0,
+      "type": "consumable"
+    },
+    {
+      "uid": "0.2811042913491366",
+      "id": "warp_device",
+      "x": 8,
+      "y": 0,
+      "rotation": 0,
+      "type": "medium"
+    },
+    {
+      "uid": "0.9919831793658093",
+      "id": "gold_rush",
+      "x": 7,
+      "y": 1,
+      "rotation": 0,
+      "type": "accessory"
+    }
+  ],
+  "relics": [
+    {
+      "uid": "blood_orb_4_1796649254536",
+      "id": "blood_orb",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "type": "relic"
+    },
+    {
+      "uid": "0.05902508850162458",
+      "id": "battle_mend_ember",
+      "x": 1,
+      "y": 0,
+      "rotation": 0,
+      "type": "relic"
+    }
+  ],
+  "battleRelics": [
+    {
+      "uid": "blood_orb_4_1796649254536",
+      "id": "blood_orb",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "type": "relic"
+    },
+    {
+      "uid": "0.05902508850162458",
+      "id": "battle_mend_ember",
+      "x": 1,
+      "y": 0,
+      "rotation": 0,
+      "type": "relic"
+    }
+  ],
+  "nonBattleRelics": [],
+  "refreshCost": 4,
+  "shopRefreshCount": 1,
+  "extraMaxStaminaBonus": 15,
+  "appliedTempMaxHpBonus": 0,
+  "fruitBattleStartStatuses": [],
+  "unlockedGridCells": [
+    "0,0",
+    "1,0",
+    "2,0",
+    "3,0",
+    "4,0",
+    "5,0",
+    "6,0",
+    "7,0",
+    "8,0",
+    "9,0",
+    "0,1",
+    "1,1",
+    "2,1",
+    "3,1",
+    "4,1",
+    "5,1",
+    "6,1",
+    "7,1",
+    "8,1",
+    "9,1",
+    "0,2",
+    "1,2",
+    "2,2",
+    "3,2",
+    "4,2",
+    "5,2",
+    "6,2",
+    "7,2",
+    "8,2",
+    "9,2",
+    "0,3",
+    "1,3",
+    "2,3",
+    "3,3",
+    "4,3",
+    "5,3",
+    "6,3",
+    "7,3",
+    "8,3",
+    "9,3",
+    "0,4",
+    "1,4",
+    "2,4",
+    "3,4",
+    "4,4",
+    "5,4",
+    "6,4",
+    "7,4",
+    "8,4",
+    "9,4",
+    "0,5",
+    "1,5",
+    "2,5",
+    "3,5",
+    "4,5",
+    "5,5",
+    "6,5",
+    "7,5",
+    "8,5",
+    "9,5",
+    "0,6",
+    "1,6",
+    "2,6",
+    "3,6",
+    "4,6",
+    "5,6",
+    "6,6",
+    "7,6",
+    "8,6",
+    "9,6",
+    "0,7",
+    "1,7",
+    "2,7",
+    "3,7",
+    "4,7",
+    "5,7",
+    "6,7",
+    "7,7",
+    "8,7",
+    "9,7"
+  ],
+  "ballTrackIndex": 0,
+  "ballEdgeIndex": 13,
+  "showTrack": true,
+  "openedLargeFloorMapStarts": [],
+  "shopItems": [
+    {
+      "shopId": "consumable_strawberry_0_1796650733793",
+      "id": "strawberry",
+      "slotType": "consumable",
+      "slotIndex": 0,
+      "locked": false,
+      "isLucky": false,
+      "price": 11
+    },
+    {
+      "shopId": "consumable_poison_potion_1_1796650733793",
+      "id": "poison_potion",
+      "slotType": "consumable",
+      "slotIndex": 1,
+      "locked": false,
+      "isLucky": false,
+      "price": 8
+    },
+    {
+      "shopId": "consumable_burn_salve_2_1796650733793",
+      "id": "burn_salve",
+      "slotType": "consumable",
+      "slotIndex": 2,
+      "locked": false,
+      "isLucky": false,
+      "price": 6
+    },
+    {
+      "shopId": "standard_magic_orb_0_1796650733794",
+      "id": "magic_orb",
+      "slotType": "standard",
+      "slotIndex": 0,
+      "locked": false,
+      "isLucky": false,
+      "price": 7
+    },
+    {
+      "shopId": "standard_serpent_ring_1_1796650733794",
+      "id": "serpent_ring",
+      "slotType": "standard",
+      "slotIndex": 1,
+      "locked": false,
+      "isLucky": false,
+      "price": 12
+    },
+    {
+      "shopId": "standard_combo_rune_2_1796650733794",
+      "id": "combo_rune",
+      "slotType": "standard",
+      "slotIndex": 2,
+      "locked": false,
+      "isLucky": false,
+      "price": 15,
+      "originalPrice": 18,
+      "discount": 0.8
+    },
+    {
+      "shopId": "standard_naughty_fairy_3_1796650733794",
+      "id": "naughty_fairy",
+      "slotType": "standard",
+      "slotIndex": 3,
+      "locked": false,
+      "isLucky": false,
+      "price": 15
+    },
+    {
+      "shopId": "standard_lightning_ball_4_1796650733794",
+      "id": "lightning_ball",
+      "slotType": "standard",
+      "slotIndex": 4,
+      "locked": false,
+      "isLucky": false,
+      "price": 6
+    }
+  ],
+  "preservedStandardShopItems": [],
+  "shopMode": null,
+  "runLuckyShopSelectedItemId": null,
+  "runLuckyShopCurrentChance": 0,
+  "runHighlightedShopItemIds": [],
+  "runDurationMs": 1479278,
+  "runPhysicalDamage": 298,
+  "runMagicDamage": 0,
+  "runStatusDamage": 0,
+  "runPoisonDamage": 0,
+  "runBattleHealing": 0,
+  "runEnemyNegativeStatusApplied": 14,
+  "runPlayerPositiveStatusGained": 218,
+  "runBattleLoopCount": 11,
+  "runBattleCount": 3,
+  "runGrantedAncientRuneIds": [],
+  "runPotionUsedCount": 0,
+  "runFruitUsedCount": 0,
+  "runHasUsedMedium": true,
+  "runSoulRewards": [
+    {
+      "floor": 1,
+      "amount": 33,
+      "baseAmount": 30,
+      "battleTimeSeconds": 12.02,
+      "bagUsageRate": 0.1125,
+      "timeMultiplier": 1.0061,
+      "bagUsageMultiplier": 1.0888
+    },
+    {
+      "floor": 2,
+      "amount": 34,
+      "baseAmount": 32,
+      "battleTimeSeconds": 9.53,
+      "bagUsageRate": 0.1625,
+      "timeMultiplier": 0.9768,
+      "bagUsageMultiplier": 1.0838
+    },
+    {
+      "floor": 3,
+      "amount": 36,
+      "baseAmount": 34,
+      "battleTimeSeconds": 10.23,
+      "bagUsageRate": 0.1875,
+      "timeMultiplier": 0.985,
+      "bagUsageMultiplier": 1.0813
+    }
+  ],
+  "runSoulsGranted": false,
+  "runFloorHistory": [
+    {
+      "id": "floor_1_1_1796649914457",
+      "floor": 1,
+      "attempt": 1,
+      "outcome": "victory",
+      "bags": [
+        {
+          "uid": "starter_bag_0_1796649254536",
+          "id": "starter_bag",
+          "x": 3,
+          "y": 3,
+          "rotation": 0,
+          "type": "bag"
+        }
+      ],
+      "items": [
+        {
+          "uid": "iron_sword_1_1796649254536",
+          "id": "iron_sword",
+          "x": 3,
+          "y": 3,
+          "rotation": 0,
+          "type": "weapon"
+        },
+        {
+          "uid": "craft-1796649830742",
+          "id": "reverse_scale_spaulder",
+          "x": 4,
+          "y": 4,
+          "rotation": 1,
+          "type": "defense"
+        },
+        {
+          "uid": "despair_blade_2_1796649254536",
+          "id": "despair_blade",
+          "x": 4,
+          "y": 3,
+          "rotation": 0,
+          "type": "weapon"
+        }
+      ],
+      "relics": [
+        {
+          "uid": "blood_orb_4_1796649254536",
+          "id": "blood_orb",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "type": "relic"
+        }
+      ],
+      "unlockedGridCells": [
+        "0,0",
+        "1,0",
+        "2,0",
+        "3,0",
+        "4,0",
+        "5,0",
+        "6,0",
+        "7,0",
+        "8,0",
+        "9,0",
+        "0,1",
+        "1,1",
+        "2,1",
+        "3,1",
+        "4,1",
+        "5,1",
+        "6,1",
+        "7,1",
+        "8,1",
+        "9,1",
+        "0,2",
+        "1,2",
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "6,2",
+        "7,2",
+        "8,2",
+        "9,2",
+        "0,3",
+        "1,3",
+        "2,3",
+        "3,3",
+        "4,3",
+        "5,3",
+        "6,3",
+        "7,3",
+        "8,3",
+        "9,3",
+        "0,4",
+        "1,4",
+        "2,4",
+        "3,4",
+        "4,4",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4",
+        "0,5",
+        "1,5",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "6,5",
+        "7,5",
+        "8,5",
+        "9,5",
+        "0,6",
+        "1,6",
+        "2,6",
+        "3,6",
+        "4,6",
+        "5,6",
+        "6,6",
+        "7,6",
+        "8,6",
+        "9,6",
+        "0,7",
+        "1,7",
+        "2,7",
+        "3,7",
+        "4,7",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7"
+      ],
+      "playerMaxHealth": 120,
+      "playerMaxStamina": 50,
+      "ballTrackIndex": 0,
+      "ballEdgeIndex": 0,
+      "battleStatistics": {
+        "totalDamageDealt": 74,
+        "totalPhysicalDamageDealt": 74,
+        "totalMagicDamageDealt": 0,
+        "totalStatusDamageDealt": 0,
+        "totalPoisonDamageDealt": 0,
+        "totalCriticalDamageDealt": 0,
+        "totalHealReceived": 0,
+        "totalArmorGained": 65,
+        "totalDamageTaken": 0,
+        "enemyDodgeCount": 3,
+        "playerCritCount": 0,
+        "battleDuration": 12.015999999999995,
+        "enemyStatusApplied": {},
+        "playerStatusGained": {
+          "armor": 65,
+          "thorns": 10,
+          "trigger_block": 1
+        },
+        "weaponStats": [
+          {
+            "itemId": "iron_sword",
+            "itemName": "铁剑",
+            "totalDamage": 30,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 2,
+            "triggerCount": 5,
+            "dps": 2.496671105193077
+          },
+          {
+            "itemId": "despair_blade",
+            "itemName": "短刀",
+            "totalDamage": 32,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 1,
+            "triggerCount": 5,
+            "dps": 2.663115845539282
+          },
+          {
+            "itemId": "thorns",
+            "itemName": "荆棘",
+            "totalDamage": 12,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 3,
+            "dps": 0.9986684420772308
+          }
+        ],
+        "sourceBreakdown": {
+          "totalDamageSources": {
+            "weapon:despair_blade": 32,
+            "status:thorns": 12,
+            "weapon:iron_sword": 30
+          },
+          "physicalDamageSources": {
+            "weapon:despair_blade": 32,
+            "status:thorns": 12,
+            "weapon:iron_sword": 30
+          },
+          "magicDamageSources": {},
+          "statusDamageSources": {},
+          "poisonDamageSources": {},
+          "criticalDamageSources": {},
+          "healSources": {},
+          "playerStatusSources": {
+            "armor": {
+              "bag:starter_bag": 45,
+              "defense:reverse_scale_spaulder": 20
+            },
+            "thorns": {
+              "defense:reverse_scale_spaulder": 10
+            },
+            "trigger_block": {
+              "other:缠绕封锁": 1
+            }
+          },
+          "enemyStatusSources": {}
+        }
+      },
+      "enemies": [
+        {
+          "monsterId": "monster:tentacle-monster",
+          "name": "触手怪",
+          "image": "触手怪",
+          "maxHp": 70,
+          "damage": 8,
+          "cooldown": 3,
+          "dodge": 5,
+          "size": 200,
+          "affixes": [],
+          "skills": [
+            {
+              "id": "trigger_lock",
+              "name": "缠绕封锁",
+              "description": "施加给玩家${1}层![触发封锁]。",
+              "cost": 1
+            },
+            {
+              "id": "purify_player",
+              "name": "侵蚀净化",
+              "description": "移除玩家全部正面状态。",
+              "cost": 1
+            }
+          ]
+        }
+      ],
+      "endlessCalamities": []
+    },
+    {
+      "id": "floor_2_1_1796650324838",
+      "floor": 2,
+      "attempt": 1,
+      "outcome": "victory",
+      "bags": [
+        {
+          "uid": "starter_bag_0_1796649254536",
+          "id": "starter_bag",
+          "x": 3,
+          "y": 3,
+          "rotation": 0,
+          "type": "bag"
+        },
+        {
+          "uid": "0.7587657860361081",
+          "id": "valor_pack",
+          "x": 3,
+          "y": 1,
+          "rotation": 0,
+          "type": "bag"
+        }
+      ],
+      "items": [
+        {
+          "uid": "despair_blade_2_1796649254536",
+          "id": "despair_blade",
+          "x": 3,
+          "y": 1,
+          "rotation": 0,
+          "type": "weapon"
+        },
+        {
+          "uid": "craft-1796650049456",
+          "id": "frenzy_sword",
+          "x": 4,
+          "y": 1,
+          "rotation": 0,
+          "type": "weapon"
+        },
+        {
+          "uid": "0.8039856995076787",
+          "id": "torch",
+          "x": 5,
+          "y": 3,
+          "rotation": 0,
+          "type": "weapon"
+        },
+        {
+          "uid": "craft-1796649830742",
+          "id": "reverse_scale_spaulder",
+          "x": 3,
+          "y": 3,
+          "rotation": 2,
+          "type": "defense"
+        }
+      ],
+      "relics": [
+        {
+          "uid": "blood_orb_4_1796649254536",
+          "id": "blood_orb",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "type": "relic"
+        },
+        {
+          "uid": "0.05902508850162458",
+          "id": "battle_mend_ember",
+          "x": 1,
+          "y": 0,
+          "rotation": 0,
+          "type": "relic"
+        }
+      ],
+      "unlockedGridCells": [
+        "0,0",
+        "1,0",
+        "2,0",
+        "3,0",
+        "4,0",
+        "5,0",
+        "6,0",
+        "7,0",
+        "8,0",
+        "9,0",
+        "0,1",
+        "1,1",
+        "2,1",
+        "3,1",
+        "4,1",
+        "5,1",
+        "6,1",
+        "7,1",
+        "8,1",
+        "9,1",
+        "0,2",
+        "1,2",
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "6,2",
+        "7,2",
+        "8,2",
+        "9,2",
+        "0,3",
+        "1,3",
+        "2,3",
+        "3,3",
+        "4,3",
+        "5,3",
+        "6,3",
+        "7,3",
+        "8,3",
+        "9,3",
+        "0,4",
+        "1,4",
+        "2,4",
+        "3,4",
+        "4,4",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4",
+        "0,5",
+        "1,5",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "6,5",
+        "7,5",
+        "8,5",
+        "9,5",
+        "0,6",
+        "1,6",
+        "2,6",
+        "3,6",
+        "4,6",
+        "5,6",
+        "6,6",
+        "7,6",
+        "8,6",
+        "9,6",
+        "0,7",
+        "1,7",
+        "2,7",
+        "3,7",
+        "4,7",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7"
+      ],
+      "playerMaxHealth": 124,
+      "playerMaxStamina": 55,
+      "ballTrackIndex": 0,
+      "ballEdgeIndex": 13,
+      "battleStatistics": {
+        "totalDamageDealt": 103,
+        "totalPhysicalDamageDealt": 103,
+        "totalMagicDamageDealt": 0,
+        "totalStatusDamageDealt": 0,
+        "totalPoisonDamageDealt": 0,
+        "totalCriticalDamageDealt": 0,
+        "totalHealReceived": 0,
+        "totalArmorGained": 42,
+        "totalDamageTaken": 0,
+        "enemyDodgeCount": 3,
+        "playerCritCount": 0,
+        "battleDuration": 9.52670000001784,
+        "enemyStatusApplied": {
+          "burn": 6
+        },
+        "playerStatusGained": {
+          "strength": 8,
+          "armor": 42,
+          "frenzy": 8,
+          "thorns": 6,
+          "no_heal": 3,
+          "frost": 1
+        },
+        "weaponStats": [
+          {
+            "itemId": "despair_blade",
+            "itemName": "短刀",
+            "totalDamage": 23,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 1,
+            "triggerCount": 4,
+            "dps": 2.4142672698790695
+          },
+          {
+            "itemId": "frenzy_sword",
+            "itemName": "狂热之剑",
+            "totalDamage": 43,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 1,
+            "triggerCount": 4,
+            "dps": 4.513630113252173
+          },
+          {
+            "itemId": "torch",
+            "itemName": "火把",
+            "totalDamage": 21,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 3,
+            "dps": 2.204330985541759
+          },
+          {
+            "itemId": "burn",
+            "itemName": "灼烧",
+            "totalDamage": 4,
+            "hitCount": 2,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 2,
+            "dps": 0.41987256867462075
+          },
+          {
+            "itemId": "thorns",
+            "itemName": "荆棘",
+            "totalDamage": 12,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 1,
+            "triggerCount": 5,
+            "dps": 1.2596177060238622
+          }
+        ],
+        "sourceBreakdown": {
+          "totalDamageSources": {
+            "weapon:despair_blade": 23,
+            "weapon:frenzy_sword": 43,
+            "weapon:torch": 21,
+            "status:burn": 4,
+            "status:thorns": 12
+          },
+          "physicalDamageSources": {
+            "weapon:despair_blade": 23,
+            "weapon:frenzy_sword": 43,
+            "weapon:torch": 21,
+            "status:burn": 4,
+            "status:thorns": 12
+          },
+          "magicDamageSources": {},
+          "statusDamageSources": {},
+          "poisonDamageSources": {},
+          "criticalDamageSources": {},
+          "healSources": {},
+          "playerStatusSources": {
+            "strength": {
+              "bag:valor_pack": 8
+            },
+            "armor": {
+              "bag:starter_bag": 30,
+              "defense:reverse_scale_spaulder": 12
+            },
+            "frenzy": {
+              "weapon:frenzy_sword": 8
+            },
+            "thorns": {
+              "defense:reverse_scale_spaulder": 6
+            },
+            "no_heal": {
+              "other:孢子释放": 3
+            },
+            "frost": {
+              "other:孢子释放": 1
+            }
+          },
+          "enemyStatusSources": {
+            "burn": {
+              "weapon:torch": 6
+            }
+          }
+        }
+      },
+      "enemies": [
+        {
+          "monsterId": "monster:giant_bat",
+          "name": "大蝙蝠",
+          "image": "大蝙蝠",
+          "maxHp": 30,
+          "damage": 4,
+          "cooldown": 2,
+          "dodge": 25,
+          "affixes": [
+            {
+              "id": "giant-bat-scorpion-walking-mushroom_ranged_resistance_0",
+              "type": "ranged_resistance",
+              "value": 20,
+              "name": "飞行",
+              "description": "受到$[远程]攻击伤害减少${20%}。"
+            }
+          ],
+          "skills": []
+        },
+        {
+          "monsterId": "monster:giant_scorpion",
+          "name": "巨蝎",
+          "image": "巨蝎",
+          "maxHp": 35,
+          "damage": 5,
+          "cooldown": 3.5,
+          "dodge": 0,
+          "size": 140,
+          "affixes": [],
+          "skills": [
+            {
+              "id": "venom_sting",
+              "name": "毒刺",
+              "description": "施加给玩家%{4}层![中毒]。",
+              "cost": 1
+            }
+          ]
+        },
+        {
+          "monsterId": "monster:walking_mushroom",
+          "name": "走路菇",
+          "image": "走路菇",
+          "maxHp": 25,
+          "damage": 2,
+          "cooldown": 2.5,
+          "dodge": 10,
+          "size": 120,
+          "affixes": [
+            {
+              "id": "giant-bat-scorpion-walking-mushroom_poison_resistance_0",
+              "type": "poison_resistance",
+              "value": 50,
+              "name": "菌类体质",
+              "description": "受到$[毒]伤害减少${50%}。"
+            }
+          ],
+          "skills": [
+            {
+              "id": "spore_cloud",
+              "name": "孢子释放",
+              "description": "施加给玩家%{3}层![禁疗]和#{1}层![霜冻]。",
+              "cost": 1
+            }
+          ]
+        }
+      ],
+      "endlessCalamities": []
+    },
+    {
+      "id": "floor_3_1_1796650586475",
+      "floor": 3,
+      "attempt": 1,
+      "outcome": "victory",
+      "bags": [
+        {
+          "uid": "starter_bag_0_1796649254536",
+          "id": "starter_bag",
+          "x": 3,
+          "y": 3,
+          "rotation": 0,
+          "type": "bag"
+        },
+        {
+          "uid": "0.7587657860361081",
+          "id": "valor_pack",
+          "x": 3,
+          "y": 1,
+          "rotation": 0,
+          "type": "bag"
+        },
+        {
+          "uid": "0.6832447865728553",
+          "id": "arcane_pocket",
+          "x": 5,
+          "y": 1,
+          "rotation": 0,
+          "type": "bag"
+        }
+      ],
+      "items": [
+        {
+          "uid": "craft-1796650049456",
+          "id": "frenzy_sword",
+          "x": 3,
+          "y": 1,
+          "rotation": 0,
+          "type": "weapon"
+        },
+        {
+          "uid": "0.8039856995076787",
+          "id": "torch",
+          "x": 4,
+          "y": 2,
+          "rotation": 1,
+          "type": "weapon"
+        },
+        {
+          "uid": "0.5330923531232358",
+          "id": "stone",
+          "x": 4,
+          "y": 4,
+          "rotation": 1,
+          "type": "weapon"
+        },
+        {
+          "uid": "despair_blade_2_1796649254536",
+          "id": "despair_blade",
+          "x": 4,
+          "y": 1,
+          "rotation": 1,
+          "type": "weapon"
+        },
+        {
+          "uid": "0.05423212117589271",
+          "id": "dragon_fang",
+          "x": 4,
+          "y": 3,
+          "rotation": 3,
+          "type": "accessory"
+        },
+        {
+          "uid": "craft-1796649830742",
+          "id": "reverse_scale_spaulder",
+          "x": 3,
+          "y": 4,
+          "rotation": 2,
+          "type": "defense"
+        },
+        {
+          "uid": "0.35576546910026363",
+          "id": "blood_stone",
+          "x": 5,
+          "y": 5,
+          "rotation": 0,
+          "type": "accessory"
+        }
+      ],
+      "relics": [
+        {
+          "uid": "blood_orb_4_1796649254536",
+          "id": "blood_orb",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "type": "relic"
+        },
+        {
+          "uid": "0.05902508850162458",
+          "id": "battle_mend_ember",
+          "x": 1,
+          "y": 0,
+          "rotation": 0,
+          "type": "relic"
+        }
+      ],
+      "unlockedGridCells": [
+        "0,0",
+        "1,0",
+        "2,0",
+        "3,0",
+        "4,0",
+        "5,0",
+        "6,0",
+        "7,0",
+        "8,0",
+        "9,0",
+        "0,1",
+        "1,1",
+        "2,1",
+        "3,1",
+        "4,1",
+        "5,1",
+        "6,1",
+        "7,1",
+        "8,1",
+        "9,1",
+        "0,2",
+        "1,2",
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "6,2",
+        "7,2",
+        "8,2",
+        "9,2",
+        "0,3",
+        "1,3",
+        "2,3",
+        "3,3",
+        "4,3",
+        "5,3",
+        "6,3",
+        "7,3",
+        "8,3",
+        "9,3",
+        "0,4",
+        "1,4",
+        "2,4",
+        "3,4",
+        "4,4",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4",
+        "0,5",
+        "1,5",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "6,5",
+        "7,5",
+        "8,5",
+        "9,5",
+        "0,6",
+        "1,6",
+        "2,6",
+        "3,6",
+        "4,6",
+        "5,6",
+        "6,6",
+        "7,6",
+        "8,6",
+        "9,6",
+        "0,7",
+        "1,7",
+        "2,7",
+        "3,7",
+        "4,7",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7"
+      ],
+      "playerMaxHealth": 136,
+      "playerMaxStamina": 60,
+      "ballTrackIndex": 0,
+      "ballEdgeIndex": 13,
+      "battleStatistics": {
+        "totalDamageDealt": 121,
+        "totalPhysicalDamageDealt": 121,
+        "totalMagicDamageDealt": 0,
+        "totalStatusDamageDealt": 0,
+        "totalPoisonDamageDealt": 0,
+        "totalCriticalDamageDealt": 0,
+        "totalHealReceived": 0,
+        "totalArmorGained": 45,
+        "totalDamageTaken": 0,
+        "enemyDodgeCount": 0,
+        "playerCritCount": 0,
+        "battleDuration": 10.226000000011831,
+        "enemyStatusApplied": {
+          "burn": 8
+        },
+        "playerStatusGained": {
+          "strength": 12,
+          "armor": 45,
+          "frenzy": 8,
+          "mana": 8,
+          "thorns": 6
+        },
+        "weaponStats": [
+          {
+            "itemId": "frenzy_sword",
+            "itemName": "狂热之剑",
+            "totalDamage": 41,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 4,
+            "dps": 4.00938783492593
+          },
+          {
+            "itemId": "despair_blade",
+            "itemName": "短刀",
+            "totalDamage": 28,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 4,
+            "dps": 2.7381185214128303
+          },
+          {
+            "itemId": "torch",
+            "itemName": "火把",
+            "totalDamage": 20,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 4,
+            "dps": 1.9557989438663075
+          },
+          {
+            "itemId": "stone",
+            "itemName": "板砖",
+            "totalDamage": 16,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 4,
+            "dps": 1.564639155093046
+          },
+          {
+            "itemId": "thorns",
+            "itemName": "荆棘",
+            "totalDamage": 8,
+            "hitCount": 3,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 3,
+            "dps": 0.782319577546523
+          },
+          {
+            "itemId": "burn",
+            "itemName": "灼烧",
+            "totalDamage": 8,
+            "hitCount": 4,
+            "critCount": 0,
+            "missCount": 0,
+            "triggerCount": 4,
+            "dps": 0.782319577546523
+          }
+        ],
+        "sourceBreakdown": {
+          "totalDamageSources": {
+            "weapon:frenzy_sword": 41,
+            "weapon:despair_blade": 28,
+            "weapon:torch": 20,
+            "weapon:stone": 16,
+            "status:thorns": 8,
+            "status:burn": 8
+          },
+          "physicalDamageSources": {
+            "weapon:frenzy_sword": 41,
+            "weapon:despair_blade": 28,
+            "weapon:torch": 20,
+            "weapon:stone": 16,
+            "status:thorns": 8,
+            "status:burn": 8
+          },
+          "magicDamageSources": {},
+          "statusDamageSources": {},
+          "poisonDamageSources": {},
+          "criticalDamageSources": {},
+          "healSources": {},
+          "playerStatusSources": {
+            "strength": {
+              "bag:valor_pack": 12
+            },
+            "armor": {
+              "bag:starter_bag": 33,
+              "defense:reverse_scale_spaulder": 12
+            },
+            "frenzy": {
+              "weapon:frenzy_sword": 8
+            },
+            "mana": {
+              "bag:arcane_pocket": 8
+            },
+            "thorns": {
+              "defense:reverse_scale_spaulder": 6
+            }
+          },
+          "enemyStatusSources": {
+            "burn": {
+              "weapon:torch": 8
+            }
+          }
+        }
+      },
+      "enemies": [
+        {
+          "monsterId": "monster:troll",
+          "name": "巨怪",
+          "image": "巨怪",
+          "maxHp": 120,
+          "damage": 12,
+          "cooldown": 3,
+          "dodge": 0,
+          "size": 220,
+          "affixes": [
+            {
+              "id": "troll_physical_resistance_0",
+              "type": "physical_resistance",
+              "value": 20,
+              "name": "厚实表皮",
+              "description": "受到$[近战]和$[远程]攻击伤害减少${20%}。"
+            }
+          ],
+          "skills": []
+        }
+      ],
+      "endlessCalamities": []
+    }
+  ],
+  "usedReviveFloors": [],
+  "runSkipShopPreference": false,
+  "runBloodBattleMode": false,
+  "runFreeShopRefreshesUsed": 0,
+  "runInitialRelicShopUsed": false,
+  "runSoulShopBannedItemIds": [],
+  "runEndlessCalamities": [],
+  "pendingEndlessCalamityChoiceIds": [],
+  "timestamp": 1796650733795
+}
