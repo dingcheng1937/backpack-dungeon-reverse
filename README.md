@@ -13,9 +13,9 @@
 |---|---|
 | **先看这游戏到底怎么实现的** | [`reverse_docs/00_逆向总览与学习路线.md`](reverse_docs/00_逆向总览与学习路线.md) |
 | **玩可交互 DEMO 快速理解** | [`reverse_docs/demos/index.html`](reverse_docs/demos/index.html)（5 个，双击即开） |
-| **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可，见其 README |
-| **看提炼出的 7 个通用模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
-| **跑通用模块自测（22 项）** | `node reusable/selftest.js` |
+| **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（8 个零耦合模块） |
+| **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
+| **跑全部自动化自测** | `npm test`（覆盖 `reusable` + `portable_kit` + `learn_projects`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -26,41 +26,45 @@
 backpack-dungeon-reverse/
 ├── README.md                  ← 本文件，项目导航中枢
 │
-├── reverse_docs/              ← 【逆向分析文档】6 份 + 5 个学习 DEMO
+├── reverse_docs/              ← 【逆向分析文档】8 份 + 5 个学习 DEMO
 │   ├── 00_逆向总览与学习路线.md
 │   ├── 01_物品数据与形状系统.md
 │   ├── 02_网格布局与球道生成.md
 │   ├── 03_战斗循环与触发结算.md
 │   ├── 04_存档与元进度.md
 │   ├── 05_设计pattern与可复用点.md
+│   ├── 06_物品合成与拖拽事务系统.md
+│   ├── 07_球道运动与触发执行流水线.md
 │   └── demos/index.html       ← 5 个交互式学习 DEMO 的入口
 │
-├── learn_projects/            ← 【三套完整独立实现】纯 JS 零依赖
-│   ├── 01_inventory/          ← 背包：形状/旋转/并查集/球道/存档（自测 15/15）
-│   ├── 02_crafting/           ← 合成：配方表/解锁/批量/撤销/依赖树（14/14）
-│   ├── 03_battle/             ← 战斗：事件总线/状态机/伤害管线/DOT（13/13）
-│   └── README.md              ← 三系统联动验证也在这里
+├── learn_projects/            ← 【三套完整独立实现】纯 JS 零依赖 + 联动自测
+│   ├── 01_inventory/          ← 背包：分层占位/形状/旋转/并查集/球道/存档
+│   ├── 02_crafting/           ← 合成：配方表/解锁/批量/无快照安全撤销/依赖树
+│   ├── 03_battle/             ← 战斗：事件总线/状态机/伤害管线/体力/确定性RNG
+│   ├── selftest.js            ← 三系统单测 + 端到端联动自测
+│   └── README.md
 │
-├── reusable/                  ← 【可复用代码库】7 个通用模块（零游戏耦合）
-│   ├── lib/                   ← shape / grid / rng / events / damage / save / data
-│   ├── case_data/             ← 真实案例数据：536 条物品定义 + 真实存档快照
-│   ├── demos/index.html       ← 4 个"真实数据驱动"的 DEMO
-│   ├── selftest.js            ← 全链路自测 22 项
+├── reusable/                  ← 【可复用代码库】8 个纯净通用模块 + 1 个数据适配层
+│   ├── lib/                   ← shape / grid / track_runner / craft / rng / events / damage / save / data
+│   ├── case_data/             ← 真实案例数据：536 条物品定义 + 真实存档快照（.json & .js 同步）
+│   ├── demos/index.html       ← 5 个"真实数据驱动"的 DEMO（含合成事务 DEMO）
+│   ├── selftest.js            ← 全链路与回归自测
 │   └── README.md              ← 每个模块的 API + 来源行号 + GDScript 移植对照
 │
-├── portable_kit/              ← 【便携包】拷到任何项目就能用的 6 个 js
-│   ├── lib/                   ← 6 个核心模块（不含案例适配层）
-│   ├── quickstart.html/js     ← 换数据也能跑的自检
+├── portable_kit/              ← 【便携包】拷到任何项目就能用的 8 个 js
+│   ├── lib/                   ← 8 个核心模块（不含案例适配层）
+│   ├── quickstart.html/js     ← 换数据也能跑的 8 模块自检（支持 file://）
 │   └── README.md              ← 三步接入说明
 │
 ├── reverse_fmt/               ← 【逆向中间产物】格式化后的 JS（可读）
 ├── reverse_src/               ← 【逆向中间产物】从 asar 提取的原始 JS
 ├── asar_tool.js               ← 自写的 asar 解包/读取工具
 ├── asar_tree.json             ← asar 文件树（3.7MB）
-├── extract_real_data.js       ← 从 reverse_fmt 抽取真实物品表与存档快照
+├── extract_real_data.js       ← 从 reverse_fmt 抽取真实物品表与存档快照（同步输出 .json/.js）
 ├── make_portable.js           ← 一键重新生成 portable_kit/
+├── package.json               ← 统一测试与生成脚本入口（零新增依赖）
+├── .gitignore                 ← 忽略大体积逆向中间产物与 node_modules
 ├── saveData_decoded.json      ← 解开后的真实存档（背包地牢，30KB）
-├── save_decoded.json          ← 注意：这是同目录下另一个金融模拟游戏的残留存档，非本游戏
 └── .workbuddy/memory/         ← 项目工作日志
 ```
 

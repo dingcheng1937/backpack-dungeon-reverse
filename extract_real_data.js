@@ -58,7 +58,9 @@ for (const name of tables) {
 
 const outDir = path.join(__dirname, "reusable", "case_data");
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, "real_items.json"), JSON.stringify(result, null, 2));
+const itemsJsonStr = JSON.stringify(result, null, 2);
+fs.writeFileSync(path.join(outDir, "real_items.json"), itemsJsonStr);
+fs.writeFileSync(path.join(outDir, "real_items.js"), `window.REAL_ITEMS = ${itemsJsonStr};\n`);
 
 // 同时把真实存档快照精简为案例（只留与通用模块相关的字段）
 const save = JSON.parse(fs.readFileSync(path.join(__dirname, "saveData_decoded.json"), "utf8"));
@@ -70,6 +72,13 @@ const needed = [
 ];
 const snapshot = {};
 for (const k of needed) if (k in save) snapshot[k] = save[k];
-fs.writeFileSync(path.join(outDir, "real_save.json"), JSON.stringify(snapshot, null, 2));
-console.log("案例数据已写入 reusable/case_data/");
-console.log("物品表总计:", Object.values(result).reduce((n, t) => n + Object.keys(t).length, 0), "条");
+const saveJsonStr = JSON.stringify(snapshot, null, 2);
+fs.writeFileSync(path.join(outDir, "real_save.json"), saveJsonStr);
+fs.writeFileSync(path.join(outDir, "real_save.js"), `window.REAL_SAVE = ${saveJsonStr};\n`);
+
+const recipeCount = Object.values(result).reduce(
+  (n, tbl) => n + Object.values(tbl).filter((d) => Array.isArray(d.recipe) && d.recipe.length > 0).length,
+  0
+);
+console.log("案例数据已写入 reusable/case_data/（含 .json 与 .js 浏览器版）");
+console.log("物品表总计:", Object.values(result).reduce((n, t) => n + Object.keys(t).length, 0), "条，含真实配方:", recipeCount, "条");

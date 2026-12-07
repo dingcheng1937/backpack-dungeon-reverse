@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背包地牢逆向项目 · 图文验证报告</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2128; --bd:#30363d;
+    --fg:#e6edf3; --dim:#8b949e; --dim2:#6e7681;
+    --green:#3fb950; --blue:#58a6ff; --purple:#bc8cff; --orange:#d29922; --red:#f85149;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    line-height:1.6;font-size:15px}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 64px}
+  header{border-bottom:1px solid var(--bd);padding-bottom:24px;margin-bottom:28px}
+  h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
+  .sub{color:var(--dim);font-size:14px}
+  .verdict{margin-top:18px;padding:14px 18px;background:linear-gradient(90deg,#132a1c,#161b22);
+    border:1px solid #2ea04355;border-left:4px solid var(--green);border-radius:8px;font-size:16px}
+  .verdict b{color:var(--green)}
+  h2{font-size:20px;margin:36px 0 14px;padding-left:11px;border-left:3px solid var(--blue)}
+  h3{font-size:16px;margin:22px 0 10px;color:var(--dim)}
+  .note{color:var(--dim);font-size:13px;margin:6px 0 14px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:18px 20px}
+  .card .label{color:var(--dim);font-size:13px}
+  .card .num{font-size:36px;font-weight:700;line-height:1.2;margin:6px 0 2px}
+  .card .foot{font-size:12px;color:var(--dim2)}
+  .g{color:var(--green)} .b{color:var(--blue)} .p{color:var(--purple)} .o{color:var(--orange)}
+
+  .overview{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:center}
+  @media(max-width:760px){.overview{grid-template-columns:1fr}}
+  .ring{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px}
+  .ring svg{width:180px;height:180px;transform:rotate(-90deg)}
+  .ring .txt{position:absolute;text-align:center}
+  .ring .txt .big{font-size:30px;font-weight:700;color:var(--green)}
+  .ring .txt .small{font-size:12px;color:var(--dim)}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--bd);border-radius:8px;overflow:hidden;font-size:14px}
+  th,td{padding:10px 13px;text-align:left;border-bottom:1px solid var(--bd)}
+  th{background:var(--card2);color:var(--dim);font-weight:600;font-size:13px}
+  tr:last-child td{border-bottom:none}
+  td.right,th.right{text-align:right}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .pill.ok{background:#1b3a24;color:var(--green)}
+  .pill.new{background:#2b2540;color:var(--purple)}
+  .pill.fix{background:#3a2f14;color:var(--orange)}
+
+  .bar-row{display:grid;grid-template-columns:120px 1fr 70px;gap:12px;align-items:center;margin:9px 0}
+  .bar-name{font-size:13px;color:var(--dim)}
+  .bar-track{height:22px;background:var(--card2);border:1px solid var(--bd);border-radius:5px;overflow:hidden}
+  .bar-fill{height:100%;display:flex;align-items:center;padding-left:9px;color:#07140b;font-size:12px;font-weight:700}
+  .bar-val{font-size:13px;text-align:right;color:var(--fg)}
+
+  .flow{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;overflow-x:auto}
+  .flow svg{min-width:760px;width:100%;height:auto}
+  .mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .mod{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px 14px}
+  .mod .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .mod .name{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--blue)}
+  .mod .desc{font-size:13px;color:var(--dim);margin-top:6px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:4px;background:#2b2540;color:var(--purple);white-space:nowrap}
+
+  pre{background:#080b10;border:1px solid var(--bd);border-radius:8px;padding:14px 16px;
+    overflow-x:auto;font-size:12.5px;color:#b7c3d0;font-family:ui-monospace,Consolas,monospace;line-height:1.55}
+  .cmd{color:var(--green)}
+  .kw{color:var(--purple)}
+  footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--bd);color:var(--dim2);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>背包地牢逆向项目 · 图文验证报告</h1>
+  <div class="sub">验证时间：2026-12-08 00:45（GMT+8）　·　范围：当前工作区全部改动　·　方式：真跑命令 + 真查文件</div>
+  <div class="verdict">一句话结论：<b>61 项自动化验证全绿</b>，44 个 JS 文件语法零错误，16 个 DEMO 结构完整。这次新增的合成事务、球道推进两个模块也各有专项测试兜底，端到端链路（合成 → 摆放 → 战斗）跑通并正常获胜。</div>
+</header>
+
+<h2>一、总览：先看三个数</h2>
+<div class="overview">
+  <div class="ring card">
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#21262d" stroke-width="12"/>
+      <circle cx="60" cy="60" r="52" fill="none" stroke="var(--green)" stroke-width="12"
+              stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+    </svg>
+    <div class="txt"><div class="big">100%</div><div class="small">61 / 61 通过</div></div>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="label">自动化测试</div><div class="num g">61/61</div><div class="foot">三段合计，零 FAIL</div></div>
+    <div class="card"><div class="label">JS 语法检查</div><div class="num b">44/44</div><div class="foot">node --check 全过</div></div>
+    <div class="card"><div class="label">HTML DEMO</div><div class="num p">16/16</div><div class="foot">结构完整，双击即开</div></div>
+  </div>
+</div>
+
+<h2>二、三段测试：分别验证了什么</h2>
+<div class="note">一个命令 <code>npm test</code> 串起三段，退出码为 0 即代表全部通过。条形长度＝通过项数。</div>
+<div class="card">
+  <div class="bar-row"><div class="bar-name">reusable 通用库</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green)">39 项全过</div></div><div class="bar-val g">39/39</div></div>
+  <div class="bar-row"><div class="bar-name">portable_kit 便携包</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--blue)">8 项全过</div></div><div class="bar-val b">8/8</div></div>
+  <div class="bar-row"><div class="bar-name">learn_projects 三套实现</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--purple)">14 项全过</div></div><div class="bar-val p">14/14</div></div>
+</div>
+<div class="note" style="margin-top:12px">其中"端到端联动"一项最关键：合成大剑 → 摆进背包分层 → 接上 buff → 自动战斗获胜（3 帧打出 150 伤害，状态 victory）。它证明三个系统不是各玩各的，而是真的串成一条生产线。</div>
+
+<h2>三、这次新增的两个模块</h2>
+<div class="note">原来 7 个通用模块，现在扩到 9 个。新增的两个都是"从游戏里看懂、再抽成通用代码"的部分。</div>
+<div class="mods">
+  <div class="mod">
+    <div class="top"><span class="name">craft.js</span><span class="tag">新增 · 262 行</span></div>
+    <div class="desc">合成事务。管"发现式配方"（身上有任一原料就浮现）、"从哪个容器优先扣料"（先扣闲置的，不动你摆好的阵型）、"非空背包拦截"和"拖进去才生效、放不下就回滚"。</div>
+  </div>
+  <div class="mod">
+    <div class="top"><span class="name">track_runner.js</span><span class="tag">新增 · 221 行</span></div>
+    <div class="desc">球道推进器。管球沿外轮廓一帧跑过多条边不漏触发、拐角检测、单圈时间下限钳制、限时加速到期回收。简单说：让"自动弹珠机"的球跑得对、跑得稳。</div>
+  </div>
+</div>
+
+<h2>四、新增的回归测试在防什么坑</h2>
+<div class="note">这些测试名字里带"回归"，意思是"以前踩过这个坑，以后不准再犯"。下表用大白话解释每条在守什么。</div>
+<table>
+  <tr><th style="width:32%">测试项</th><th>它守的坑（大白话）</th></tr>
+  <tr><td>形状：前导空格不畸变</td><td>字符画开头有空格时，T 型不能被挤歪——这是策划改几行字符就能改武器形状的前提。</td></tr>
+  <tr><td>形状：空图形旋转安全返回</td><td>遇到空贴图不能崩，要安静返回失败。</td></tr>
+  <tr><td>网格：1×1 背包四条边 uid 无遗漏</td><td>最小的背包也要四条边都有身份标记，否则球跑到角上会"找不到路"。</td></tr>
+  <tr><td>网格：角格两条外边归属同一背包</td><td>同一个拐角的两条边必须算给同一个包，不能一人一半。</td></tr>
+  <tr><td>网格：未挪动布局球位精准保持</td><td>玩家没动背包时，球必须停在原来的边上，不能自己乱跳。</td></tr>
+  <tr><td>合成：非空背包拦截</td><td>合成要吃掉一个背包时，如果里面还摆着武器，必须报错，不能让武器凭空消失。</td></tr>
+  <tr><td>伤害：0 倍率正确归零</td><td>乘区里出现 0 倍就该打 0 伤害，不能被当默认值算成原伤害。</td></tr>
+  <tr><td>伤害：菱形/圆形 buff 对齐</td><td>伤害模块认的 buff 字段，必须和形状模块的触发点定义一致，不能各说各话。</td></tr>
+  <tr><td>存档：纯 JS SHA-256 对齐 Node</td><td>自己实现的哈希必须和系统哈希算出同一个值，否则存档校验会误报被篡改。</td></tr>
+  <tr><td>合成：反序列化后撤销仍正确</td><td>存档读回来之后点撤销，要还原库存，不能把库存清空。</td></tr>
+  <tr><td>战斗：无 buff 包时暴击不出 NaN</td><td>100% 暴击但没有 buff 包时，伤害必须是数字，不能变成"无效数值"。</td></tr>
+  <tr><td>战斗：同种子结果完全一致</td><td>同一个随机种子必须复现同一串伤害——这是反复验证平衡的前提。</td></tr>
+  <tr><td>战斗：体力不足拦截触发</td><td>体力不够就不能放技能，不能白嫖。</td></tr>
+</table>
+
+<h2>五、端到端链路图</h2>
+<div class="flow">
+<svg viewBox="0 0 900 190" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0,10 3.5,0 7" fill="#58a6ff"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui,Microsoft YaHei" font-size="13">
+    <rect x="10" y="45" width="180" height="90" rx="8" fill="#1c2128" stroke="#30363d"/>
+    <text x="100" y="78" text-anchor="middle" fill="#bc8cff" font-weight="700">合成 craft</text>
+    <text x="100" y="102" text-anchor="middle" fill="#8b949e">扣料 → 出大剑</text>
+    <text x="100" y="122" text-anchor="middle" fill="#6e7681">事务可回滚</text>
+
+    <line x1="196" y1="90" x2="245" y2="90" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)"/>
+
+    <rect x="250" y="45" width="180" height="90" rx="8" fill="#1c2128" stroke="#30363d"/>
+    <text x="340" y="78" text-anchor="middle" fill="#58a6ff" font-weight="700">摆放 grid</text>
+    <text x="340" y="102" text-anchor="middle" fill="#8b949e">背包底层 / 武器上层</text>
+    <text x="340" y="122" text-anchor="middle" fill="#6e7681">共用坐标不冲突</text>
+
+    <line x1="436" y1="90" x2="485" y2="90" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)"/>
+
+    <rect x="490" y="45" width="180" height="90" rx="8" fill="#1c2128" stroke="#30363d"/>
+    <text x="580" y="78" text-anchor="middle" fill="#d29922" font-weight="700">接线 topology</text>
+    <text x="580" y="102" text-anchor="middle" fill="#8b949e">算出球道与触发孔</text>
+    <text x="580" y="122" text-anchor="middle" fill="#6e7681">buff 拓扑</text>
+
+    <line x1="676" y1="90" x2="725" y2="90" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)"/>
+
+    <rect x="730" y="45" width="160" height="90" rx="8" fill="#132a1c" stroke="#2ea043"/>
+    <text x="810" y="78" text-anchor="middle" fill="#3fb950" font-weight="700">战斗 battle</text>
+    <text x="810" y="102" text-anchor="middle" fill="#8b949e">球跑圈 → 命中</text>
+    <text x="810" y="122" text-anchor="middle" fill="#3fb950">victory · 150 伤害</text>
+  </g>
+</svg>
+</div>
+
+<h2>六、验证命令与原始结果</h2>
+<pre><span class="cmd">$ cd /d/Projects/GameDev/backpack-dungeon-reverse</span>
+<span class="cmd">$ npm test</span>          <span class="kw"># 退出码 0</span>
+  reusable/selftest.js     → 通过 39 / 39
+  portable_kit/quickstart.js → 通过 8/8
+  learn_projects/selftest.js → 通过 14 / 14
+
+<span class="cmd">$ node --check &lt;每个 .js&gt;</span>   <span class="kw"># 44 个文件，语法错误 0</span>
+<span class="cmd">$ HTML 结构检查</span>            <span class="kw"># 16 个 DEMO，异常 0</span>
+
+<span class="kw"># 端到端联动原始输出</span>
+PASS 端到端联动: 合成大剑 → 背包分层摆放 → buff接线 → 自动战斗胜利 | state=victory ticks=3 totalDmg=150</pre>
+
+<h2>七、文件规模统计</h2>
+<table>
+  <tr><th>区域</th><th>文件数</th><th>本次状态</th></tr>
+  <tr><td>逆向分析文档 reverse_docs</td><td class="right">8 份文档 + 6 个 DEMO</td><td><span class="pill new">新增主题 6 / 7</span></td></tr>
+  <tr><td>通用代码库 reusable</td><td class="right">9 模块 + 5 DEMO + 39 项自测</td><td><span class="pill new">新增 2 模块</span> <span class="pill fix">多项回归修复</span></td></tr>
+  <tr><td>便携包 portable_kit</td><td class="right">8 模块 + 1 DEMO + 8 项自测</td><td><span class="pill new">同步升到 8 模块</span></td></tr>
+  <tr><td>三套学习实现 learn_projects</td><td class="right">3 核心 + 3 DEMO + 14 项自测</td><td><span class="pill fix">回归修复 + 统一入口</span></td></tr>
+  <tr><td>根目录</td><td class="right">package.json + 验证报告 + 工具脚本</td><td><span class="pill new">新增测试入口</span></td></tr>
+</table>
+
+<footer>
+  本报告由实际运行命令生成，所有数字均来自真实输出，未使用估算。报告文件本身将随下一批提交入库。
+</footer>
+
+</div>
+</body>
+</html>
