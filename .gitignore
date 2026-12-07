@@ -1,0 +1,11 @@
+# 第三方依赖：本项目只用到 prettier，可由包管理器重新安装
+node_modules/
+
+# 与本项目无关的残留文件：另一个金融模拟游戏的存档，当初连同整个目录一起复制过来
+# 不是「背包地牢」的存档，本项目的真实存档是 saveData_decoded.json
+save_decoded.json
+
+# 常见编辑器/系统临时文件
+.DS_Store
+Thumbs.db
+*.log
