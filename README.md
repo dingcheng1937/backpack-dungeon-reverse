@@ -15,7 +15,8 @@
 | **玩可交互 DEMO 快速理解** | [`reverse_docs/demos/index.html`](reverse_docs/demos/index.html)（5 个，双击即开） |
 | **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（8 个零耦合模块） |
 | **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
-| **跑全部自动化自测** | `npm test`（覆盖 `reusable` + `portable_kit` + `learn_projects`） |
+| **玩 3 层完整可玩切片（验证 8 模块 + 工作流）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
+| **跑全部自动化自测与切片平衡门禁** | `npm test`（覆盖 `reusable` + `portable_kit` + `learn_projects` + `vertical_slice`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -55,6 +56,14 @@ backpack-dungeon-reverse/
 │   ├── lib/                   ← 8 个核心模块（不含案例适配层）
 │   ├── quickstart.html/js     ← 换数据也能跑的 8 模块自检（支持 file://）
 │   └── README.md              ← 三步接入说明
+│
+├── vertical_slice/            ← 【3 层可玩切片】直接消费 portable_kit 全部 8 模块
+│   ├── index.html             ← 双击即开完整可玩切片（摆放/合成/实时战斗/商店/存档）
+│   ├── data/slice_data.js     ← 纯数据配置表（16 物品 / 5 配方 / 3 层敌人）
+│   ├── core/                  ← 零 DOM 无头内核（run_state / battle_session / shop）
+│   ├── ui/renderer.js         ← 事件驱动 Canvas 表现层
+│   ├── tests/headless_gate.js ← Headless 确定性复现 + 20 种子平衡门禁
+│   └── WORKFLOW.md            ← 沉淀的个人五步开发工作流检查清单
 │
 ├── reverse_fmt/               ← 【逆向中间产物】格式化后的 JS（可读）
 ├── reverse_src/               ← 【逆向中间产物】从 asar 提取的原始 JS

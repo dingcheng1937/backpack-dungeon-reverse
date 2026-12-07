@@ -4,10 +4,11 @@
   "private": true,
   "description": "Backpack Dungeons reverse-engineering docs, reusable game algorithm modules, and standalone learning projects",
   "scripts": {
-    "test": "node reusable/selftest.js && node portable_kit/quickstart.js && node learn_projects/selftest.js",
+    "test": "node reusable/selftest.js && node portable_kit/quickstart.js && node learn_projects/selftest.js && node vertical_slice/tests/headless_gate.js",
     "test:reusable": "node reusable/selftest.js",
     "test:portable": "node portable_kit/quickstart.js",
     "test:learn": "node learn_projects/selftest.js",
+    "test:slice": "node vertical_slice/tests/headless_gate.js",
     "extract": "node extract_real_data.js",
     "portable": "node make_portable.js"
   }

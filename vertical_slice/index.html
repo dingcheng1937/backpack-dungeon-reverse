@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>背包地牢 · 3 层可玩切片（portable_kit 8 模块全链路验证）</title>
+  <style>
+    :root {
+      --bg:#0d1117; --panel:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e;
+      --acc:#58a6ff; --ok:#3fb950; --hot:#f0883e; --red:#f85149; --pur:#bc8cff; --yel:#e3b341;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.5 -apple-system,"Microsoft YaHei",sans-serif; padding:12px 16px; }
+    .topbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; }
+    .title { font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .pill { display:inline-block; padding:2px 9px; border-radius:12px; background:#1f3a5f; color:var(--acc); font-size:12px; font-weight:600; }
+    .pill.hp { background:#3a1d24; color:#ffa198; }
+    .pill.gold { background:#3b2f13; color:var(--yel); }
+    .pill.stam { background:#183a27; color:var(--ok); }
+    .grid3 { display:grid; grid-template-columns:280px 468px 1fr; gap:12px; align-items:start; }
+    @media (max-width:1180px) { .grid3 { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+    h2 { font-size:14px; margin:0 0 8px; color:var(--acc); display:flex; justify-content:space-between; align-items:center; }
+    button { background:#0d1117; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; transition:.12s; }
+    button:hover:not(:disabled) { border-color:var(--acc); color:#fff; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; font-weight:600; }
+    button.ok { border-color:var(--ok); color:var(--ok); }
+    button.bad { border-color:var(--red); color:var(--red); }
+    button.on { background:#1f3a5f; border-color:var(--acc); color:#fff; }
+    input { background:#0d1117; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font:inherit; width:115px; }
+    .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .toast { padding:7px 10px; border-radius:6px; background:#111824; border-left:3px solid var(--acc); margin:8px 0; min-height:34px; }
+    .toast.err { border-left-color:var(--red); color:#ffa198; }
+    .toast.ok { border-left-color:var(--ok); color:#7ee787; }
+    .item-card { border:1px solid var(--line); border-radius:7px; padding:8px; margin-bottom:7px; background:#0d1117; }
+    .item-card.ready { border-color:var(--ok); }
+    .item-card.sel { border-color:#fff; background:#172235; }
+    .item-card .sub { color:var(--dim); font-size:11px; margin-top:2px; }
+    .bar-wrap { background:#0d1117; border:1px solid var(--line); border-radius:6px; height:14px; overflow:hidden; position:relative; margin:4px 0; }
+    .bar { height:100%; transition:width .1s linear; }
+    .bar-label { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; text-shadow:0 1px 2px #000; }
+    canvas { display:block; width:432px; height:368px; border:1px solid var(--line); border-radius:8px; margin:0 auto; cursor:pointer; }
+    .log { background:#0d1117; border:1px solid var(--line); border-radius:6px; padding:8px; height:240px; overflow:auto; font:12px/1.5 monospace; }
+    .log div { border-bottom:1px solid #161b22; padding:2px 0; }
+    .log .c-ok { color:var(--ok); } .log .c-hot { color:var(--hot); } .log .c-red { color:var(--red); } .log .c-acc { color:var(--acc); } .log .c-dim { color:var(--dim); }
+    details { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
+    summary { cursor:pointer; color:var(--acc); font-weight:600; }
+    textarea { width:100%; height:72px; background:#0d1117; color:var(--ok); border:1px solid var(--line); border-radius:6px; font:11px monospace; padding:6px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">
+      <span>背包地牢 · 3 层切片</span>
+      <span class="pill" id="floorBadge">第 1 / 3 层</span>
+      <span class="pill hp" id="hpBadge">HP 100/100</span>
+      <span class="pill stam" id="stamBadge">体力 100</span>
+      <span class="pill gold" id="goldBadge">16G</span>
+    </div>
+    <div class="row">
+      <span>Seed:</span>
+      <input id="seedInput" value="slice-001">
+      <button id="btnNewRun">同种子重开</button>
+      <button id="btnSaveLocal">保存存档</button>
+      <button id="btnLoadLocal">读取存档</button>
+      <button id="btnTogglePacket">存档码</button>
+    </div>
+  </div>
+
+  <details>
+    <summary>【玩法与工作流验证说明】全部逻辑直接调用 portable_kit/lib/ 8 个通用模块（双击即开）</summary>
+    <div style="color:var(--dim);margin-top:6px">
+      1) <b>战前摆放</b>：点棋盘物品选中（再点目标格移动，按 <code>R</code> 旋转）；点暂存区物品再点棋盘即可嵌到背包上层。挪动背包后球位按 5 级策略自动保持。<br>
+      2) <b>跨容器合成</b>：左侧自动展示已发现配方，点“开始合成”预扣材料并进入落格事务（可落格提交、入暂存区或取消回滚）；若背包内有武器，消耗该背包的配方将被 <code>CONTAINER_NOT_EMPTY</code> 拦截。<br>
+      3) <b>实时战斗 & 商店</b>：开战后弹珠连续跑圈、触发拐角与武器孔、扣除/回复体力；击败 3 层（普通→精英→Boss）即通关。
+    </div>
+  </details>
+
+  <div id="packetBox" class="card" style="display:none">
+    <h2>加密存档封包（SaveKit：gzip + base64 + SHA-256）</h2>
+    <textarea id="packetText" placeholder="点“导出封包”生成，或粘贴封包点“导入验证”"></textarea>
+    <div class="row" style="margin-top:6px">
+      <button id="btnExportPacket">导出封包</button>
+      <button id="btnImportPacket">导入并校验</button>
+      <button id="btnTamperPacket" class="bad">篡改 1 字符测试</button>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <!-- 左栏：合成 + 暂存区 + 遗物 -->
+    <div>
+      <div class="card">
+        <h2>发现式合成配方 <span id="craftCount" style="color:var(--dim);font-size:11px"></span></h2>
+        <div id="craftTxBar"></div>
+        <div id="recipeList"></div>
+      </div>
+      <div class="card">
+        <h2>暂存区（Storage）<span id="storageCount" style="color:var(--dim);font-size:11px"></span></h2>
+        <div id="storageList"></div>
+      </div>
+      <div class="card">
+        <h2>已装备遗物（Relics）</h2>
+        <div id="relicList"></div>
+      </div>
+    </div>
+
+    <!-- 中栏：敌人 + Canvas 网格 + 战斗控制 -->
+    <div>
+      <div class="card">
+        <h2 id="enemyTitle">第 1 层 · 洞穴史莱姆</h2>
+        <div class="bar-wrap"><div class="bar" id="enemyHpBar" style="background:var(--red);width:100%"></div><div class="bar-label" id="enemyHpLabel">85 / 85</div></div>
+        <div class="row" style="justify-content:space-between;margin-top:4px">
+          <div style="flex:1">
+            <div style="font-size:11px;color:var(--dim)">敌人攻击读条</div>
+            <div class="bar-wrap" style="height:8px"><div class="bar" id="enemyAtkBar" style="background:var(--hot);width:0%"></div></div>
+          </div>
+          <div id="enemyStatuses" class="row"></div>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:6px">
+          <div style="font-size:11px;color:var(--dim)">玩家状态：<span id="playerStatuses" style="color:var(--fg)">无</span></div>
+          <div style="font-size:11px;color:var(--dim)" id="trackMeta">球道 1 条</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <canvas id="boardCanvas" width="432" height="368"></canvas>
+        <div id="toast" class="toast">点击棋盘物品可移动/旋转；点击左侧可合成配方或右侧商店武装自己，然后开始战斗！</div>
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <button id="btnBattle" class="primary">开始战斗</button>
+            <button id="btnSpeed">速度 1×</button>
+            <button id="btnPause" disabled>暂停</button>
+            <button id="btnNextFloor" class="ok" style="display:none">领赏进入下一层</button>
+          </div>
+          <div class="row">
+            <button id="btnRotate" title="快捷键 R">旋转 (R)</button>
+            <button id="btnToStorage">收起</button>
+            <button id="btnSell" class="bad">出售</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右栏：商店 + 实时事件流 -->
+    <div>
+      <div class="card">
+        <h2>种子商店 <button id="btnRefreshShop">刷新 (2G)</button></h2>
+        <div id="shopList"></div>
+      </div>
+      <div class="card">
+        <h2>事件流与伤害拆解 <button id="btnClearLog">清空</button></h2>
+        <div id="eventLog" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 直接消费 portable_kit/lib/ 全部 8 个零耦合模块 -->
+  <script src="../portable_kit/lib/shape.js"></script>
+  <script src="../portable_kit/lib/grid.js"></script>
+  <script src="../portable_kit/lib/track_runner.js"></script>
+  <script src="../portable_kit/lib/craft.js"></script>
+  <script src="../portable_kit/lib/rng.js"></script>
+  <script src="../portable_kit/lib/events.js"></script>
+  <script src="../portable_kit/lib/damage.js"></script>
+  <script src="../portable_kit/lib/save.js"></script>
+
+  <!-- 切片数据 + 零 DOM 内核 + 事件驱动渲染器 -->
+  <script src="data/slice_data.js"></script>
+  <script src="core/shop.js"></script>
+  <script src="core/battle_session.js"></script>
+  <script src="core/run_state.js"></script>
+  <script src="ui/renderer.js"></script>
+
+  <script>
+  (function () {
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = "backpack_slice_save_v1";
+
+    let run = null;
+    let renderer = null;
+    let speedMult = 1;
+    const ui = {
+      selectedUid: null,     // 棋盘已选物品 uid
+      selectedSource: null,  // "bags" | "items" | "storage"
+      placingFromStorage: null, // { uid, itemId, rotation }
+      craftRotation: 0,
+      hoverCell: null,
+      get ghost() {
+        if (run && run.craftTx.isActive) {
+          return { itemId: run.craftTx.pending.recipe.resultId, rotation: this.craftRotation, ignoreUid: null };
+        }
+        if (this.placingFromStorage) {
+          return { itemId: this.placingFromStorage.itemId, rotation: this.placingFromStorage.rotation, ignoreUid: null };
+        }
+        if (this.selectedUid && (this.selectedSource === "bags" || this.selectedSource === "items")) {
+          const inst = findOnGrid(this.selectedUid);
+          if (inst) return { itemId: inst.id, rotation: inst.rotation || 0, ignoreUid: inst.uid };
+        }
+        return null;
+      },
+    };
+
+    function findOnGrid(uid) {
+      return run.containers.bags.find((b) => b.uid === uid) || run.containers.items.find((i) => i.uid === uid);
+    }
+
+    function setToast(msg, kind) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast" + (kind ? " " + kind : "");
+    }
+
+    const logLines = [];
+    function pushLog(text, cls) {
+      logLines.unshift({ text, cls: cls || "" });
+      if (logLines.length > 80) logLines.pop();
+      $("eventLog").innerHTML = logLines.map((l) => `<div class="${l.cls}">${l.text}</div>`).join("");
+    }
+
+    function clearSelection() {
+      ui.selectedUid = null;
+      ui.selectedSource = null;
+      ui.placingFromStorage = null;
+    }
+
+    function bindRunEvents(r) {
+      r.bus.on("*", (ev) => {
+        const p = ev.payload || {};
+        switch (ev.type) {
+          case "battle:start":
+            pushLog(`⚔️ 第 ${p.floor} 层开战 vs ${p.enemy}（球道 ${p.trackLength} 边）`, "c-acc");
+            break;
+          case "battle:trigger":
+            pushLog(`💥 [${p.name}] ${p.crit ? "暴击! " : ""}${p.formula}`, p.crit ? "c-red" : "c-hot");
+            break;
+          case "battle:trigger_fail":
+            pushLog(`⏸ [${p.name}] 未触发：${p.reason}`, "c-dim");
+            break;
+          case "battle:corner":
+            if (p.strength > 0 || p.armor > 0) pushLog(`↪ 过拐角 #${p.corners}（力量:${p.strength} 护甲:${p.armor}）`, "c-acc");
+            break;
+          case "battle:dot":
+            pushLog(`☠ ${p.side === "enemy" ? "敌人" : "玩家"}受到 ${p.type} 伤害 -${p.damage}`, "c-ok");
+            break;
+          case "battle:enemy_attack":
+            pushLog(`🛡 ${p.enemy} 攻击：-${p.damage}（护甲抵挡 ${p.blocked}）`, "c-red");
+            break;
+          case "battle:enemy_skill":
+            pushLog(`⚡ ${p.enemy} 施放：${p.skill.label}`, "c-hot");
+            break;
+          case "battle:end":
+            pushLog(p.victory
+              ? `🏆 第 ${p.floor} 层胜利！总伤 ${p.stats.totalDamage} / 触发 ${p.stats.triggers} / 拐角 ${p.stats.corners}`
+              : `💀 第 ${p.floor} 层战败`, p.victory ? "c-ok" : "c-red");
+            break;
+          case "craft:blocked":
+            pushLog(`🚫 合成拦截 [${p.errorCode}]：${p.reason}`, "c-red");
+            break;
+          case "craft:begin":
+            pushLog(`🔨 预扣材料：${p.removed.map((x) => `${SliceData.ITEMS[x.item.id].name}@${x.source}`).join(" + ")}`, "c-acc");
+            break;
+          case "craft:commit":
+            pushLog(`✨ 合成完成：${SliceData.ITEMS[p.item.id].name}`, "c-ok");
+            break;
+          case "craft:rollback":
+            pushLog(`↩ 已取消合成，材料原样回滚`, "c-dim");
+            break;
+          case "shop:buy":
+            pushLog(`🛒 购入 ${SliceData.ITEMS[p.item.id].name} (-${p.price}G)`, "c-ok");
+            break;
+          case "shop:refresh":
+            pushLog(`🔄 刷新商店 (-${p.cost}G)`, "c-dim");
+            break;
+          case "run:end":
+            pushLog(p.victory ? `🎉 恭喜通关全部 3 层切片！剩余金币 ${p.gold}G` : `💀 本局结束，可点“同种子重开”再试`, p.victory ? "c-ok" : "c-red");
+            break;
+        }
+      });
+    }
+
+    function initRun(seed) {
+      logLines.length = 0;
+      $("eventLog").innerHTML = "";
+      run = new SliceRun.RunState({ seed: seed || $("seedInput").value.trim() || "slice-001" });
+      $("seedInput").value = run.seed;
+      clearSelection();
+      if (!renderer) renderer = new SliceRenderer.BoardRenderer($("boardCanvas"), run.bus);
+      else renderer.bindBus(run.bus);
+      bindRunEvents(run);
+      setToast(`新局已开始（seed=${run.seed}）。试试点击合成、拖动摆放，或直接开始战斗！`, "ok");
+      renderUI();
+    }
+
+    function renderUI() {
+      const b = run.activeBattle;
+      const floorCfg = run.getCurrentFloorConfig();
+      $("floorBadge").textContent = `第 ${run.floor} / ${SliceData.FLOORS.length} 层 · ${run.phase === "battle" ? "战斗中" : run.phase === "victory" ? "已通关" : run.phase === "defeat" ? "已战败" : "备战"}`;
+      const curHp = b ? b.player.hp : run.playerHp;
+      const curStam = b ? Math.round(b.player.stamina) : run.maxStamina;
+      $("hpBadge").textContent = `HP ${curHp}/${run.playerMaxHp}`;
+      $("stamBadge").textContent = `体力 ${curStam}/${run.maxStamina}`;
+      $("goldBadge").textContent = `${run.gold}G`;
+
+      // 敌人面板
+      const eName = b ? b.enemy.name : floorCfg.enemy.name;
+      const eHp = b ? b.enemy.hp : floorCfg.enemy.maxHp;
+      const eMax = b ? b.enemy.maxHp : floorCfg.enemy.maxHp;
+      const eAtkPct = b ? Math.round((b.enemy.attackTimer / b.enemy.attackInterval) * 100) : 0;
+      $("enemyTitle").textContent = `${floorCfg.name}（攻 ${floorCfg.enemy.attack} / 赏金 ${floorCfg.rewardGold}G）`;
+      $("enemyHpBar").style.width = `${Math.max(0, (eHp / eMax) * 100)}%`;
+      $("enemyHpLabel").textContent = `${eHp} / ${eMax}`;
+      $("enemyAtkBar").style.width = `${eAtkPct}%`;
+
+      const eSt = b ? b.enemy.statuses.snapshot() : (floorCfg.enemy.initialArmor ? { armor: floorCfg.enemy.initialArmor } : {});
+      $("enemyStatuses").innerHTML = Object.entries(eSt)
+        .map(([k, v]) => `<span class="pill" style="font-size:11px">${k}:${v}</span>`).join("") || `<span style="color:var(--dim);font-size:11px">无状态</span>`;
+
+      const pSt = b ? b.player.statuses.snapshot() : {};
+      $("playerStatuses").textContent = Object.entries(pSt).map(([k, v]) => `${k}:${v}`).join(" · ") || "无";
+      $("trackMeta").textContent = `球道 ${run.tracks.length} 条 · 总边 ${run.tracks.reduce((n, t) => n + t.length, 0)} · Buff 生效 ${Object.keys(run.getBuffPackagesPreview()).length} 件`;
+
+      // 按钮状态
+      const inPrep = run.phase === "prep";
+      const battleDone = b && (b.state === "victory" || b.state === "defeat");
+      $("btnBattle").disabled = !inPrep || run.craftTx.isActive;
+      $("btnPause").disabled = !b || battleDone;
+      $("btnPause").textContent = b && b.state === "paused" ? "继续" : "暂停";
+      $("btnNextFloor").style.display = battleDone ? "inline-block" : "none";
+      $("btnNextFloor").textContent = b && b.state === "victory"
+        ? (run.floor >= SliceData.FLOORS.length ? "结算通关！" : "领赏进入下一层")
+        : "确认战败";
+      $("btnRotate").disabled = !inPrep || (!ui.selectedUid && !ui.placingFromStorage && !run.craftTx.isActive);
+      $("btnToStorage").disabled = !inPrep || !(ui.selectedUid && (ui.selectedSource === "bags" || ui.selectedSource === "items"));
+      $("btnSell").disabled = !inPrep || !ui.selectedUid;
+
+      // 发现式合成列表
+      const recipes = run.getAvailableRecipes();
+      $("craftCount").textContent = `已发现 ${recipes.length} / ${SliceData.RECIPES.length}`;
+      if (run.craftTx.isActive) {
+        const pr = run.craftTx.pending.recipe;
+        $("craftTxBar").innerHTML = `
+          <div class="item-card ready">
+            <div><b>待落格：${pr.name}</b>（点棋盘放置 / 按 R 旋转）</div>
+            <div class="row" style="margin-top:6px">
+              <button class="ok" id="btnCraftToStor">放入暂存区</button>
+              <button class="bad" id="btnCraftCancel">取消回滚</button>
+            </div>
+          </div>`;
+        $("btnCraftToStor").onclick = () => {
+          const r = run.commitCraftToStorage();
+          setToast(r.ok ? `已合成 ${SliceData.ITEMS[r.item.id].name} 并放入暂存区` : r.reason, r.ok ? "ok" : "err");
+          renderUI();
+        };
+        $("btnCraftCancel").onclick = () => {
+          run.rollbackCraft();
+          setToast("已取消合成，预扣材料已回滚", "ok");
+          renderUI();
+        };
+      } else {
+        $("craftTxBar").innerHTML = "";
+      }
+
+      $("recipeList").innerHTML = recipes.map((r) => `
+        <div class="item-card ${r.canCraft ? "ready" : ""}">
+          <div class="row" style="justify-content:space-between">
+            <b>${r.name}</b>
+            ${r.canCraft ? `<button class="ok" data-craft="${r.resultId}" ${!inPrep || run.craftTx.isActive ? "disabled" : ""}>开始合成</button>` : `<span style="color:var(--dim);font-size:11px">缺料</span>`}
+          </div>
+          <div class="sub">原料：${r.ingredients.map((id) => SliceData.ITEMS[id].name).join(" + ")}</div>
+          <div class="sub">${SliceData.ITEMS[r.resultId].desc}</div>
+        </div>`).join("") || `<div style="color:var(--dim)">暂无匹配配方</div>`;
+
+      document.querySelectorAll("[data-craft]").forEach((btn) => {
+        btn.onclick = () => {
+          clearSelection();
+          ui.craftRotation = 0;
+          const res = run.beginCraft(btn.dataset.craft);
+          if (!res.ok) setToast(`合成失败：${res.reason}`, "err");
+          else {
+            const def = SliceData.ITEMS[res.recipe.resultId];
+            if (def.type === "relic") {
+              run.commitCraftToStorage();
+              setToast(`合成遗物 [${def.name}] 并自动装备！`, "ok");
+            } else {
+              setToast(`已预扣材料！请点击棋盘放置 [${def.name}]，或点击“放入暂存区 / 取消回滚”。`, "ok");
+            }
+          }
+          renderUI();
+        };
+      });
+
+      // 暂存区
+      $("storageCount").textContent = `${run.containers.storage.length} 件`;
+      $("storageList").innerHTML = run.containers.storage.map((it) => {
+        const def = SliceData.ITEMS[it.id];
+        const sel = ui.placingFromStorage && ui.placingFromStorage.uid === it.uid;
+        return `<div class="item-card ${sel ? "sel" : ""}" data-stor="${it.uid}" style="cursor:pointer">
+          <div class="row" style="justify-content:space-between"><b>${def.name}</b><span style="color:${SliceData.RARITY_META[def.rarity].color};font-size:11px">${def.type}</span></div>
+          <div class="sub">${def.desc}</div>
+        </div>`;
+      }).join("") || `<div style="color:var(--dim)">暂存区为空（商店买到的物品会放这里）</div>`;
+
+      document.querySelectorAll("[data-stor]").forEach((el) => {
+        el.onclick = () => {
+          if (!inPrep || run.craftTx.isActive) return;
+          const uid = el.dataset.stor;
+          const inst = run.containers.storage.find((x) => x.uid === uid);
+          if (!inst) return;
+          ui.selectedUid = uid;
+          ui.selectedSource = "storage";
+          ui.placingFromStorage = { uid, itemId: inst.id, rotation: inst.rotation || 0 };
+          setToast(`已选中暂存区 [${SliceData.ITEMS[inst.id].name}]：点击棋盘放置，按 R 旋转`, "");
+          renderUI();
+        };
+      });
+
+      // 遗物栏
+      $("relicList").innerHTML = run.containers.relics.map((r) => {
+        const def = SliceData.ITEMS[r.id];
+        return `<div class="item-card"><b>${def.name}</b><div class="sub">${def.desc}</div></div>`;
+      }).join("") || `<div style="color:var(--dim)">尚未装备遗物（商店可刷出拐角徽章 / 疾走之羽）</div>`;
+
+      // 商店
+      const refreshCost = SliceShop.getRefreshCost(run.shopRefreshCount);
+      $("btnRefreshShop").textContent = `刷新 (${refreshCost}G)`;
+      $("btnRefreshShop").disabled = !inPrep || run.gold < refreshCost;
+      $("shopList").innerHTML = run.shopSlots.map((s) => {
+        const def = SliceData.ITEMS[s.id];
+        return `<div class="item-card" style="opacity:${s.sold ? 0.45 : 1}">
+          <div class="row" style="justify-content:space-between">
+            <b>${def.name} <span style="color:${SliceData.RARITY_META[def.rarity].color};font-size:11px">[${SliceData.RARITY_META[def.rarity].name}]</span></b>
+            <button data-buy="${s.slotIndex}" ${!inPrep || s.sold || run.gold < s.price ? "disabled" : ""}>${s.sold ? "已售" : `${s.price}G 购买`}</button>
+          </div>
+          <div class="sub">${def.desc}</div>
+        </div>`;
+      }).join("");
+
+      document.querySelectorAll("[data-buy]").forEach((btn) => {
+        btn.onclick = () => {
+          const res = run.buyShopSlot(Number(btn.dataset.buy));
+          setToast(res.ok ? `已购入 [${SliceData.ITEMS[res.item.id].name}]` : res.reason, res.ok ? "ok" : "err");
+          renderUI();
+        };
+      });
+    }
+
+    // ---------- Canvas 交互 ----------
+    const canvas = $("boardCanvas");
+    canvas.onmousemove = (e) => {
+      const c = renderer.pixelToCell(e.clientX, e.clientY);
+      ui.hoverCell = (c.x >= 0 && c.y >= 0 && c.x < run.cols && c.y < run.rows) ? c : null;
+    };
+    canvas.onmouseleave = () => { ui.hoverCell = null; };
+    canvas.onclick = (e) => {
+      if (run.phase !== "prep") return;
+      const cell = renderer.pixelToCell(e.clientX, e.clientY);
+      if (cell.x < 0 || cell.y < 0 || cell.x >= run.cols || cell.y >= run.rows) return;
+
+      // 1) 合成待落格
+      if (run.craftTx.isActive) {
+        const res = run.commitCraftToGrid(cell.x, cell.y, ui.craftRotation);
+        setToast(res.ok ? `合成落格成功：${SliceData.ITEMS[res.item.id].name}` : `落格失败：${res.reason}`, res.ok ? "ok" : "err");
+        renderUI();
+        return;
+      }
+
+      // 2) 从暂存区放置
+      if (ui.placingFromStorage) {
+        const res = run.placeFromStorage(ui.placingFromStorage.uid, cell.x, cell.y, ui.placingFromStorage.rotation);
+        if (res.ok) { clearSelection(); setToast(`已放置 ${SliceData.ITEMS[res.item.id].name}`, "ok"); }
+        else setToast(`无法放置：${res.reason}`, "err");
+        renderUI();
+        return;
+      }
+
+      // 3) 已有选中网格物品 → 尝试移动到点击格（若点的是自己则取消选中）
+      if (ui.selectedUid && (ui.selectedSource === "bags" || ui.selectedSource === "items")) {
+        const topHit = run.grid.top.ownerOf(cell.x, cell.y);
+        const baseHit = run.grid.base.ownerOf(cell.x, cell.y);
+        if (topHit === ui.selectedUid || (!topHit && baseHit === ui.selectedUid)) {
+          clearSelection();
+          setToast("已取消选中", "");
+          renderUI();
+          return;
+        }
+        const mv = run.moveOnGrid(ui.selectedUid, cell.x, cell.y);
+        if (mv.ok) {
+          clearSelection();
+          setToast(`已移动 ${SliceData.ITEMS[mv.item.id].name} 到 (${cell.x},${cell.y})`, "ok");
+          renderUI();
+          return;
+        }
+        // 移动失败且点到了另一个物品 → 切换选中
+        if (topHit || baseHit) {
+          ui.selectedUid = topHit || baseHit;
+          ui.selectedSource = topHit ? "items" : "bags";
+          const inst = findOnGrid(ui.selectedUid);
+          setToast(`选中 [${SliceData.ITEMS[inst.id].name}]：点目标格移动，按 R 旋转`, "");
+          renderUI();
+          return;
+        }
+        setToast(`无法移动：${mv.reason}`, "err");
+        return;
+      }
+
+      // 4) 选中网格物品（优先上层，其次底层背包）
+      const hitTop = run.grid.top.ownerOf(cell.x, cell.y);
+      const hitBase = run.grid.base.ownerOf(cell.x, cell.y);
+      if (hitTop || hitBase) {
+        ui.selectedUid = hitTop || hitBase;
+        ui.selectedSource = hitTop ? "items" : "bags";
+        const inst = findOnGrid(ui.selectedUid);
+        setToast(`选中 [${SliceData.ITEMS[inst.id].name}]：点空位移动、按 R 旋转、或点收起/出售`, "");
+        renderUI();
+      }
+    };
+
+    // ---------- 按钮与快捷键 ----------
+    function doRotate() {
+      if (run.phase !== "prep") return;
+      if (run.craftTx.isActive) { ui.craftRotation = (ui.craftRotation + 1) % 4; setToast(`合成产物旋转至 ${ui.craftRotation * 90}°`, ""); return; }
+      if (ui.placingFromStorage) { ui.placingFromStorage.rotation = (ui.placingFromStorage.rotation + 1) % 4; setToast(`旋转至 ${ui.placingFromStorage.rotation * 90}°`, ""); return; }
+      if (ui.selectedUid && (ui.selectedSource === "bags" || ui.selectedSource === "items")) {
+        const res = run.rotateOnGrid(ui.selectedUid);
+        setToast(res.ok ? `旋转成功 (${res.item.rotation * 90}°)` : `旋转失败：${res.reason}`, res.ok ? "ok" : "err");
+        renderUI();
+      }
+    }
+
+    $("btnRotate").onclick = doRotate;
+    document.addEventListener("keydown", (e) => {
+      if ((e.key === "r" || e.key === "R") && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") doRotate();
+    });
+
+    $("btnToStorage").onclick = () => {
+      if (!ui.selectedUid) return;
+      const r = run.moveToStorage(ui.selectedUid);
+      if (r.ok) { clearSelection(); setToast(`已收起到暂存区`, "ok"); }
+      else setToast(r.reason, "err");
+      renderUI();
+    };
+    $("btnSell").onclick = () => {
+      if (!ui.selectedUid || !ui.selectedSource) return;
+      const r = run.sellItem(ui.selectedSource, ui.selectedUid);
+      if (r.ok) { clearSelection(); setToast(`出售成功 +${r.gain}G`, "ok"); }
+      else setToast(r.reason, "err");
+      renderUI();
+    };
+    $("btnRefreshShop").onclick = () => {
+      const r = run.refreshShop();
+      setToast(r.ok ? "商店已刷新" : r.reason, r.ok ? "ok" : "err");
+      renderUI();
+    };
+    $("btnBattle").onclick = () => {
+      clearSelection();
+      const r = run.startBattle();
+      setToast(r.ok ? `第 ${run.floor} 层开战！` : r.reason, r.ok ? "ok" : "err");
+      renderUI();
+    };
+    $("btnSpeed").onclick = () => {
+      speedMult = speedMult === 1 ? 2 : 1;
+      $("btnSpeed").textContent = `速度 ${speedMult}×`;
+      $("btnSpeed").classList.toggle("on", speedMult === 2);
+    };
+    $("btnPause").onclick = () => {
+      if (!run.activeBattle) return;
+      if (run.activeBattle.state === "running") run.activeBattle.pause();
+      else if (run.activeBattle.state === "paused") run.activeBattle.resume();
+      renderUI();
+    };
+    $("btnNextFloor").onclick = () => {
+      const r = run.settleBattleResult();
+      if (r.ok) {
+        if (r.phase === "victory") setToast("🎉 恭喜通关 3 层地牢切片！", "ok");
+        else if (r.phase === "defeat") setToast("💀 本局战败，可点“同种子重开”优化配装再战！", "err");
+        else setToast(`进入第 ${r.floor} 层备战，已回复生命并发放赏金！`, "ok");
+      }
+      renderUI();
+    };
+    $("btnNewRun").onclick = () => initRun($("seedInput").value.trim() || "slice-001");
+    $("btnClearLog").onclick = () => { logLines.length = 0; $("eventLog").innerHTML = ""; };
+
+    // 存档控制
+    $("btnSaveLocal").onclick = async () => {
+      const pkt = await run.exportSavePacket(SaveKit.browserAdapter);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(pkt));
+      setToast(`已保存到本地（SHA256: ${pkt.sha256.slice(0, 12)}…）`, "ok");
+    };
+    $("btnLoadLocal").onclick = async () => {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) { setToast("本地尚无存档", "err"); return; }
+      const res = await run.importSavePacket(JSON.parse(raw), SaveKit.browserAdapter);
+      clearSelection();
+      setToast(res.ok ? `读档成功：第 ${run.floor} 层 / ${run.gold}G` : res.reason, res.ok ? "ok" : "err");
+      renderUI();
+    };
+    $("btnTogglePacket").onclick = () => {
+      const box = $("packetBox");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    };
+    $("btnExportPacket").onclick = async () => {
+      const pkt = await run.exportSavePacket(SaveKit.browserAdapter);
+      $("packetText").value = JSON.stringify(pkt);
+      setToast(`已导出加密封包（${pkt.payload.length} 字符）`, "ok");
+    };
+    $("btnImportPacket").onclick = async () => {
+      try {
+        const pkt = JSON.parse($("packetText").value);
+        const res = await run.importSavePacket(pkt, SaveKit.browserAdapter);
+        clearSelection();
+        setToast(res.ok ? `校验通过并读档：第 ${run.floor} 层` : res.reason, res.ok ? "ok" : "err");
+        renderUI();
+      } catch (e) { setToast("封包 JSON 解析失败：" + e.message, "err"); }
+    };
+    $("btnTamperPacket").onclick = () => {
+      try {
+        const pkt = JSON.parse($("packetText").value);
+        pkt.payload = pkt.payload.slice(0, 10) + (pkt.payload[10] === "A" ? "B" : "A") + pkt.payload.slice(11);
+        $("packetText").value = JSON.stringify(pkt);
+        setToast("已篡改封包 1 个字符，请点“导入并校验”验证 SHA-256 拦截！", "err");
+      } catch { setToast("请先点“导出封包”", "err"); }
+    };
+
+    // 主渲染循环（每帧推进实时战斗与飘字）
+    let lastTs = performance.now();
+    function frame(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (run && run.activeBattle && run.activeBattle.state === "running") {
+        run.activeBattle.step(dt * speedMult);
+        renderUI();
+      }
+      if (renderer && run) {
+        renderer.tickEffects(dt);
+        renderer.render(run, ui);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    initRun("slice-001");
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
