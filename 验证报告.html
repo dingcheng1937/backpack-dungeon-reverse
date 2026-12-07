@@ -201,8 +201,53 @@ PASS 端到端联动: 合成大剑 → 背包分层摆放 → buff接线 → 自
   <tr><td>根目录</td><td class="right">package.json + 验证报告 + 工具脚本</td><td><span class="pill new">新增测试入口</span></td></tr>
 </table>
 
+<h2>八、人工验证清单（自己动手点一遍）</h2>
+<div class="note">不用装任何东西，双击 HTML 即可。下面每行的"应看到"都是页面上真实存在的按钮和提示语，不是凭空描述。</div>
+
+<h3>先做这三站，10 分钟见分晓</h3>
+<table>
+  <tr><th style="width:14%">站点</th><th style="width:24%">打开哪个文件</th><th style="width:32%">点哪里</th><th>应该看到什么</th></tr>
+  <tr>
+    <td><span class="pill ok">站 1 · 球道</span></td>
+    <td><code>reusable/demos/demo_grid.html</code></td>
+    <td>先看清顶部"球道 1"；点「挪开 arcane_pocket（断开连接）」</td>
+    <td>球道数变成 2；下方提示变成"球道一分为二，球按 5 级策略自动留在原所属背包岛上"；右侧 JSON 里 <code>nullUidEdges</code> 仍为 0。再点「临时加速 +100% (2s)」，速度数值翻倍、2 秒后自己恢复。</td>
+  </tr>
+  <tr>
+    <td><span class="pill new">站 2 · 合成</span></td>
+    <td><code>reusable/demos/demo_craft.html</code></td>
+    <td>点任一「开始合成（预扣）」，再点「取消拖拽（回滚）」；然后把"背包内状态"切成有武器，再点合成</td>
+    <td>预扣后提示"消耗来源：…"并冒出「提交」「回滚」两个按钮；回滚后提示"材料原样回滚"。背包有武器时合成被拦，提示含 <code>[CONTAINER_NOT_EMPTY]</code>，武器不会凭空消失。</td>
+  </tr>
+  <tr>
+    <td><span class="pill fix">站 3 · 战斗</span></td>
+    <td><code>learn_projects/03_battle/demo/index.html</code></td>
+    <td>点「▶ 自动」，等它自己跑完；期间点「+力量2」「给敌人+中毒3」改战况</td>
+    <td>底部状态栏走到 <code>victory</code> 自动停；日志区出现伤害与状态事件；暴击、格挡计数增加。想看单帧就点「单步 ▸」。</td>
+  </tr>
+</table>
+
+<h3>再按你关心的设计问题选做</h3>
+<table>
+  <tr><th style="width:30%">你想确认的问题</th><th style="width:30%">去哪个页面</th><th>怎么点、看到什么算过</th></tr>
+  <tr><td>改武器形状真的不用写代码？</td><td><code>reverse_docs/demos/demo1_shape.html</code></td><td>点「板砖」「三层叠buff」预设，再点 90°／180°／270°，格子和触发点跟着转；也能直接在输入框改字符画。</td></tr>
+  <tr><td>球道真的是背包拼出来的？</td><td><code>reverse_docs/demos/demo2_track.html</code></td><td>在画布上点格子摆两块背包，球道自动沿外缘画出；把两块连起来，看球道合并成一条；拖速度滑块看球快慢。</td></tr>
+  <tr><td>伤害乘区是怎么叠出来的？</td><td><code>reverse_docs/demos/demo3_battle.html</code></td><td>点「单步执行 ▸」，五格流水线逐格点亮；拉「飞升加成」「挑战加成」滑块，最终伤害数字跟着变。点「连续触发 5 次」看连击。</td></tr>
+  <tr><td>存档改一个字节会被发现吗？</td><td><code>reverse_docs/demos/demo4_save.html</code></td><td>点「计算当前哈希」，再点「偷偷改一个字节」→ 显示"✗ 哈希完全不同！存档被判定为已篡改"。输入同一个种子两次点「生成商店」，四次商品完全一致。</td></tr>
+  <tr><td>摆放位置到底值多少钱？</td><td><code>reverse_docs/demos/demo5_experiment.html</code></td><td>依次点三个预设布局，各点一次「跑一轮模拟」。若结论显示"差异 XX% ✓／摆放有真实策略深度"，说明摆放有决策价值——这是你迁移到自己项目时的验收方法。</td></tr>
+  <tr><td>便携包拷走后能不能独立跑？</td><td><code>portable_kit/quickstart.html</code></td><td>双击打开，页面自报 8 项自检结果；不依赖案例数据也能跑，证明换数据仍可用。</td></tr>
+</table>
+
+<h3>判定标准与两个"看着像错、其实没错"</h3>
+<ul>
+  <li><b>通过标准</b>：三站都出现上表所述现象，且浏览器控制台没有红色报错 → 核心机制可信，文档结论可用。</li>
+  <li><b>失败标准</b>：按钮点了没反应、状态卡在 idle、或提示语与上表不符 → 先按 F12 看控制台，再把现象记下来回查对应源码行号。</li>
+  <li>demo4 的哈希在 <code>file://</code> 下若浏览器禁用 WebCrypto，会退化为"演示哈希"并带后缀；这是刻意写的兜底，不是 bug。</li>
+  <li>demo5 的伤害是简化模型（只按拐角数算），用来判断"摆放有没有策略深度"，不是游戏真实伤害公式；差异小反而提示你需要加 buff 点机制。</li>
+</ul>
+
 <footer>
-  本报告由实际运行命令生成，所有数字均来自真实输出，未使用估算。报告文件本身将随下一批提交入库。
+  前七节的自动化数字由实际运行命令生成，未使用估算；第八节的人工验证现象逐条对照页面源码中的按钮与提示语写出。
 </footer>
 
 </div>
