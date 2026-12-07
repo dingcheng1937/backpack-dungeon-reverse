@@ -12858,8 +12858,8 @@ window.REAL_ITEMS = {
         }
       ]
     },
-    "POVERTY_CERTIFICATE_ITEM_ID": {
-      "id": "POVERTY_CERTIFICATE_ITEM_ID",
+    "poverty_certificate": {
+      "id": "poverty_certificate",
       "name": "贫困证明",
       "type": "relic",
       "relicType": [
@@ -13266,8 +13266,8 @@ window.REAL_ITEMS = {
         }
       ]
     },
-    "ANCIENT_WILL_ITEM_ID": {
-      "id": "ANCIENT_WILL_ITEM_ID",
+    "ancient_will": {
+      "id": "ancient_will",
       "name": "上古意志",
       "type": "relic",
       "relicType": [
@@ -15111,7 +15111,7 @@ window.REAL_ITEMS = {
       ]
     },
     "abyssal_stele": {
-      "id": "ABYSSAL_STELE_ITEM_ID",
+      "id": "abyssal_stele",
       "name": "终渊铭碑",
       "type": "relic",
       "relicType": [
@@ -15138,7 +15138,7 @@ window.REAL_ITEMS = {
       }
     },
     "abyssal_command_stele": {
-      "id": "ABYSSAL_COMMAND_STELE_ITEM_ID",
+      "id": "abyssal_command_stele",
       "name": "回渊令碑",
       "type": "relic",
       "relicType": [
@@ -15152,7 +15152,7 @@ window.REAL_ITEMS = {
       "noShop": true,
       "noDirectObtain": true,
       "recipe": [
-        "ABYSSAL_STELE_ITEM_ID",
+        "abyssal_stele",
         "decay_tentacle"
       ],
       "unlock": {
@@ -15171,7 +15171,7 @@ window.REAL_ITEMS = {
       }
     },
     "abyssal_edict_stele": {
-      "id": "ABYSSAL_EDICT_STELE_ITEM_ID",
+      "id": "abyssal_edict_stele",
       "name": "归渊敕碑",
       "type": "relic",
       "relicType": [
@@ -15185,7 +15185,7 @@ window.REAL_ITEMS = {
       "noShop": true,
       "noDirectObtain": true,
       "recipe": [
-        "ABYSSAL_COMMAND_STELE_ITEM_ID",
+        "abyssal_command_stele",
         "mandrake"
       ],
       "unlock": {
@@ -15204,7 +15204,7 @@ window.REAL_ITEMS = {
       }
     },
     "death_curse_reliquary": {
-      "id": "DEATH_CURSE_RELIQUARY_ITEM_ID",
+      "id": "death_curse_reliquary",
       "name": "断咒灵龛",
       "type": "relic",
       "relicType": [

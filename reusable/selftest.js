@@ -36,6 +36,16 @@ t("shape: 回归-保留前导空格 T 型不畸变", tShape.cells.length === 4 &
 const emptyRot = S.rotate(S.parse(""), 1);
 t("shape: 回归-空图形旋转安全返回", emptyRot.cells.length === 0 && emptyRot.width === 0);
 t("data: 数据加载器覆盖 536 条物品", Object.keys(db.all).length >= 500, "实际 " + Object.keys(db.all).length);
+const keyIdMismatch = [];
+const constPolluted = [];
+for (const tbl of Object.values(ITEMS)) {
+  for (const [k, def] of Object.entries(tbl)) {
+    if (k !== def.id) keyIdMismatch.push(`${k}!=${def.id}`);
+    if (/^[A-Z][A-Z0-9_]+$/.test(k) || /^[A-Z][A-Z0-9_]+$/.test(def.id)) constPolluted.push(k);
+  }
+}
+t("data: 回归-全部物品 key 与内部 id 严格一致", keyIdMismatch.length === 0, keyIdMismatch.length ? keyIdMismatch.join(",") : "0 处不一致");
+t("data: 回归-全部物品 id 无大写常量名污染", constPolluted.length === 0, constPolluted.length ? constPolluted.join(",") : "0 处污染");
 
 // ---------- 2. grid：真实存档分层布局 + 边 uid / 5级跟边回归 ----------
 const oneTrack = G.allTracks([{ uid: "single", cells: [{ x: 0, y: 0 }] }])[0];
@@ -110,10 +120,16 @@ const stepExpired = runner.update(0.1, 3.0); // 加速已过期，应恢复 base
 t("track_runner: 限时加速过期原地回收", stepExpired.speed === 4 && runner.speedBoosts.length === 0, `speed=${stepExpired.speed}`);
 
 // ---------- 4. craft：真实 536 条物品配方 + 5 容器优先级 + 非空拦截 + 事务 + 互斥组 ----------
-const realRecipes = Object.values(all)
-  .filter((d) => Array.isArray(d.recipe) && d.recipe.length > 0 && d.recipe.every((id) => !!all[id]))
-  .map((d) => ({ resultId: d.id, name: d.name, ingredients: d.recipe }));
-t("craft: 从真实物品表抽取真实配方", realRecipes.length >= 20, "数量=" + realRecipes.length);
+const allRecipeDefs = Object.values(all).filter((d) => Array.isArray(d.recipe) && d.recipe.length > 0);
+const brokenRecipes = [];
+for (const d of allRecipeDefs) {
+  for (const ing of d.recipe) {
+    if (!all[ing]) brokenRecipes.push(`${d.id}->${ing}`);
+  }
+}
+t("craft: 回归-全部真实配方原料 id 100% 闭包存在（无断链）", brokenRecipes.length === 0 && allRecipeDefs.length === 196,
+  `配方=${allRecipeDefs.length} 断链=${brokenRecipes.length}`);
+const realRecipes = allRecipeDefs.map((d) => ({ resultId: d.id, name: d.name, ingredients: d.recipe }));
 
 const bagRecipe = realRecipes.find((r) => r.ingredients.some((id) => all[id]?.type === "bag"));
 const avail = C.listAvailableRecipes(realRecipes, [{ id: bagRecipe.ingredients[0] }]);
