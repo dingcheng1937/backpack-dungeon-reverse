@@ -2,10 +2,10 @@
  * mvp_prototype/core/backpack.js —— 二维网格背包内核（零 DOM）
  *
  * 职责：
- *   - 物品实例工厂（携带独立耐久度 Durability 与使用次数 Charges）
- *   - 二维网格越界/占位冲突检测、拖拽放置、移动、90° 旋转、自动找空位
- *   - 4 邻接功能/联动件实时计算（通过 RuleHooks 可替换）
- *   - 武器耐久/次数消耗、损坏标记与修补逻辑
+ *   - 物品实例工厂（携带 category/subtype/tier、耐久 Durability 与次数 Charges）
+ *   - 二维网格越界/占位冲突检测、拖拽放置、移动、90° 旋转、自动找空位与动态扩容
+ *   - 4 邻接联动实时计算（通过 RuleHooks 可替换）
+ *   - 武器/盾牌耐久与次数损耗、自带省弹规则、损坏标记与修补逻辑
  *   - 深拷贝快照/恢复（支持战前状态回滚与调试重打）
  * ============================================================ */
 (function (root, factory) {
@@ -34,8 +34,11 @@
   function createItemInstance(def, uid, opts) {
     if (!def) throw new Error("createItemInstance: 缺少物品定义");
     const o = opts || {};
-    const maxDurability = def.maxDurability != null ? def.maxDurability : null;
-    const maxCharges = def.maxCharges != null ? def.maxCharges : null;
+    const bonusDur = o.bonusMaxDurability || 0;
+    const bonusChg = o.bonusMaxCharges || 0;
+
+    const maxDurability = def.maxDurability != null ? def.maxDurability + bonusDur : null;
+    const maxCharges = def.maxCharges != null ? def.maxCharges + bonusChg : null;
     const durability =
       maxDurability != null
         ? Math.max(0, Math.min(maxDurability, o.durability != null ? o.durability : maxDurability))
@@ -52,8 +55,11 @@
     return {
       uid: String(uid),
       itemId: def.id,
+      category: def.category || "material",
       type: def.type,
+      subtype: def.subtype || def.type,
       role: def.role || null,
+      tier: def.tier || 1,
       durability,
       maxDurability,
       charges,
@@ -74,6 +80,11 @@
       this.itemsById = o.itemsById || {};
       this.hooks = o.hooks || createDefaultHooks();
       this.entries = [];
+    }
+
+    resize(cols, rows) {
+      this.cols = Math.max(this.cols, cols);
+      this.rows = Math.max(this.rows, rows);
     }
 
     getDef(itemIdOrInst) {
@@ -198,8 +209,8 @@
       return null;
     }
 
-    computeSynergies() {
-      return this.hooks.evaluateAdjacencySynergy(this, this.itemsById);
+    computeSynergies(metaState) {
+      return this.hooks.evaluateAdjacencySynergy(this, this.itemsById, metaState);
     }
 
     getOrderedAttackWeapons() {
@@ -229,6 +240,29 @@
         .sort((a, b) => (a.y - b.y) || (a.x - b.x));
     }
 
+    getInstantConsumables() {
+      return this.entries.filter((e) => {
+        const def = this.getDef(e);
+        return (
+          def &&
+          def.type === "consumable" &&
+          def.instant === true &&
+          def.usableInBattle &&
+          (e.charges == null || e.charges > 0)
+        );
+      });
+    }
+
+    getHandUsableItems() {
+      return this.entries.filter((e) => {
+        const def = this.getDef(e);
+        if (!def || !def.handUsable) return false;
+        if (def.type === "weapon") return !e.broken;
+        if (def.type === "consumable") return def.usableInBattle && (e.charges == null || e.charges > 0);
+        return false;
+      });
+    }
+
     consumeWeaponUse(uid, opts) {
       const entry = this.getByUid(uid);
       if (!entry) return null;
@@ -249,9 +283,16 @@
         durLost = Math.max(0, baseDurCost - 1);
       }
 
+      // 合并武器自带省弹（如电弧射钉炮每3枪省1弹）与邻接线圈省弹
+      const nativeEveryN = (def.combat && def.combat.nativeSaveChargeEveryN) || 0;
+      const synEveryN = syn.saveChargeEveryN || 0;
+      let bestEveryN = 0;
+      if (nativeEveryN > 0 && synEveryN > 0) bestEveryN = Math.min(nativeEveryN, synEveryN);
+      else bestEveryN = nativeEveryN || synEveryN;
+
       let chgSaved = false;
       let chgLost = baseChgCost;
-      if (baseChgCost > 0 && syn.saveChargeEveryN > 0 && entry.attackCount % syn.saveChargeEveryN === 0) {
+      if (baseChgCost > 0 && bestEveryN > 0 && entry.attackCount % bestEveryN === 0) {
         chgSaved = true;
         chgLost = 0;
       }
@@ -322,7 +363,6 @@
 
       let target = preferredUid ? candidates.find((c) => c.uid === preferredUid) : null;
       if (!target) {
-        // 优先修已损坏的，其次按耐久+次数缺口比例最大
         candidates.sort((a, b) => {
           if (a.broken !== b.broken) return a.broken ? -1 : 1;
           const ratioA =
