@@ -10,7 +10,7 @@ const out = path.join(root, "portable_kit");
 if (fs.existsSync(out)) fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "lib"), { recursive: true });
 
-// 8 个真正通用的模块。data.js 是案例适配层，不带走。
+// 9 个真正通用的模块。data.js 是案例适配层，不带走。
 const modules = [
   "shape.js",
   "grid.js",
@@ -19,6 +19,7 @@ const modules = [
   "rng.js",
   "events.js",
   "damage.js",
+  "effect_registry.js",
   "save.js",
 ];
 for (const m of modules) {
@@ -43,6 +44,7 @@ h1{font-size:20px;color:#58a6ff}pre{background:#161b22;border:1px solid #30363d;
 <script src="lib/rng.js"></script>
 <script src="lib/events.js"></script>
 <script src="lib/damage.js"></script>
+<script src="lib/effect_registry.js"></script>
 <script src="lib/save.js"></script>
 <script>
 (async function(){
@@ -112,6 +114,7 @@ const C = require("./lib/craft.js");
 const R = require("./lib/rng.js");
 const E = require("./lib/events.js");
 const D = require("./lib/damage.js");
+const ER = require("./lib/effect_registry.js");
 const V = require("./lib/save.js");
 
 let pass = 0, fail = 0;
@@ -148,6 +151,10 @@ function t(n, c, e) { console.log((c ? "PASS " : "FAIL ") + n + (e ? " | " + e :
   const d = new D.DamagePipeline({myRing:1.3}).compute(10,{flatBonus:2,armor:1});
   const d0 = new D.DamagePipeline({immune:0}).compute(100);
   t("damage: 自定义乘区与0倍率免疫", d.amount === 15 && d0.amount === 0, "amount=" + d.amount);
+
+  const bagReg = new ER.BagEffectRegistry();
+  const cov = ER.auditItemCoverage({ b1: { type: "bag", bagEffect: { type: "armor_on_trigger", value: 2 } }, w1: { type: "weapon", triggerTypeEffects: { circle: { damage: 10, staminaCost: 5 } } } });
+  t("effect_registry: 包裹与触发注册表及审计", bagReg.has("armor_on_trigger") && cov.fullCoverageRate === 1);
 
   const codec = new V.SaveCodec(V.nodeAdapter(zlib, crypto));
   const pkt = await codec.pack({ hp: 99, seed: "my-seed" });

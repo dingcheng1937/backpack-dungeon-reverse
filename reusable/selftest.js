@@ -187,7 +187,34 @@ t("damage: 回归-diamondBuff/circleBuff 对齐 ShapeKit", packs.s1.strength ===
 const sh = new D.StatusHolder(); sh.add("mana", 3);
 t("damage: 资源消耗", sh.canAfford({ mana: 2 }) && sh.consume({ mana: 2 }) && sh.get("mana") === 1);
 
-// ---------- 8. save：真实存档封包往返 + 纯 JS SHA-256 一致性 ----------
+// ---------- 8. effect_registry + grid/damage 新能力回归 ----------
+const ER = require("./lib/effect_registry.js");
+const lgLock = new G.LayeredGrid({ unlockedCells: ["0,0", "1,0"] });
+const lockOk = lgLock.addBase("b1", [{ x: 0, y: 0 }, { x: 1, y: 0 }]).ok;
+const lockDeny = !lgLock.addBase("b2", [{ x: 2, y: 0 }]).ok;
+lgLock.addBase("v1", [{ x: 0, y: 0 }]); // 已占用应被拒
+const lgVoid = new G.LayeredGrid();
+lgVoid.addBase("normal", [{ x: 0, y: 0 }]);
+lgVoid.addBase("voidBag", [{ x: 1, y: 0 }], { void: true });
+const voidTopOk = lgVoid.addTop("it1", [{ x: 1, y: 0 }]).ok;
+const voidTracks = lgVoid.tracks();
+t("grid: 解锁格裁剪 + 空洞包裹排除球道", lockOk && lockDeny && voidTopOk && voidTracks.length === 1 && voidTracks[0].length === 4);
+
+const hist = new G.LayoutHistory(5);
+hist.push({ step: 1 });
+hist.push({ step: 2 });
+const u1 = hist.undo({ step: 3 });
+const r1 = hist.redo(u1);
+t("grid: LayoutHistory 撤销/重做", u1.step === 2 && r1.step === 3 && hist.canUndo());
+
+const magicRes = new D.DamagePipeline().compute(20, { damageType: "magic", armor: 15, targetVulnerable: 1 });
+const weakRes = new D.DamagePipeline().compute(20, { damageType: "physical", armor: 0, attackerWeak: 1 });
+t("damage: 魔法无视护甲+易伤(25) / 虚弱(15)", magicRes.amount === 25 && magicRes.blocked === 0 && weakRes.amount === 15);
+
+const cov = ER.auditItemCoverage(all);
+t("effect_registry: 真实 536 物品覆盖率审计 ≥ 80%", cov.total === 536 && cov.fullCoverageRate >= 0.80, `${cov.fullSupportedCount}/${cov.total} (${(cov.fullCoverageRate * 100).toFixed(1)}%)`);
+
+// ---------- 9. save：真实存档封包往返 + 纯 JS SHA-256 一致性 ----------
 (async () => {
   const codec = new V.SaveCodec(V.nodeAdapter(zlib, crypto));
   const pkt = await codec.pack(SAVE);
