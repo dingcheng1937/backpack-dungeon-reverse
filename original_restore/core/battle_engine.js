@@ -976,9 +976,29 @@
           }
         }
         if (ol.rotateStarTargets) {
-          // 折相转轮：每圈随机增强 1 个 ☆ 邻位目标 1 层强力，模拟转向激发
+          // 折相转轮真实机制：若 ☆ 位置物品顺时针旋转 90° 后占格集合不变，则真正旋转 90° 并重建触发查找表
           const targets = this._getStarOrDiamondTargets(li.uid, "star", null);
-          if (targets.length) this._addPlayerStatus("strength", targets.length, li.def.name, li.uid, li.def);
+          let rotatedAny = false;
+          for (const te of targets) {
+            if (!te.inst || !te.def || !te.def.shapePattern) continue;
+            const curG = this.itemGeometries.get(te.uid);
+            const nextRot = ((te.inst.rotation || 0) + 1) % 4;
+            const nextG = ShapeKit.geometry(te.def.shapePattern, nextRot, te.inst.x, te.inst.y);
+            if (!curG || curG.cells.length !== nextG.cells.length) continue;
+            const curSet = new Set(curG.cells.map((c) => `${c.x},${c.y}`));
+            const sameFootprint = nextG.cells.every((c) => curSet.has(`${c.x},${c.y}`));
+            if (!sameFootprint) continue;
+            te.inst.rotation = nextRot;
+            te.triggers = nextG.triggers;
+            te.cells = nextG.cells;
+            this.itemGeometries.set(te.uid, nextG);
+            rotatedAny = true;
+            this.bus.emit("battle:item_rotated", { uid: te.uid, name: te.def.name, rotation: nextRot, source: li.def.name });
+            this._emitFloat("↻ 旋转90°", "buff", "player", te.uid);
+          }
+          if (rotatedAny) {
+            this.triggerLookup = GridKit.buildTriggerLookup(this.triggerEntries);
+          }
         }
       }
 
@@ -2070,6 +2090,9 @@
         if (cur > 0 || max) itemCountersOut[it.uid] = { current: cur, max };
       }
 
+      const itemRotationsOut = {};
+      for (const it of this.items) itemRotationsOut[it.uid] = it.rotation || 0;
+
       return {
         state: this.sm.state,
         floor: this.floor,
@@ -2115,6 +2138,7 @@
         consumedUids: [...this.consumedUids],
         itemStatuses: itemStatusesOut,
         itemCounters: itemCountersOut,
+        itemRotations: itemRotationsOut,
         stats: { ...this.stats },
         overview: overviewList,
       };

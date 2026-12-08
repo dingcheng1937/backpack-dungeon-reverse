@@ -579,6 +579,40 @@
       return this.moveOnBoard(uid, inst.x, inst.y, ((inst.rotation || 0) + 1) % 4);
     }
 
+    // 整体平移 10×8 画布上的全部包裹与内部物品（对应原版方向键整体移动背包）
+    shiftAll(dx, dy) {
+      const stepX = Number(dx) || 0;
+      const stepY = Number(dy) || 0;
+      if (stepX === 0 && stepY === 0) return { ok: false, reason: "偏移量为 0" };
+      if (!this.containers.bags.length) return { ok: false, reason: "画布上没有可移动的包裹" };
+
+      for (const b of this.containers.bags) {
+        const def = this.getDef(b);
+        if (!def) continue;
+        const g = ShapeKit.geometry(def.shapePattern || "▣", b.rotation || 0, (b.x || 0) + stepX, (b.y || 0) + stepY);
+        for (const c of g.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= this.cols || c.y >= this.rows) {
+            return { ok: false, reason: `已贴近 ${this.cols}×${this.rows} 画布边缘，无法继续平移` };
+          }
+          if (!this.grid.isCellUnlocked(c.x, c.y)) {
+            return { ok: false, reason: "目标方向存在未解锁格子，无法平移" };
+          }
+        }
+      }
+
+      this._recordHistory();
+      for (const b of this.containers.bags) {
+        b.x = (b.x || 0) + stepX;
+        b.y = (b.y || 0) + stepY;
+      }
+      for (const it of this.containers.items) {
+        it.x = (it.x || 0) + stepX;
+        it.y = (it.y || 0) + stepY;
+      }
+      this.rebuildGrid(true);
+      return { ok: true, dx: stepX, dy: stepY };
+    }
+
     moveBoardItemToStorage(uid) {
       const bIdx = this.containers.bags.findIndex((b) => b.uid === uid);
       if (bIdx >= 0) {

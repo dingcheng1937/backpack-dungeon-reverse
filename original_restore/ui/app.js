@@ -170,6 +170,9 @@
     sfx.play("debuff");
     appendLog(`⚠ ${d.source} 对【${d.itemName}】施加 ${d.type === "sealed" ? "封印" : "腐蚀"}(${d.duration}s)`, "log-warn");
   });
+  controller.bus.on("battle:item_rotated", ({ payload: d }) => {
+    appendLog(`↻ ${d.source} 将【${d.name}】原地旋转 90°（朝向 ${d.rotation * 90}°）`, "log-sys");
+  });
   controller.bus.on("battle:enemy_attack", ({ payload: d }) => {
     sfx.play(d.damage > 0 ? "hit" : "armor");
     appendLog(`${d.enemyName} 攻击：-${d.damage} HP${d.blocked ? ` (格挡 ${d.blocked})` : ""}`, "log-bad");
@@ -379,6 +382,12 @@
     if (k === "r" && controller.phase === "shop") {
       e.preventDefault();
       if (!boardView.rotateActive()) relicView.rotateActive();
+    } else if (controller.phase === "shop" && ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+      e.preventDefault();
+      const delta = k === "arrowup" ? [0, -1] : k === "arrowdown" ? [0, 1] : k === "arrowleft" ? [-1, 0] : [1, 0];
+      const res = controller.board.shiftAll(delta[0], delta[1]);
+      if (!res.ok) { setToast(res.reason, "warn"); sfx.play("error"); }
+      else { setToast("已整体平移背包（支持撤销）", "ok"); sfx.play("place"); syncAll(); }
     } else if (k === "escape") {
       boardView.cancelPick();
       relicView.cancelPick();
@@ -486,17 +495,17 @@
         ${controller.phase === "shop" ? `<button class="mini-btn btn-auto">${autoLabel}</button>` : ""}
         ${controller.phase === "shop" ? `<button class="mini-btn warn btn-sell">卖</button>` : ""}
       `;
-      chip.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
+      chip.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest("button")) return;
         inspected = { source, item: inst };
         renderInspector();
         if (controller.phase === "shop" && (source === "storage" || source === "temporary")) {
           if (def.type === "relic") {
             boardView.cancelPick();
-            relicView.startPickFromTray(source, inst);
+            relicView.beginExternalDrag(source, inst, e.clientX, e.clientY);
           } else {
             relicView.cancelPick();
-            boardView.startPickFromTray(source, inst);
+            boardView.beginExternalDrag(source, inst, e.clientX, e.clientY);
           }
           syncAll();
         }

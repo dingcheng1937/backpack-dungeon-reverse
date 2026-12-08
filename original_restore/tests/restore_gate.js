@@ -68,7 +68,7 @@ function makeRun(opts) {
 }
 
 (async () => {
-  console.log("\n=== Original Backpack Dungeons Restoration Gate (16 Suites) ===");
+  console.log("\n=== Original Backpack Dungeons Restoration Gate (17 Suites) ===");
 
   // 1. 真实数据完整性与 9 类全字段 100% 深度覆盖审计
   test("1. 真实数据完整性（536物品/196配方/5角色/31怪物）与活跃池 9 类全字段 100% 真覆盖", () => {
@@ -867,6 +867,58 @@ function makeRun(opts) {
     });
     bLow._executeItemTrigger(bLow.triggerEntryByUid.get("d1"), "circle", null, 0);
     assert.strictEqual(bLow.enemies[0].hp, 200 - 12, "半血短刀应按已损生命比例乘算造成 12 点伤害（而非固定平加）");
+  });
+
+  // 17. 细节打磨回归：starter_bag 201/201 贴图全命中 + 方向键 shiftAll 整体平移 + 折相转轮真实格内 90° 旋转触发孔
+  test("17. 细节打磨回归（201/201 贴图全命中 / 整体平移 shiftAll 与撤销 / 折相转轮真实旋转触发孔）", () => {
+    // 17a: 全部 201 件活跃物品均命中贴图（含探险者背包 starter_bag）
+    const missingTextures = assetManifest.activeItemIds.filter((id) => !assetManifest.items[id]);
+    assert.strictEqual(missingTextures.length, 0, `活跃池贴图应 100% 命中，缺失: ${missingTextures.join(",")}`);
+    assert.ok(assetManifest.items.starter_bag, "探险者背包 starter_bag 必须有原版贴图路径");
+
+    // 17b: shiftAll 整体平移 + 撤销复原 + 贴边越界拦截
+    const r = makeRun({ characterId: "adventurer", seed: "shift-check-01" });
+    const bag0 = r.board.containers.bags[0];
+    const sword0 = r.board.containers.items[0];
+    const bx0 = bag0.x, by0 = bag0.y, sx0 = sword0.x, sy0 = sword0.y;
+    assert.strictEqual(r.board.shiftAll(1, -1).ok, true, "整体向右上方平移 1 格应成功");
+    assert.strictEqual(r.board.containers.bags[0].x, bx0 + 1);
+    assert.strictEqual(r.board.containers.bags[0].y, by0 - 1);
+    assert.strictEqual(r.board.containers.items[0].x, sx0 + 1);
+    assert.strictEqual(r.board.containers.items[0].y, sy0 - 1);
+    assert.strictEqual(r.board.undo().ok, true, "整体平移必须可一键撤销");
+    assert.strictEqual(r.board.containers.bags[0].x, bx0);
+    assert.strictEqual(r.board.containers.bags[0].y, by0);
+    assert.strictEqual(r.board.shiftAll(-10, 0).ok, false, "越界平移必须被拦截");
+
+    // 17c: 折相转轮 phase_turnwheel (▣□☆) 完圈真正将 ☆ 位 1×1 物品顺时针旋转 90° 并改变触发孔 side
+    const bRot = new BattleEngine({
+      itemsById: Object.assign({}, itemsData.itemsById, {
+        test_1x1_trig: {
+          id: "test_1x1_trig",
+          name: "对称单格刃",
+          type: "weapon",
+          shapePattern: "◉\n▣",
+          triggerTypeEffects: { circle: { damage: 5, staminaCost: 0 } },
+        },
+      }),
+      floor: 1,
+      seed: "turnwheel-check",
+      encounter: { id: "d", name: "木桩", enemies: [{ name: "木桩", maxHp: 200, damage: 1, cooldown: 9, dodge: 0, affixes: [], skills: [] }] },
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [
+        { uid: "tw1", id: "phase_turnwheel", x: 0, y: 0, rotation: 0 }, // ▣ 在 (0,0), ☆ 在 (2,0)
+        { uid: "s1", id: "test_1x1_trig", x: 2, y: 0, rotation: 0 },    // 位于 (2,0)，初始触发边 side=0
+        { uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 },       // 被占用不生效，仅测非对称另放 (1,0)
+      ],
+    });
+    const te = bRot.triggerEntryByUid.get("s1");
+    assert.strictEqual(te.inst.rotation, 0);
+    assert.strictEqual(te.triggers[0].side, 0);
+    bRot._handleLoopComplete();
+    assert.strictEqual(te.inst.rotation, 1, "折相转轮完圈应将 1×1 对称物品顺时针旋转 90°");
+    assert.strictEqual(te.triggers[0].side, 1, "旋转后触发孔朝向 side 必须同步更新为 1（右）");
+    assert.ok(bRot.triggerLookup.has("2,0,1"), "triggerLookup 必须同步重建指向新触发边");
   });
 
   console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===\n`);

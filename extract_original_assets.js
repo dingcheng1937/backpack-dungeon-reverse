@@ -156,13 +156,22 @@ const manifest = {
   activeItemIds: [...activeItemIds].sort(),
 };
 
+// 原版 Vite 打包会对完全相同字节的图片去重（如探险者背包与 logo-DJ28-84D.png 合并，见 index-BMaoztIh.js:142913）
+const ITEM_IMAGE_ALIASES = {
+  探险者背包: "logo-DJ28-84D.png",
+};
+
 // 提取物品贴图
 let itemMiss = 0;
 for (const id of manifest.activeItemIds) {
   const def = itemsData.itemsById[id];
   if (!def) continue;
   const imgKey = def.image || def.name;
-  const hit = findPublicAssetByPrefix(imgKey) || findPublicAssetByPrefix(def.name);
+  const aliasFile = ITEM_IMAGE_ALIASES[imgKey] || ITEM_IMAGE_ALIASES[def.name] || ITEM_IMAGE_ALIASES[id];
+  const hit =
+    (aliasFile ? findPublicAssetByExact(aliasFile) : null) ||
+    findPublicAssetByPrefix(imgKey) ||
+    findPublicAssetByPrefix(def.name);
   if (hit) {
     const ext = path.extname(hit.base) || ".png";
     manifest.items[id] = extractTo(hit, `items/${id}${ext}`);

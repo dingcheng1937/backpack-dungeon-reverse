@@ -139,7 +139,14 @@
       this.selected = null;
       this.onInspect({ source, item: inst });
       const def = this.controller.itemsById[inst.id];
-      this.onToast(`已拿起【${def ? def.name : inst.id}】：点击画布放置，按 R / 右键旋转`, "ok");
+      this.onToast(`已拿起【${def ? def.name : inst.id}】：拖动或点击画布放置，按 R / 右键旋转`, "ok");
+    }
+
+    beginExternalDrag(source, inst, clientX, clientY) {
+      if (this.controller.phase !== "shop") return;
+      this.startPickFromTray(source, inst);
+      this._dragStart = { x: clientX, y: clientY };
+      this._isDragging = false;
     }
 
     startPickCraftResult(recipe) {
@@ -241,10 +248,14 @@
       this.canvas.addEventListener("pointermove", (e) => {
         const pos = this._clientToCell(e.clientX, e.clientY);
         this.hoverCell = pos.inside ? { cx: pos.cx, cy: pos.cy } : null;
-        if (this._dragStart && this.picking) {
-          const dist = Math.hypot(e.clientX - this._dragStart.x, e.clientY - this._dragStart.y);
-          if (dist > 6) this._isDragging = true;
-        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!this._dragStart || !this.picking) return;
+        const dist = Math.hypot(e.clientX - this._dragStart.x, e.clientY - this._dragStart.y);
+        if (dist > 6) this._isDragging = true;
+        const pos = this._clientToCell(e.clientX, e.clientY);
+        this.hoverCell = pos.inside ? { cx: pos.cx, cy: pos.cy } : null;
       });
 
       this.canvas.addEventListener("pointerleave", () => {
@@ -425,12 +436,14 @@
         const consumed = new Set(battleSnap ? battleSnap.consumedUids : []);
         const itemStatuses = (battleSnap && battleSnap.itemStatuses) || {};
         const itemCounters = (battleSnap && battleSnap.itemCounters) || {};
+        const itemRotations = (battleSnap && battleSnap.itemRotations) || {};
 
         for (const it of board.containers.items) {
           if (this.picking && this.picking.mode === "board" && this.picking.uid === it.uid) continue;
           const def = this.controller.itemsById[it.id];
           if (!def) continue;
-          const g = ShapeKit.geometry(def.shapePattern || "▣", it.rotation || 0, it.x, it.y);
+          const liveRot = itemRotations[it.uid] != null ? itemRotations[it.uid] : (it.rotation || 0);
+          const g = ShapeKit.geometry(def.shapePattern || "▣", liveRot, it.x, it.y);
           const isSel = this.selected && this.selected.uid === it.uid;
           const isConsumed = consumed.has(it.uid);
           const st = itemStatuses[it.uid];
@@ -450,7 +463,7 @@
 
           const img = this.getItemImage(it.id);
           if (img) {
-            this._drawRotatedSprite(img, g.cells, it.rotation || 0, isConsumed ? 0.3 : st && st.sealed > 0 ? 0.45 : 0.96);
+            this._drawRotatedSprite(img, g.cells, liveRot, isConsumed ? 0.3 : st && st.sealed > 0 ? 0.45 : 0.96);
           } else if (g.cells.length) {
             const c0 = g.cells[0];
             ctx.fillStyle = "#f8fafc";

@@ -85,7 +85,14 @@
       this.selectedUid = null;
       this.onInspect({ source, item: inst });
       const def = this.controller.itemsById[inst.id];
-      this.onToast(`已拿起遗物【${def ? def.name : inst.id}】：点击 5×3 遗物栏放置，R/右键旋转`, "ok");
+      this.onToast(`已拿起遗物【${def ? def.name : inst.id}】：拖动或点击 5×3 遗物栏放置，R/右键旋转`, "ok");
+    }
+
+    beginExternalDrag(source, inst, clientX, clientY) {
+      if (this.controller.phase !== "shop") return;
+      this.startPickFromTray(source, inst);
+      this._dragStart = { x: clientX, y: clientY };
+      this._isDragging = false;
     }
 
     cancelPick() {
@@ -161,10 +168,14 @@
       this.canvas.addEventListener("pointermove", (e) => {
         const pos = this._clientToCell(e.clientX, e.clientY);
         this.hoverCell = pos.inside ? { cx: pos.cx, cy: pos.cy } : null;
-        if (this._dragStart && this.picking) {
-          const dist = Math.hypot(e.clientX - this._dragStart.x, e.clientY - this._dragStart.y);
-          if (dist > 6) this._isDragging = true;
-        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!this._dragStart || !this.picking) return;
+        const dist = Math.hypot(e.clientX - this._dragStart.x, e.clientY - this._dragStart.y);
+        if (dist > 6) this._isDragging = true;
+        const pos = this._clientToCell(e.clientX, e.clientY);
+        this.hoverCell = pos.inside ? { cx: pos.cx, cy: pos.cy } : null;
       });
 
       this.canvas.addEventListener("pointerleave", () => {
