@@ -1,11 +1,22 @@
 /* ============================================================
- * mvp_prototype/ui/app.js —— 主控胶水层（连接无头核心与双 Canvas/DOM）
+ * mvp_prototype/ui/app.js —— 主控胶水层（连接无头核心、双 Canvas 与跨区双手拖拽）
  * ============================================================ */
 (function (root) {
   "use strict";
 
-  const { CONFIG, ITEMS_BY_ID, RECIPES, SKILLS, SKILLS_BY_ID, ENEMIES, ENCOUNTERS, ENCOUNTER_SCALING } =
-    root.MvpData;
+  const {
+    CONFIG,
+    ITEMS_BY_ID,
+    RECIPES,
+    FACILITIES,
+    FACILITIES_BY_ID,
+    EXCHANGE_OFFERS,
+    SKILLS,
+    SKILLS_BY_ID,
+    ENEMIES,
+    ENCOUNTERS,
+    ENCOUNTER_SCALING,
+  } = root.MvpData;
   const { GameController } = root.MvpCore;
   const { BackpackCanvas, BattleCanvas } = root.MvpUI;
 
@@ -13,6 +24,9 @@
     config: CONFIG,
     itemsById: ITEMS_BY_ID,
     recipes: RECIPES,
+    facilities: FACILITIES,
+    facilitiesById: FACILITIES_BY_ID,
+    exchangeOffers: EXCHANGE_OFFERS,
     skillsList: SKILLS,
     skillsById: SKILLS_BY_ID,
     enemiesById: ENEMIES,
@@ -20,58 +34,104 @@
     encounterScaling: ENCOUNTER_SCALING,
   });
 
-  // 暴露便于控制台/自动化调试读取只读实例
   root.__MVP_CONTROLLER__ = controller;
 
+  const $ = (id) => document.getElementById(id);
+
   const el = {
-    phaseBadge: document.getElementById("phaseBadge"),
-    waveBadge: document.getElementById("waveBadge"),
-    hpBadge: document.getElementById("hpBadge"),
-    weaponBadge: document.getElementById("weaponBadge"),
-    metaBadge: document.getElementById("metaBadge"),
-    btnStartBattle: document.getElementById("btnStartBattle"),
-    btnSpeed: document.getElementById("btnSpeed"),
-    btnPause: document.getElementById("btnPause"),
-    btnToggleDebug: document.getElementById("btnToggleDebug"),
-    btnRestartRun: document.getElementById("btnRestartRun"),
-    battleCanvas: document.getElementById("battleCanvas"),
-    backpackCanvas: document.getElementById("backpackCanvas"),
-    skillsBar: document.getElementById("skillsBar"),
-    energyText: document.getElementById("energyText"),
-    quickConsumables: document.getElementById("quickConsumables"),
-    toastBar: document.getElementById("toastBar"),
-    inspectorBox: document.getElementById("inspectorBox"),
-    btnRotate: document.getElementById("btnRotate"),
-    btnToStash: document.getElementById("btnToStash"),
-    btnUsePrep: document.getElementById("btnUsePrep"),
-    stashCount: document.getElementById("stashCount"),
-    stashList: document.getElementById("stashList"),
-    recipeList: document.getElementById("recipeList"),
-    combatLog: document.getElementById("combatLog"),
-    btnClearLog: document.getElementById("btnClearLog"),
-    debugDrawer: document.getElementById("debugDrawer"),
-    btnDbgMaterials: document.getElementById("btnDbgMaterials"),
-    btnDbgTactical: document.getElementById("btnDbgTactical"),
-    btnDbgRepair: document.getElementById("btnDbgRepair"),
-    btnDbgResetBattle: document.getElementById("btnDbgResetBattle"),
-    selDbgEncounter: document.getElementById("selDbgEncounter"),
-    rewardModal: document.getElementById("rewardModal"),
-    rewardTitle: document.getElementById("rewardTitle"),
-    rewardSubtitle: document.getElementById("rewardSubtitle"),
-    rewardLootGrid: document.getElementById("rewardLootGrid"),
-    btnClaimToStash: document.getElementById("btnClaimToStash"),
-    btnClaimAutoFit: document.getElementById("btnClaimAutoFit"),
-    defeatModal: document.getElementById("defeatModal"),
-    defeatStatsGrid: document.getElementById("defeatStatsGrid"),
-    defeatCarryBox: document.getElementById("defeatCarryBox"),
-    btnDefeatResetBattle: document.getElementById("btnDefeatResetBattle"),
-    btnDefeatRestart: document.getElementById("btnDefeatRestart"),
+    phaseBadge: $("phaseBadge"),
+    waveBadge: $("waveBadge"),
+    hpBadge: $("hpBadge"),
+    creditsBadge: $("creditsBadge"),
+    sanBadge: $("sanBadge"),
+    metaBadge: $("metaBadge"),
+    btnStartBattle: $("btnStartBattle"),
+    speedGroup: $("speedGroup"),
+    btnRestartRun: $("btnRestartRun"),
+    battleCanvas: $("battleCanvas"),
+    backpackCanvas: $("backpackCanvas"),
+    handSlotLeft: $("handSlotLeft"),
+    handSlotRight: $("handSlotRight"),
+    leftSlottedText: $("leftSlottedText"),
+    rightSlottedText: $("rightSlottedText"),
+    leftPhaseTag: $("leftPhaseTag"),
+    rightPhaseTag: $("rightPhaseTag"),
+    leftActiveRow: $("leftActiveRow"),
+    rightActiveRow: $("rightActiveRow"),
+    leftBarFill: $("leftBarFill"),
+    rightBarFill: $("rightBarFill"),
+    leftBufferText: $("leftBufferText"),
+    rightBufferText: $("rightBufferText"),
+    leftNoteText: $("leftNoteText"),
+    rightNoteText: $("rightNoteText"),
+    btnCancelLeft: $("btnCancelLeft"),
+    btnCancelRight: $("btnCancelRight"),
+    btnUnslotLeft: $("btnUnslotLeft"),
+    btnUnslotRight: $("btnUnslotRight"),
+    skillsBar: $("skillsBar"),
+    energyText: $("energyText"),
+    quickInstantBar: $("quickInstantBar"),
+    leftTabBar: $("leftTabBar"),
+    rightTabBar: $("rightTabBar"),
+    paneLog: $("paneLog"),
+    paneTelemetry: $("paneTelemetry"),
+    paneDebug: $("paneDebug"),
+    paneStash: $("paneStash"),
+    paneCraft: $("paneCraft"),
+    paneFacility: $("paneFacility"),
+    paneExchange: $("paneExchange"),
+    combatLog: $("combatLog"),
+    btnClearLog: $("btnClearLog"),
+    telemetryGrid: $("telemetryGrid"),
+    timingTable: $("timingTable"),
+    btnDbgCombat: $("btnDbgCombat"),
+    btnDbgSurvival: $("btnDbgSurvival"),
+    btnDbgEconomy: $("btnDbgEconomy"),
+    btnDbgMaterial: $("btnDbgMaterial"),
+    btnDbgCredits: $("btnDbgCredits"),
+    btnDbgRepair: $("btnDbgRepair"),
+    btnDbgResetBattle: $("btnDbgResetBattle"),
+    btnDbgPerception: $("btnDbgPerception"),
+    selDbgEncounter: $("selDbgEncounter"),
+    gridSizeText: $("gridSizeText"),
+    btnRotate: $("btnRotate"),
+    btnSlotLeft: $("btnSlotLeft"),
+    btnSlotRight: $("btnSlotRight"),
+    btnToStash: $("btnToStash"),
+    toastBar: $("toastBar"),
+    inspectorBox: $("inspectorBox"),
+    stashCount: $("stashCount"),
+    craftReadyCount: $("craftReadyCount"),
+    stashFilters: $("stashFilters"),
+    stashList: $("stashList"),
+    recipeList: $("recipeList"),
+    facilityList: $("facilityList"),
+    exchangeList: $("exchangeList"),
+    dragGhost: $("dragGhost"),
+    rewardModal: $("rewardModal"),
+    rewardTitle: $("rewardTitle"),
+    rewardSubtitle: $("rewardSubtitle"),
+    rewardLootGrid: $("rewardLootGrid"),
+    btnExtractNow: $("btnExtractNow"),
+    btnClaimToStash: $("btnClaimToStash"),
+    btnClaimAutoFit: $("btnClaimAutoFit"),
+    runEndModal: $("runEndModal"),
+    runEndTitle: $("runEndTitle"),
+    runEndSubtitle: $("runEndSubtitle"),
+    runEndStatsGrid: $("runEndStatsGrid"),
+    runEndCarryBox: $("runEndCarryBox"),
+    runEndFacilityBox: $("runEndFacilityBox"),
+    btnDefeatResetBattle: $("btnDefeatResetBattle"),
+    btnDefeatRestart: $("btnDefeatRestart"),
   };
 
-  let battleSpeed = 1;
-  let paused = false;
   let inspectedItem = null;
+  let stashCatFilter = "all";
   let lastDomSync = 0;
+
+  // 统一跨区手槽拖拽态：{ kind: "item"|"skill", itemUid?, skillId?, label, def? }
+  let handDrag = null;
+  let hoveredHandSide = null;
 
   function setToast(msg, level) {
     el.toastBar.textContent = msg;
@@ -84,12 +144,109 @@
     const t = controller.battle ? `[${controller.battle.elapsed.toFixed(1)}s] ` : "[整备] ";
     line.textContent = t + text;
     el.combatLog.appendChild(line);
-    while (el.combatLog.childElementCount > 140) {
+    while (el.combatLog.childElementCount > 160) {
       el.combatLog.removeChild(el.combatLog.firstChild);
     }
     el.combatLog.scrollTop = el.combatLog.scrollHeight;
   }
 
+  // ==================== 跨区拖拽至左手/右手槽 ====================
+  function startHandDrag(payload, pointerEvent) {
+    const label =
+      payload.kind === "skill"
+        ? `${payload.skill.icon} 技能：${payload.skill.name}`
+        : `${payload.def.icon} ${payload.def.name}${payload.def.instant ? " [瞬发]" : ""}`;
+
+    handDrag = Object.assign({ label }, payload);
+    el.dragGhost.textContent = `拖入左手/右手槽 → ${label}`;
+    el.dragGhost.classList.remove("hidden");
+    updateHandDragPosition(pointerEvent.clientX, pointerEvent.clientY);
+  }
+
+  function updateHandDragPosition(clientX, clientY) {
+    if (!handDrag) return;
+    el.dragGhost.style.left = `${clientX}px`;
+    el.dragGhost.style.top = `${clientY}px`;
+
+    const hitHand = (slotEl) => {
+      const r = slotEl.getBoundingClientRect();
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+    };
+
+    hoveredHandSide = hitHand(el.handSlotLeft) ? "left" : hitHand(el.handSlotRight) ? "right" : null;
+    updateHandDropHighlights();
+  }
+
+  function updateHandDropHighlights() {
+    const slots = [
+      { side: "left", node: el.handSlotLeft },
+      { side: "right", node: el.handSlotRight },
+    ];
+    for (const s of slots) {
+      s.node.classList.remove("drop-ready", "drop-buffer", "drop-override");
+      if (!handDrag || hoveredHandSide !== s.side) continue;
+      if (controller.phase === "battle" && controller.battle) {
+        const p = controller.battle.hands[s.side].phase;
+        if (p === "idle") s.node.classList.add("drop-ready");
+        else if (p === "windup") s.node.classList.add("drop-override");
+        else s.node.classList.add("drop-buffer");
+      } else {
+        s.node.classList.add("drop-ready");
+      }
+    }
+  }
+
+  function finishHandDrag() {
+    if (!handDrag) return;
+    const drag = handDrag;
+    const targetSide = hoveredHandSide;
+    handDrag = null;
+    hoveredHandSide = null;
+    el.dragGhost.classList.add("hidden");
+    updateHandDropHighlights();
+
+    if (!targetSide) return;
+
+    if (controller.phase === "prep") {
+      if (drag.kind === "item") {
+        const res = controller.setPrepHand(targetSide, drag.itemUid);
+        if (!res.ok) setToast(res.reason, "warn");
+        else setToast(`已预装【${res.name}】到${targetSide === "left" ? "左手槽" : "右手槽"}`, "ok");
+      } else {
+        setToast("主动技能请在进入战斗后拖入左手或右手槽", "warn");
+      }
+      syncDom(true);
+      return;
+    }
+
+    if (controller.phase === "battle" && controller.battle) {
+      const spec =
+        drag.kind === "skill"
+          ? { kind: "skill", skillId: drag.skillId }
+          : { kind: "item", itemUid: drag.itemUid };
+      const res = controller.battle.assignToHand(targetSide, spec);
+      if (!res.ok) {
+        setToast(`无法放入：${res.reason}`, "err");
+      } else if (res.instant) {
+        setToast(`瞬发生效：${(res.notes || []).join("，")}`, "ok");
+      } else if (res.buffered) {
+        setToast(res.note, "info");
+      } else {
+        const sideZh = targetSide === "left" ? "左手" : "右手";
+        setToast(`${sideZh}开始抬手读条【${res.actionName}】(${res.timing.windup}s)`, "ok");
+      }
+      syncDom(true);
+    }
+  }
+
+  window.addEventListener("pointermove", (e) => {
+    if (handDrag) updateHandDragPosition(e.clientX, e.clientY);
+  });
+  window.addEventListener("pointerup", () => {
+    if (handDrag) finishHandDrag();
+  });
+
+  // ==================== Canvas 实例 ====================
   const backpackView = new BackpackCanvas(el.backpackCanvas, {
     controller,
     itemsById: ITEMS_BY_ID,
@@ -99,6 +256,8 @@
       renderInspector();
     },
     onChange: () => syncDom(true),
+    onStartHandDrag: (payload, e) => startHandDrag(payload, e),
+    onInstantUse: (uid) => triggerInstant(uid),
   });
 
   const battleView = new BattleCanvas(el.battleCanvas, {
@@ -110,572 +269,297 @@
     },
   });
 
-  // ==================== 订阅内核事件 → 数值验证日志 ====================
+  function triggerInstant(uid) {
+    if (controller.phase === "battle" && controller.battle) {
+      const res = controller.battle.triggerInstantConsumable(uid);
+      if (!res.ok) setToast(res.reason, "err");
+      else setToast(`瞬发应急生效：${(res.notes || []).join(" / ")}`, "ok");
+      syncDom(true);
+    } else if (controller.phase === "prep") {
+      const res = controller.useConsumableInPrep(uid);
+      if (!res.ok) setToast(res.reason, "warn");
+      else setToast(`整备使用：${(res.notes || []).join(" / ")}`, "ok");
+      syncDom(true);
+    }
+  }
+
+  // ==================== 订阅内核事件 → 日志 ====================
   controller.bus.on("run_started", ({ payload }) => {
     appendLog(
-      `=== 第 ${payload.runNumber} 局开始（Seed: ${payload.seed}${payload.carriedCount ? `，保留物品 ${payload.carriedCount} 件` : ""}）===`,
+      `=== 第 ${payload.runNumber} 局开始 (Seed: ${payload.seed} · 信用 ${payload.credits}${payload.carriedCount ? ` · 带回 ${payload.carriedCount} 件` : ""}) ===`,
       "ok"
     );
   });
-
-  controller.bus.on("item_crafted", ({ payload }) => {
-    const durInfo =
-      payload.maxDurability != null
-        ? ` [耐久 ${payload.durability}/${payload.maxDurability}, 次数 ${payload.charges}/${payload.maxCharges}]`
-        : payload.maxCharges != null
-          ? ` [次数 ${payload.charges}/${payload.maxCharges}]`
-          : "";
-    appendLog(
-      `[合成] 成功制作【${payload.productName}】${durInfo} → ${payload.placedIn === "backpack" ? "已自动放入背包" : "放入暂存区"}`,
-      "ok"
-    );
-  });
-
   controller.bus.on("battle_start", ({ payload }) => {
-    const names = payload.enemies.map((e) => `${e.name}(${e.maxHp})`).join(" + ");
-    appendLog(`--- 进入战斗：${payload.encounterName} [${names}] ---`, "ok");
+    appendLog(`进入战斗：${payload.encounterName}（敌军 ${payload.enemies.length} 名）`, "sys");
   });
-
+  controller.bus.on("hand_phase", ({ payload }) => {
+    if (payload.phase === "windup") {
+      const sideZh = payload.handSide === "left" ? "左手" : "右手";
+      appendLog(`${sideZh}抬手读条【${payload.actionName}】(${payload.duration.toFixed(2)}s)`, "sys");
+    }
+  });
+  controller.bus.on("hand_buffered", ({ payload }) => {
+    const sideZh = payload.handSide === "left" ? "左手" : "右手";
+    appendLog(`${sideZh}输入缓冲已锁定【${payload.name}】`, "sys");
+  });
+  controller.bus.on("hand_cancelled", ({ payload }) => {
+    const sideZh = payload.handSide === "left" ? "左手" : "右手";
+    appendLog(`${sideZh}取消读条【${payload.actionName}】${payload.energyRefunded ? `（退能 +${payload.energyRefunded}）` : ""}`, "warn");
+  });
+  controller.bus.on("hand_interrupted", ({ payload }) => {
+    const sideZh = payload.handSide === "left" ? "左手" : "右手";
+    appendLog(
+      `⚠ ${sideZh}【${payload.actionName}】被 ${payload.enemyName} 打断！（进度 ${payload.progressLostPct}% 清零，顿挫 ${payload.staggerRecovery}s）`,
+      "bad"
+    );
+  });
   controller.bus.on("damage", ({ payload }) => {
+    const side = payload.handSide === "left" ? "[左手]" : payload.handSide === "right" ? "[右手]" : "";
+    const detail = `基${payload.baseDamage}${payload.flatBonus ? `+${payload.flatBonus}` : ""}×${payload.multiplier}-甲${payload.armorBlocked}`;
+    const note = payload.notes && payload.notes.length ? ` (${payload.notes.join(",")})` : "";
     appendLog(
-      `[伤害] ${payload.sourceName} → ${payload.targetName}: ${payload.breakdown}`,
-      payload.crit ? "crit" : payload.targetUid === "player" ? "err" : "dmg"
+      `${side}${payload.sourceName} → ${payload.targetName}：-${payload.totalDealt} [${detail}]${note}`,
+      payload.sourceSide === "enemy" ? "enemy" : payload.crit ? "crit" : "dmg"
     );
   });
-
-  controller.bus.on("weapon_wear", ({ payload }) => {
-    const saveTag = [
-      payload.durabilitySaved ? "护垫免损" : "",
-      payload.chargeSaved ? "线圈省弹" : "",
-    ]
-      .filter(Boolean)
-      .join("/");
-    appendLog(
-      `[损耗] ${payload.name} D:${payload.durability}/${payload.maxDurability} C:${payload.charges}/${payload.maxCharges}${saveTag ? ` (${saveTag})` : ""}`,
-      "wear"
-    );
-  });
-
-  controller.bus.on("weapon_broken", ({ payload }) => {
-    appendLog(`[损坏] 【${payload.name}】${payload.reason}！`, "err");
-  });
-
-  controller.bus.on("fallback_mode", ({ payload }) => {
-    appendLog(`[兜底] ${payload.reason}`, "warn");
-    setToast(payload.reason, "warn");
-  });
-
-  controller.bus.on("skill_cast", ({ payload }) => {
-    appendLog(
-      `[技能] 释放【${payload.name}】→ ${payload.targetName}（${payload.notes.join("，")}）${payload.costNote ? " | " + payload.costNote : ""}`,
-      "ok"
-    );
-  });
-
-  controller.bus.on("item_used", ({ payload }) => {
-    appendLog(
-      `[物品] 使用【${payload.name}】：${payload.notes.join("，")}（余 ${payload.remainingCharges} 次${payload.depleted ? "，已耗尽移除" : ""}）`,
-      "ok"
-    );
-  });
-
-  controller.bus.on("enemy_charge_start", ({ payload }) => {
-    appendLog(`[预警] ${payload.name} 开始蓄力【${payload.intentLabel}】(${payload.damage} 伤，${payload.duration}s，可打断！)`, "warn");
-  });
-
   controller.bus.on("enemy_interrupted", ({ payload }) => {
-    appendLog(`[打断] ${payload.sourceName} 打断了 ${payload.name} 的蓄力，使其眩晕 ${payload.stunDuration}s！`, "ok");
+    appendLog(`★ ${payload.sourceName} 成功打断【${payload.enemyName}】蓄力！目标眩晕 ${payload.stunDuration}s + 破绽！`, "ok");
   });
-
-  controller.bus.on("enemy_defeated", ({ payload }) => {
-    appendLog(`[击破] 击败 ${payload.name}！`, "ok");
+  controller.bus.on("weapon_broken", ({ payload }) => {
+    appendLog(`✖ 装备损坏：【${payload.name}】（${payload.breakReason}）`, "bad");
   });
-
+  controller.bus.on("skill_cast", ({ payload }) => {
+    appendLog(`释放技能【${payload.name}】→ ${payload.notes.join(" / ")}${payload.costNote ? ` ｜ ${payload.costNote}` : ""}`, "ok");
+  });
+  controller.bus.on("item_used", ({ payload }) => {
+    appendLog(`${payload.instant ? "⚡[瞬发]" : "[手槽]"}使用【${payload.name}】→ ${payload.notes.join(" / ")}`, "ok");
+  });
+  controller.bus.on("item_crafted", ({ payload }) => {
+    appendLog(`${payload.group === "upgrade" ? "★高阶改造" : "拼装合成"}【${payload.productName}】${payload.highlight ? `（${payload.highlight}）` : ""}`, "ok");
+  });
+  controller.bus.on("facility_upgraded", ({ payload }) => {
+    appendLog(`🏗 局外据点升级：【${payload.name}】Lv.${payload.level} → ${payload.effectLabel}`, "ok");
+  });
+  controller.bus.on("economy_liquidated", ({ payload }) => {
+    appendLog(`💰 变现【${payload.name}】+${payload.gained} 信用（现有 ${payload.credits}）`, "ok");
+  });
+  controller.bus.on("delayed_effect_triggered", ({ payload }) => {
+    appendLog(`⚠ 副作用触发：【${payload.source}】引发 ${payload.statusName} (${payload.duration}s)`, "warn");
+  });
   controller.bus.on("battle_end", ({ payload }) => {
     appendLog(
-      `=== 战斗结束：${payload.outcome === "victory" ? "胜利" : "战败"}（用时 ${payload.elapsed.toFixed(1)}s，总伤 ${payload.metrics.totalDamageDealt}）===`,
-      payload.outcome === "victory" ? "ok" : "err"
-    );
-  });
-
-  controller.bus.on("reward_ready", ({ payload }) => {
-    const names = payload.loot.map((l) => l.name).join("、");
-    appendLog(`[结算] 第 ${payload.waveCleared} 波胜利！战间回血 +${payload.healBetweenWaves}，掉落：${names}`, "ok");
-    syncDom(true);
-  });
-
-  controller.bus.on("run_defeat", ({ payload }) => {
-    appendLog(
-      `[结算] 探索失败（止步第 ${payload.waveReached} 波）：清零 ${payload.wiped.length} 件，保留 ${payload.kept.length} 件`,
-      "err"
+      payload.outcome === "victory"
+        ? `=== 战斗胜利（用时 ${payload.elapsed}s，总伤 ${payload.metrics.totalDamageDealt}，打断 ${payload.metrics.interrupts}）===`
+        : `=== 探索失败（用时 ${payload.elapsed}s）===`,
+      payload.outcome === "victory" ? "ok" : "bad"
     );
     syncDom(true);
   });
 
-  controller.bus.on("debug_action", ({ payload }) => {
-    appendLog(`[调试] 执行 ${payload.action} ${JSON.stringify(payload)}`, "sys");
-  });
-
-  // ==================== DOM 面板渲染 ====================
-  function renderInspector() {
-    const state = controller.getState();
-    const item = inspectedItem;
-    if (!item) {
-      el.inspectorBox.innerHTML =
-        '<div class="ins-desc">点击背包或暂存区物品查看详细属性、耐久/次数与 4 邻接联动加成。</div>';
-      el.btnUsePrep.style.display = "none";
-      return;
-    }
-
-    // 确认该实例仍在背包或暂存区
-    const live =
-      controller.backpack.getByUid(item.uid) ||
-      controller.stash.find((s) => s.uid === item.uid);
-    if (!live) {
-      inspectedItem = null;
-      renderInspector();
-      return;
-    }
-
-    const def = ITEMS_BY_ID[live.itemId];
-    const inBp = Boolean(controller.backpack.getByUid(live.uid));
-    const syn = inBp ? state.synergy.byTargetUid[live.uid] : null;
-    const typeLabel =
-      def.type === "material"
-        ? "零件/材料"
-        : def.type === "weapon"
-          ? def.role === "defense"
-            ? "防身护盾"
-            : "拼装武器"
-          : def.type === "consumable"
-            ? "消耗品/药剂"
-            : "功能联动件";
-
-    const statParts = [];
-    if (live.maxDurability != null) statParts.push(`耐久 ${live.durability}/${live.maxDurability}`);
-    if (live.maxCharges != null) statParts.push(`次数 ${live.charges}/${live.maxCharges}`);
-    if (def.combat) {
-      statParts.push(`攻击 ${def.combat.damage}`);
-      statParts.push(`间隔 ${def.combat.attackInterval}s`);
-      if (def.combat.critChance) statParts.push(`暴击 ${Math.round(def.combat.critChance * 100)}%`);
-    }
-    if (live.broken) statParts.push("⚠ 已损坏");
-
-    let synHtml = "";
-    if (syn && syn.sources.length) {
-      const labels = syn.sources.map((s) => `${s.name}(${s.label})`).join("；");
-      synHtml = `<div style="color:#e879f9;font-size:11.5px;margin-top:3px">邻接联动生效：${labels}</div>`;
-    }
-
-    el.inspectorBox.innerHTML = `
-      <div class="ins-head">
-        <strong>${def.icon} ${def.name} <span class="hint">[${typeLabel}]</span></strong>
-        <span style="color:#fde68a;font-size:11.5px">${statParts.join(" · ")}</span>
-      </div>
-      <div class="ins-desc">${def.desc}</div>
-      ${synHtml}
-    `;
-
-    const canUsePrep =
-      state.phase === "prep" && inBp && live.type === "consumable" && def.usableInPrep;
-    el.btnUsePrep.style.display = canUsePrep ? "inline-block" : "none";
-  }
-
-  function renderSkills(state) {
-    const battle = state.battle;
-    const skills = battle
-      ? battle.skills
-      : SKILLS.map((s) => ({
-          id: s.id,
-          hotkey: s.hotkey,
-          name: s.name,
-          icon: s.icon,
-          color: s.color,
-          cooldown: s.cooldown,
-          remainingCd: 0,
-          energyCost: s.energyCost,
-          canCast: false,
-          desc: s.desc,
-        }));
-
-    el.energyText.textContent = battle
-      ? `能量 ${battle.player.energy.toFixed(1)} / ${battle.player.maxEnergy}`
-      : `能量 ${CONFIG.player.startEnergy} / ${CONFIG.player.maxEnergy}`;
-
-    el.skillsBar.innerHTML = "";
-    for (const sk of skills) {
-      const btn = document.createElement("button");
-      btn.className = "skill-btn";
-      btn.disabled = !sk.canCast;
-      btn.title = sk.desc;
-      btn.style.borderColor = sk.canCast ? sk.color : "";
-
-      const cdPct = sk.cooldown > 0 ? Math.min(100, (sk.remainingCd / sk.cooldown) * 100) : 0;
-      btn.innerHTML = `
-        <div class="skill-top">
-          <span>${sk.icon} ${sk.name}</span>
-          <span style="color:#94a3b8">[${sk.hotkey}]</span>
-        </div>
-        <div class="skill-meta">${
-          sk.remainingCd > 0.05
-            ? `冷却 ${sk.remainingCd.toFixed(1)}s`
-            : `耗能 ${sk.energyCost} · CD ${sk.cooldown}s`
-        }</div>
-        <div class="cd-overlay" style="width:${cdPct}%"></div>
-      `;
-      btn.addEventListener("click", () => {
-        if (!controller.battle) return;
-        const res = controller.battle.castSkill(sk.id);
-        if (!res.ok) setToast(res.reason, "warn");
-        else setToast(`释放【${sk.name}】：${res.notes.join("，")}`, "ok");
-        syncDom(true);
-      });
-      el.skillsBar.appendChild(btn);
-    }
-  }
-
-  function renderQuickConsumables(state) {
-    const list = state.backpackEntries.filter((e) => e.type === "consumable");
-    el.quickConsumables.innerHTML = "";
-    if (!list.length) {
-      el.quickConsumables.innerHTML = '<span class="hint">背包内暂无消耗品（可在右侧合成或从暂存区放入）</span>';
-      return;
-    }
-    for (const item of list) {
-      const def = ITEMS_BY_ID[item.itemId];
-      const canUse =
-        (state.phase === "battle" && def.usableInBattle) ||
-        (state.phase === "prep" && def.usableInPrep);
-      const btn = document.createElement("button");
-      btn.className = "quick-item-btn";
-      btn.disabled = !canUse;
-      btn.title = def.desc;
-      btn.textContent = `${def.icon} ${def.short} (×${item.charges})`;
-      btn.addEventListener("click", () => {
-        if (controller.phase === "battle" && controller.battle) {
-          const res = controller.battle.useConsumable(item.uid);
-          setToast(res.ok ? `已使用【${def.name}】：${res.notes.join("，")}` : res.reason, res.ok ? "ok" : "warn");
-        } else if (controller.phase === "prep") {
-          const res = controller.useConsumableInPrep(item.uid);
-          setToast(res.ok ? `已使用【${def.name}】：${res.notes.join("，")}` : res.reason, res.ok ? "ok" : "warn");
-        }
-        syncDom(true);
-      });
-      el.quickConsumables.appendChild(btn);
-    }
-  }
-
-  function renderStash(state) {
-    el.stashCount.textContent = `(${state.stash.length})`;
-    el.stashList.innerHTML = "";
-    if (!state.stash.length) {
-      el.stashList.innerHTML = '<span class="hint">暂存区为空。战斗胜利战利品或拖出背包的物品会暂存于此。</span>';
-      return;
-    }
-    for (const item of state.stash) {
-      const def = ITEMS_BY_ID[item.itemId];
-      const isPicked = backpackView.drag && backpackView.drag.source === "stash" && backpackView.drag.uid === item.uid;
-      const chip = document.createElement("div");
-      chip.className = "stash-chip" + (isPicked ? " picked" : "");
-      chip.title = def.desc;
-
-      const labelBtn = document.createElement("button");
-      labelBtn.className = "mini-btn";
-      labelBtn.style.borderColor = def.color;
-      const sub =
-        item.maxDurability != null
-          ? ` D${item.durability}/${item.maxDurability} C${item.charges}`
-          : item.maxCharges != null
-            ? ` ×${item.charges}`
-            : "";
-      labelBtn.textContent = `${def.icon} ${def.name}${sub}`;
-      labelBtn.disabled = state.phase !== "prep";
-      labelBtn.addEventListener("click", () => {
-        backpackView.startExternalPick(item);
-        renderStash(controller.getState());
-      });
-
-      const autoBtn = document.createElement("button");
-      autoBtn.className = "mini-btn ok";
-      autoBtn.textContent = "+入包";
-      autoBtn.disabled = state.phase !== "prep";
-      autoBtn.addEventListener("click", () => {
-        const res = controller.autoPlaceFromStash(item.uid);
-        if (!res.ok) setToast(res.reason, "err");
-        else setToast(`已自动放入背包：【${def.name}】`, "ok");
-        syncDom(true);
-      });
-
-      chip.appendChild(labelBtn);
-      chip.appendChild(autoBtn);
-      el.stashList.appendChild(chip);
-    }
-  }
-
-  function renderRecipes(state) {
-    el.recipeList.innerHTML = "";
-    for (const entry of state.recipes) {
-      const { recipe, resultDef, canCraft, ingredientStatus } = entry;
-      const card = document.createElement("div");
-      card.className = "recipe-card" + (canCraft ? " ready" : "");
-
-      const statsText =
-        resultDef.maxDurability != null
-          ? `耐久 ${resultDef.maxDurability} · 次数 ${resultDef.maxCharges}`
-          : resultDef.maxCharges != null
-            ? `次数 ${resultDef.maxCharges}`
-            : "";
-
-      const ingsHtml = ingredientStatus
-        .map(
-          (i) =>
-            `<span class="ing-tag ${i.enough ? "ok" : ""}">${i.name} ${i.have}/${i.need}</span>`
-        )
-        .join("");
-
-      const info = document.createElement("div");
-      info.innerHTML = `
-        <div class="recipe-name">${resultDef.icon} ${recipe.name} <span class="hint">${statsText}</span></div>
-        <div class="recipe-ings">${ingsHtml}</div>
-      `;
-
-      const btn = document.createElement("button");
-      btn.textContent = "合成";
-      btn.className = canCraft ? "ok" : "";
-      btn.disabled = !canCraft || state.phase !== "prep";
-      btn.addEventListener("click", () => {
-        const res = controller.craft(recipe.id);
-        if (!res.ok) {
-          setToast(res.reason, "err");
-        } else if (res.spaceWarning) {
-          setToast(res.spaceWarning, "warn");
-        } else {
-          setToast(`合成成功：【${res.resultDef.name}】已自动放入背包！`, "ok");
-        }
-        syncDom(true);
-      });
-
-      card.appendChild(info);
-      card.appendChild(btn);
-      el.recipeList.appendChild(card);
-    }
-  }
-
-  function renderModals(state) {
-    // 胜利战利品弹窗
-    if (state.phase === "reward") {
-      el.rewardModal.classList.remove("hidden");
-      el.rewardTitle.textContent = `第 ${state.wave} 波战斗胜利！`;
-      const heal = CONFIG.reward.healBetweenWaves || 0;
-      el.rewardSubtitle.textContent = `战间回复 +${heal} HP（当前 ${state.playerHp}/${state.playerMaxHp}）。领取战利品后进入下一轮整备：`;
-      el.rewardLootGrid.innerHTML = "";
-      for (const item of state.pendingLoot) {
-        const def = ITEMS_BY_ID[item.itemId];
-        const box = document.createElement("div");
-        box.className = "loot-item";
-        box.innerHTML = `
-          <div style="font-size:22px">${def.icon}</div>
-          <div style="font-weight:700;margin:3px 0">${def.name}</div>
-          <div class="hint">${def.desc}</div>
-        `;
-        el.rewardLootGrid.appendChild(box);
-      }
-    } else {
-      el.rewardModal.classList.add("hidden");
-    }
-
-    // 战败结算弹窗
-    if (state.phase === "defeat" && state.lastRunSummary) {
-      const s = state.lastRunSummary;
-      const rs = s.runStats;
-      const ms = state.metaStats;
-      el.defeatModal.classList.remove("hidden");
-      el.defeatStatsGrid.innerHTML = `
-        <div class="stat-box">止步波次：<strong>第 ${s.waveReached} 波</strong></div>
-        <div class="stat-box">本局总伤害：<strong>${rs.damageDealt}</strong></div>
-        <div class="stat-box">拼装合成次数：<strong>${rs.craftsDone}</strong></div>
-        <div class="stat-box">损坏武器 / 打断：<strong>${rs.weaponsBroken} / ${rs.interrupts}</strong></div>
-        <div class="stat-box">跨局累计胜场：<strong>${ms.totalWins}</strong></div>
-        <div class="stat-box">历史最高波次：<strong>第 ${ms.bestWaveCleared} 波</strong></div>
-      `;
-      const keptStr = s.kept.length ? s.kept.map((k) => k.name).join("、") : "无";
-      el.defeatCarryBox.innerHTML = `
-        <div><strong>清零物品 (${s.wiped.length} 件)：</strong>全部常规随身装备与材料已重置。</div>
-        <div style="color:#c084fc;margin-top:4px"><strong>保留物品 [keep_on_fail] (${s.kept.length} 件)：</strong>${keptStr}</div>
-      `;
-    } else {
-      el.defeatModal.classList.add("hidden");
-    }
-  }
-
-  function syncDom(force) {
-    const now = performance.now();
-    if (!force && now - lastDomSync < 120) return;
-    lastDomSync = now;
-
-    const state = controller.getState();
-    const phaseText = {
-      prep: "整备阶段",
-      battle: "战斗进行中",
-      reward: "胜利结算",
-      defeat: "战败重开",
-    }[state.phase];
-
-    el.phaseBadge.textContent = phaseText;
-    el.phaseBadge.className = "pill " + (state.phase === "battle" ? "phase-battle" : "phase-prep");
-    el.waveBadge.textContent = `第 ${state.wave} 波`;
-    el.hpBadge.textContent = `HP ${state.playerHp}/${state.playerMaxHp}`;
-
-    const aw = state.activeWeapon;
-    el.weaponBadge.textContent = aw.isFallback
-      ? `主武器：${aw.name} (兜底)`
-      : `主武器：${aw.name} D${aw.durability}/${aw.maxDurability} C${aw.charges}/${aw.maxCharges}`;
-
-    const ms = state.metaStats;
-    el.metaBadge.textContent = `局数 ${ms.runsStarted} · 胜 ${ms.totalWins} · 最高第 ${ms.bestWaveCleared} 波`;
-
-    el.btnStartBattle.disabled = state.phase !== "prep";
-    el.btnPause.disabled = state.phase !== "battle";
-    el.btnPause.textContent = paused ? "继续" : "暂停";
-    el.btnRotate.disabled = state.phase !== "prep";
-    el.btnToStash.disabled = state.phase !== "prep" || !backpackView.selectedUid;
-
-    renderSkills(state);
-    renderQuickConsumables(state);
-    renderStash(state);
-    renderRecipes(state);
-    renderInspector();
-    renderModals(state);
-  }
-
-  // ==================== 按钮与键盘事件绑定 ====================
+  // ==================== 按钮与快捷键绑定 ====================
   el.btnStartBattle.addEventListener("click", () => {
-    backpackView.drag = null;
-    paused = false;
     const res = controller.startBattle();
     if (!res.ok) setToast(res.reason, "err");
-    else setToast("战斗开始！点击右侧敌人切换集火目标，按 Q/W/E 释放技能。", "info");
+    else setToast(`进入战斗：${res.encounter.name}（可随时按 Space 暂停或 S 慢放规划双手）`, "info");
     syncDom(true);
   });
 
-  el.btnSpeed.addEventListener("click", () => {
-    battleSpeed = battleSpeed === 1 ? 2 : 1;
-    el.btnSpeed.textContent = `速度 ${battleSpeed}x`;
-    el.btnSpeed.classList.toggle("active-toggle", battleSpeed === 2);
-  });
-
-  el.btnPause.addEventListener("click", () => {
-    if (controller.phase !== "battle") return;
-    paused = !paused;
+  el.speedGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-speed]");
+    if (!btn || !controller.battle) return;
+    controller.battle.setSpeedMode(btn.dataset.speed);
     syncDom(true);
-  });
-
-  el.btnToggleDebug.addEventListener("click", () => {
-    el.debugDrawer.classList.toggle("hidden");
-    el.btnToggleDebug.classList.toggle("active-toggle", !el.debugDrawer.classList.contains("hidden"));
   });
 
   el.btnRestartRun.addEventListener("click", () => {
-    backpackView.drag = null;
+    controller.startNewRun({ keepMeta: true, carriedItems: [] });
     backpackView.selectedUid = null;
     inspectedItem = null;
-    paused = false;
-    controller.startNewRun();
-    setToast("已重置开始新一局循环（保留跨局统计）。", "info");
+    setToast("已开启新一局循环（据点设施等级与跨局统计保留）", "info");
+    syncDom(true);
+  });
+
+  el.btnCancelLeft.addEventListener("click", () => {
+    if (!controller.battle) return;
+    const res = controller.battle.cancelHand("left", false);
+    if (!res.ok) setToast(res.reason, "warn");
+    else setToast("已取消左手读条/清空缓冲", "info");
+    syncDom(true);
+  });
+  el.btnCancelRight.addEventListener("click", () => {
+    if (!controller.battle) return;
+    const res = controller.battle.cancelHand("right", false);
+    if (!res.ok) setToast(res.reason, "warn");
+    else setToast("已取消右手读条/清空缓冲", "info");
+    syncDom(true);
+  });
+  el.btnUnslotLeft.addEventListener("click", () => {
+    if (controller.phase === "prep") controller.setPrepHand("left", null);
+    else if (controller.battle) controller.battle.cancelHand("left", true);
+    setToast("已卸下左手槽装备", "info");
+    syncDom(true);
+  });
+  el.btnUnslotRight.addEventListener("click", () => {
+    if (controller.phase === "prep") controller.setPrepHand("right", null);
+    else if (controller.battle) controller.battle.cancelHand("right", true);
+    setToast("已卸下右手槽装备", "info");
     syncDom(true);
   });
 
   el.btnRotate.addEventListener("click", () => backpackView.rotateActive());
-
+  el.btnSlotLeft.addEventListener("click", () => assignSelectedToHand("left"));
+  el.btnSlotRight.addEventListener("click", () => assignSelectedToHand("right"));
   el.btnToStash.addEventListener("click", () => {
-    if (!backpackView.selectedUid) return;
+    if (!backpackView.selectedUid) return setToast("请先点击选中一个背包物品", "warn");
     const res = controller.moveToStash(backpackView.selectedUid);
     if (!res.ok) setToast(res.reason, "err");
     else {
       backpackView.selectedUid = null;
       inspectedItem = null;
-      setToast("已将物品移回暂存区。", "info");
+      setToast("已移回暂存区", "info");
     }
     syncDom(true);
   });
 
-  el.btnUsePrep.addEventListener("click", () => {
-    if (!inspectedItem) return;
-    const res = controller.useConsumableInPrep(inspectedItem.uid);
-    setToast(res.ok ? res.notes.join("，") : res.reason, res.ok ? "ok" : "warn");
+  function assignSelectedToHand(side) {
+    const uid = backpackView.selectedUid;
+    if (!uid) return setToast("请先点击选中背包中的一件装备或道具", "warn");
+    if (controller.phase === "prep") {
+      const res = controller.setPrepHand(side, uid);
+      if (!res.ok) setToast(res.reason, "warn");
+      else setToast(`已预装【${res.name}】到${side === "left" ? "左手" : "右手"}`, "ok");
+    } else if (controller.phase === "battle" && controller.battle) {
+      const res = controller.battle.assignToHand(side, { kind: "item", itemUid: uid });
+      if (!res.ok) setToast(res.reason, "err");
+      else setToast(res.buffered ? res.note : `已投入${side === "left" ? "左手" : "右手"}读条`, "ok");
+    }
     syncDom(true);
+  }
+
+  // 选项卡切换
+  function bindTabBar(barEl, map) {
+    barEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      const tab = btn.dataset.tab;
+      barEl.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      for (const [k, pane] of Object.entries(map)) {
+        pane.classList.toggle("hidden", k !== tab);
+      }
+      syncDom(true);
+    });
+  }
+  bindTabBar(el.leftTabBar, { log: el.paneLog, telemetry: el.paneTelemetry, debug: el.paneDebug });
+  bindTabBar(el.rightTabBar, {
+    stash: el.paneStash,
+    craft: el.paneCraft,
+    facility: el.paneFacility,
+    exchange: el.paneExchange,
+  });
+
+  el.stashFilters.addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    stashCatFilter = chip.dataset.cat;
+    el.stashFilters.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
+    renderStash();
   });
 
   el.btnClearLog.addEventListener("click", () => {
     el.combatLog.innerHTML = "";
   });
 
-  // 调试面板绑定
+  // 调试面板按钮
+  el.btnDbgCombat.addEventListener("click", () => {
+    const r = controller.debugAddPreset("combatPack");
+    setToast(`已向暂存区注入 ${r.added} 件战斗/改造装备与联动件`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgSurvival.addEventListener("click", () => {
+    const r = controller.debugAddPreset("survivalPack");
+    setToast(`已向暂存区注入 ${r.added} 件生存补给（含瞬发与读条）`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgEconomy.addEventListener("click", () => {
+    const r = controller.debugAddPreset("economyPack");
+    setToast(`已向暂存区注入 ${r.added} 件经济等价物`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgMaterial.addEventListener("click", () => {
+    const r = controller.debugAddPreset("materialPack");
+    setToast(`已向暂存区注入 ${r.added} 件建造/改造材料与图纸`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgCredits.addEventListener("click", () => {
+    const r = controller.debugGrantCredits(100);
+    setToast(`已发放 +100 信用点（当前 ${r.credits}）`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgRepair.addEventListener("click", () => {
+    const r = controller.debugRepairAll();
+    setToast(`已修满 ${r.count} 件武器/防身盾`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgResetBattle.addEventListener("click", () => {
+    const r = controller.debugResetBattle();
+    if (!r.ok) setToast(r.reason, "warn");
+    else setToast(`已回退到第 ${r.wave} 波战前快照`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgPerception.addEventListener("click", () => {
+    const r = controller.debugTogglePerception();
+    setToast(`《潜渊暗界》感知压力钩子已${r.enabled ? "开启（战斗中理智持续受压）" : "关闭"}`, "info");
+    syncDom(true);
+  });
+
+  // 填充波次选择下拉框
+  const optAuto = document.createElement("option");
+  optAuto.value = "";
+  optAuto.textContent = "敌群预设：按波次自动";
+  el.selDbgEncounter.appendChild(optAuto);
   for (const enc of ENCOUNTERS) {
     const opt = document.createElement("option");
     opt.value = enc.id;
     opt.textContent = enc.name;
     el.selDbgEncounter.appendChild(opt);
   }
-
-  el.btnDbgMaterials.addEventListener("click", () => {
-    const res = controller.debugAddPreset("materialsPack");
-    setToast(`[调试] 已往暂存区添加 ${res.added} 件测试材料与图纸。`, "ok");
-    syncDom(true);
-  });
-
-  el.btnDbgTactical.addEventListener("click", () => {
-    const res = controller.debugAddPreset("tacticalPack");
-    setToast(`[调试] 已往暂存区添加 ${res.added} 件消耗品与邻接联动件。`, "ok");
-    syncDom(true);
-  });
-
-  el.btnDbgRepair.addEventListener("click", () => {
-    const res = controller.debugRepairAll();
-    setToast(`[调试] 已修满背包中 ${res.count} 件武器/护盾的耐久与次数。`, "ok");
-    syncDom(true);
-  });
-
-  el.btnDbgResetBattle.addEventListener("click", () => {
-    paused = false;
-    const res = controller.debugResetBattle();
-    setToast(res.ok ? `[调试] 已还原至第 ${res.wave} 波开战前完整快照。` : res.reason, res.ok ? "ok" : "warn");
-    syncDom(true);
-  });
-
   el.selDbgEncounter.addEventListener("change", () => {
-    const res = controller.debugSetEncounter(el.selDbgEncounter.value);
-    setToast(res.ok ? `[调试] 下场遭遇已切换为：${res.encounter.name}` : res.reason, res.ok ? "info" : "warn");
+    const r = controller.debugSetEncounter(el.selDbgEncounter.value || null);
+    if (!r.ok) {
+      setToast(r.reason, "warn");
+      el.selDbgEncounter.value = controller.encounterOverrideId || "";
+    } else {
+      setToast(`已切换敌群：${r.encounter.name}`, "ok");
+    }
     syncDom(true);
   });
 
   // 结算弹窗按钮
-  el.btnClaimAutoFit.addEventListener("click", () => {
-    const res = controller.claimLootAndNextWave(true);
-    setToast(
-      `进入第 ${res.wave} 波整备（${res.placedInBackpack} 件自动入包，${res.placedInStash} 件放入暂存区）。`,
-      res.placedInStash > 0 ? "warn" : "ok"
-    );
-    syncDom(true);
-  });
-
   el.btnClaimToStash.addEventListener("click", () => {
-    const res = controller.claimLootAndNextWave(false);
-    setToast(`已将战利品收入暂存区，进入第 ${res.wave} 波整备。`, "ok");
+    controller.claimLootAndNextWave(false);
+    setToast("战利品已放入暂存区，进入下一波整备", "ok");
     syncDom(true);
   });
-
+  el.btnClaimAutoFit.addEventListener("click", () => {
+    const r = controller.claimLootAndNextWave(true);
+    setToast(`收入背包 ${r.placedInBackpack} 件，暂存 ${r.placedInStash} 件，进入第 ${r.wave} 波`, "ok");
+    syncDom(true);
+  });
+  el.btnExtractNow.addEventListener("click", () => {
+    controller.extractAfterVictory();
+    syncDom(true);
+  });
   el.btnDefeatResetBattle.addEventListener("click", () => {
-    const res = controller.debugResetBattle();
-    setToast(res.ok ? "已回退至战前快照，可调整配装重新挑战。" : res.reason, "info");
+    controller.debugResetBattle();
+    setToast("已回退到本场战前快照，可调整配装重打", "ok");
     syncDom(true);
   });
-
   el.btnDefeatRestart.addEventListener("click", () => {
+    controller.restartAfterRunEnd();
     backpackView.selectedUid = null;
     inspectedItem = null;
-    const res = controller.restartAfterDefeat();
-    setToast(`已重开新一局循环（保留 ${res.carriedCount} 件 keep_on_fail 物品）。`, "info");
+    setToast("已开启新一局循环，保留物品已放回暂存区", "ok");
     syncDom(true);
   });
 
@@ -683,59 +567,579 @@
   window.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
     const key = e.key.toLowerCase();
-
     if (key === "r" && controller.phase === "prep") {
+      e.preventDefault();
       backpackView.rotateActive();
       return;
     }
     if (key === "escape") {
       backpackView.cancelDrag();
+      finishHandDrag();
       return;
     }
     if (controller.phase === "battle" && controller.battle) {
-      if (key === " ") {
+      if (e.code === "Space") {
         e.preventDefault();
-        paused = !paused;
+        controller.battle.togglePause();
         syncDom(true);
-      } else if (key === "q") {
-        controller.battle.castSkill("break_strike");
+        return;
+      }
+      if (key === "s") {
+        e.preventDefault();
+        const nextMode = controller.battle.speedModeId === "slow" ? "normal" : "slow";
+        controller.battle.setSpeedMode(nextMode);
         syncDom(true);
-      } else if (key === "w") {
-        controller.battle.castSkill("guard_brace");
-        syncDom(true);
-      } else if (key === "e") {
-        controller.battle.castSkill("overdrive_focus");
-        syncDom(true);
-      } else if (key === "1" || key === "2" || key === "3") {
+        return;
+      }
+      if (key === "1" || key === "2" || key === "3") {
         const idx = Number(key) - 1;
         const target = controller.battle.enemies[idx];
         if (target && target.alive) {
           controller.battle.selectTarget(target.uid);
-          setToast(`已切换锁定目标：${target.name}`, "info");
           syncDom(true);
         }
+        return;
+      }
+      const skill = SKILLS.find((s) => s.hotkey.toLowerCase() === key);
+      if (skill) {
+        e.preventDefault();
+        const res = controller.battle.queueSkillAuto(skill.id);
+        if (!res.ok) setToast(res.reason, "err");
+        else setToast(res.buffered ? res.note : `已启动技能【${skill.name}】抬手读条`, "ok");
+        syncDom(true);
       }
     }
   });
 
-  // ==================== 主渲染与战斗步进循环 ====================
-  let prevTime = performance.now();
-  function frame(now) {
-    const rawDt = Math.min(0.05, Math.max(0, (now - prevTime) / 1000));
-    prevTime = now;
+  // ==================== DOM 同步渲染 ====================
+  function syncDom(force) {
+    const now = performance.now();
+    if (!force && now - lastDomSync < 85) return;
+    lastDomSync = now;
 
-    if (controller.phase === "battle" && !paused) {
-      controller.stepBattle(rawDt * battleSpeed);
-      syncDom(controller.phase !== "battle");
+    const state = controller.getState();
+    const battle = state.battle;
+
+    // 顶栏状态
+    const phaseText =
+      state.phase === "prep"
+        ? "整备阶段"
+        : state.phase === "battle"
+          ? battle && battle.paused
+            ? "战术暂停"
+            : "三阶段战斗"
+          : state.phase === "reward"
+            ? "胜利结算"
+            : state.phase === "extract"
+              ? "安全撤离"
+              : "探索失败";
+    el.phaseBadge.textContent = phaseText;
+    el.phaseBadge.className = "pill " + (state.phase === "battle" ? "phase-battle" : "phase-prep");
+    el.waveBadge.textContent = `第 ${state.wave} 波`;
+    el.hpBadge.textContent = `HP ${state.playerHp}/${state.playerMaxHp}`;
+    el.creditsBadge.textContent = `信用 ${state.credits}`;
+
+    const san = battle ? battle.player.sanity : 100;
+    const debt = battle ? battle.player.hiddenDebt : 0;
+    el.sanBadge.textContent = `SAN ${san} · 暗账 ${debt}`;
+    el.metaBadge.textContent = `局 ${state.metaStats.runsStarted} · 胜 ${state.metaStats.totalWins} · 撤 ${state.metaStats.totalExtracts} · 设施 ${state.metaStats.totalFacilityUpgrades}`;
+
+    el.btnStartBattle.disabled = state.phase !== "prep";
+    el.btnDbgPerception.textContent = `感知压力钩子：${state.perceptionEnabled ? "开" : "关"}`;
+    el.gridSizeText.textContent = `(${state.backpackCols}×${state.backpackRows})`;
+
+    // 速度按钮组状态
+    el.speedGroup.querySelectorAll("button").forEach((b) => {
+      b.disabled = !battle;
+      const activeMode = battle ? (battle.paused ? "pause" : battle.speedModeId) : "normal";
+      b.classList.toggle("active", b.dataset.speed === activeMode);
+    });
+
+    renderHands(state);
+    renderSkills(state);
+    renderInstantConsumables(state);
+    renderInspector();
+    renderStash();
+    renderRecipes(state);
+    renderFacilities(state);
+    renderExchange(state);
+    renderTelemetry(state);
+    renderModals(state);
+  }
+
+  function renderHands(state) {
+    const renderOne = (side, slotEl, slottedEl, tagEl, activeEl, barEl, bufEl, noteEl) => {
+      slotEl.classList.remove("has-weapon", "state-windup", "state-active", "state-recovery");
+      if (state.battle) {
+        const h = state.battle.hands[side];
+        if (h.slotted) slotEl.classList.add("has-weapon");
+        slotEl.classList.add(`state-${h.phase}`);
+
+        slottedEl.textContent = h.slotted
+          ? `${h.slotted.icon} ${h.slotted.name}${h.slotted.maxDurability != null ? ` (耐${h.slotted.durability} 次${h.slotted.charges})` : ""}`
+          : "空槽（拖入启动）";
+
+        const phaseLabel =
+          h.phase === "windup" ? "抬手读条" : h.phase === "active" ? "执行结算!" : h.phase === "recovery" ? "后摇收招" : "待机";
+        tagEl.textContent = phaseLabel;
+        tagEl.className = `phase-tag phase-${h.phase}`;
+
+        if (h.activeAction) {
+          activeEl.textContent = `${h.activeAction.icon} ${h.activeAction.name} · ${h.phaseTimer.toFixed(2)}s / ${h.phaseDuration.toFixed(2)}s`;
+        } else {
+          activeEl.textContent = "待机：可从右侧背包或下方技能栏拖入";
+        }
+
+        barEl.style.width = `${Math.round(h.progress * 100)}%`;
+        barEl.className = `hand-bar-fill fill-${h.phase}`;
+
+        if (h.bufferedAction) {
+          bufEl.textContent = `缓冲队列：${h.bufferedAction.icon} ${h.bufferedAction.name} (收招后立起)`;
+          bufEl.className = "hand-buffer has-buf";
+        } else {
+          bufEl.textContent = "缓冲队列：空";
+          bufEl.className = "hand-buffer";
+        }
+        noteEl.textContent = h.lastNote || "";
+      } else {
+        // 整备期手槽预览
+        const uid = state.prepHands[side];
+        const inst = uid ? controller.backpack.getByUid(uid) : null;
+        const def = inst ? ITEMS_BY_ID[inst.itemId] : null;
+        if (def) slotEl.classList.add("has-weapon");
+        slottedEl.textContent = def ? `${def.icon} ${def.name}` : "未预装";
+        tagEl.textContent = "整备预装";
+        tagEl.className = "phase-tag phase-idle";
+        activeEl.textContent = def
+          ? `抬手 ${def.timing.windup}s / 执行 ${def.timing.active}s / 后摇 ${def.timing.recovery}s`
+          : "可将背包武器/盾牌拖入此槽作为开战首发";
+        barEl.style.width = "0%";
+        barEl.className = "hand-bar-fill";
+        bufEl.textContent = "缓冲队列：战中可用";
+        bufEl.className = "hand-buffer";
+        noteEl.textContent = "";
+      }
+    };
+
+    renderOne(
+      "left",
+      el.handSlotLeft,
+      el.leftSlottedText,
+      el.leftPhaseTag,
+      el.leftActiveRow,
+      el.leftBarFill,
+      el.leftBufferText,
+      el.leftNoteText
+    );
+    renderOne(
+      "right",
+      el.handSlotRight,
+      el.rightSlottedText,
+      el.rightPhaseTag,
+      el.rightActiveRow,
+      el.rightBarFill,
+      el.rightBufferText,
+      el.rightNoteText
+    );
+  }
+
+  function renderSkills(state) {
+    const battle = state.battle;
+    el.energyText.textContent = battle
+      ? `能量 ${battle.player.energy.toFixed(1)} / ${battle.player.maxEnergy}`
+      : `初始能量 ${CONFIG.player.startEnergy} / ${CONFIG.player.maxEnergy}`;
+
+    el.skillsBar.innerHTML = "";
+    const list = battle
+      ? battle.skills
+      : SKILLS.map((s) => ({
+          id: s.id,
+          hotkey: s.hotkey,
+          name: s.name,
+          icon: s.icon,
+          energyCost: s.energyCost,
+          remainingCooldown: 0,
+          maxUses: s.maxUses,
+          usesLeft: s.maxUses,
+          timing: s.timing,
+          ready: false,
+          blockReason: "进入战斗后拖入手槽或按快捷键",
+          desc: s.desc,
+        }));
+
+    for (const s of list) {
+      const btn = document.createElement("button");
+      btn.className = "skill-btn " + (battle && s.ready ? "ready" : "blocked");
+      btn.title = s.desc;
+      const useTxt = s.maxUses != null ? ` · 剩${s.usesLeft}/${s.maxUses}` : "";
+      const cdTxt = s.remainingCooldown > 0 ? `CD ${s.remainingCooldown.toFixed(1)}s` : `能${s.energyCost} · 抬${s.timing.windup}s`;
+      btn.innerHTML = `
+        <div class="skill-top"><span>${s.icon} ${s.name}</span><span>[${s.hotkey}]</span></div>
+        <div class="skill-meta">${cdTxt}${useTxt}</div>
+        ${!s.ready && battle ? `<div class="skill-reason">${s.blockReason}</div>` : ""}
+      `;
+
+      // 支持按住拖拽到左右手槽，或轻点自动排入/缓冲
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || !controller.battle) return;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let dragged = false;
+        const onMove = (me) => {
+          if (!dragged && Math.hypot(me.clientX - startX, me.clientY - startY) > 6) {
+            dragged = true;
+            cleanup();
+            startHandDrag({ kind: "skill", skillId: s.id, skill: SKILLS_BY_ID[s.id] }, me);
+          }
+        };
+        const onUp = () => {
+          cleanup();
+          if (!dragged && controller.battle) {
+            const res = controller.battle.queueSkillAuto(s.id);
+            if (!res.ok) setToast(res.reason, "err");
+            else setToast(res.buffered ? res.note : `已启动技能【${s.name}】抬手读条`, "ok");
+            syncDom(true);
+          }
+        };
+        const cleanup = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+
+      el.skillsBar.appendChild(btn);
+    }
+  }
+
+  function renderInstantConsumables() {
+    el.quickInstantBar.innerHTML = "";
+    const instants = controller.backpack.getInstantConsumables();
+    if (!instants.length) {
+      el.quickInstantBar.innerHTML = `<span class="hint">背包暂无瞬发应急补给（可从暂存区放入电解质饮剂/强心针/镇静剂）</span>`;
+      return;
+    }
+    for (const inst of instants) {
+      const def = ITEMS_BY_ID[inst.itemId];
+      const btn = document.createElement("button");
+      btn.className = "instant-btn";
+      btn.textContent = `⚡ ${def.icon} ${def.short} ×${inst.charges}`;
+      btn.title = def.desc;
+      btn.addEventListener("click", () => triggerInstant(inst.uid));
+      el.quickInstantBar.appendChild(btn);
+    }
+  }
+
+  function renderInspector() {
+    const item = inspectedItem;
+    if (!item) {
+      el.inspectorBox.innerHTML = `<div class="ins-desc">点击任意背包或暂存区物品查看三阶段耗时、耐久/次数、邻接联动与代价属性。</div>`;
+      return;
+    }
+    const def = ITEMS_BY_ID[item.itemId];
+    if (!def) return;
+    const inBp = Boolean(controller.backpack.getByUid(item.uid));
+    const syn = inBp ? controller.backpack.computeSynergies().byTargetUid[item.uid] : null;
+    const catCfg = CONFIG.categories[def.category] || { name: def.category };
+
+    const parts = [];
+    if (def.timing && def.timing.windup > 0) {
+      const effT = controller.battle
+        ? controller.battle.computeEffectiveTiming(def.timing, item.uid)
+        : def.timing;
+      parts.push(`三阶段: 抬手 ${effT.windup}s / 执行 ${effT.active}s / 后摇 ${effT.recovery}s`);
+    } else if (def.instant) {
+      parts.push("⚡ 瞬发（0s 读条，无视双手后摇）");
+    }
+    if (item.maxDurability != null) parts.push(`耐久 ${item.durability}/${item.maxDurability}`);
+    if (item.maxCharges != null) parts.push(`次数 ${item.charges}/${item.maxCharges}`);
+    if (def.value) parts.push(`估值 ${def.value} 信用`);
+    if (def.carryPolicy && def.carryPolicy !== "wipe_on_fail") {
+      parts.push(`带出策略: ${def.carryPolicy === "keep_on_fail" ? "战败保留" : "撤离可带出"}`);
     }
 
-    battleView.tickVisuals(rawDt);
+    let extraBtns = "";
+    if (controller.phase === "prep" && def.category === "economy") {
+      extraBtns += `<button class="mini-btn ok" id="btnInsLiquidate">变现 +${def.value} 信用</button>`;
+    }
+    if (controller.phase === "prep" && inBp && def.type === "consumable" && def.usableInPrep) {
+      extraBtns += `<button class="mini-btn ok" id="btnInsUsePrep">整备使用</button>`;
+    }
+
+    el.inspectorBox.innerHTML = `
+      <div class="ins-head">
+        <span class="ins-title"><span class="cat-badge cat-${def.category}">${catCfg.name}</span>${def.icon} ${def.name}${def.tier >= 2 ? ` ★T${def.tier}` : ""}</span>
+        <div class="btn-row">${extraBtns}</div>
+      </div>
+      <div class="ins-stats">${parts.join(" ｜ ")}</div>
+      <div class="ins-desc">${def.desc}</div>
+      ${syn && syn.sources.length ? `<div class="ins-syn">已激活邻接联动：${syn.sources.map((s) => `${s.name}(${s.label})`).join("；")}</div>` : ""}
+      ${def.sideEffectMeta && def.sideEffectMeta.note ? `<div class="ins-cost">状态/代价说明：${def.sideEffectMeta.note}</div>` : ""}
+    `;
+
+    const liqBtn = $("btnInsLiquidate");
+    if (liqBtn) {
+      liqBtn.addEventListener("click", () => {
+        const res = controller.liquidateEconomyItem(inBp ? "backpack" : "stash", item.uid);
+        if (res.ok) {
+          inspectedItem = null;
+          setToast(`已变现【${def.name}】获得 +${res.gained} 信用点`, "ok");
+        }
+        syncDom(true);
+      });
+    }
+    const useBtn = $("btnInsUsePrep");
+    if (useBtn) {
+      useBtn.addEventListener("click", () => {
+        const res = controller.useConsumableInPrep(item.uid);
+        if (!res.ok) setToast(res.reason, "warn");
+        else setToast(`整备使用成功：${res.notes.join(" / ")}`, "ok");
+        syncDom(true);
+      });
+    }
+  }
+
+  function renderStash() {
+    const stash = controller.stash;
+    el.stashCount.textContent = `(${stash.length})`;
+    el.stashList.innerHTML = "";
+
+    const filtered = stash.filter((it) => {
+      if (stashCatFilter === "all") return true;
+      const def = ITEMS_BY_ID[it.itemId];
+      return def && def.category === stashCatFilter;
+    });
+
+    if (!filtered.length) {
+      el.stashList.innerHTML = `<div class="hint" style="padding:8px">当前分类暂无暂存物品。</div>`;
+      return;
+    }
+
+    for (const it of filtered) {
+      const def = ITEMS_BY_ID[it.itemId];
+      const row = document.createElement("div");
+      row.className = "stash-item";
+      row.innerHTML = `
+        <div>
+          <span class="cat-badge cat-${def.category}">${CONFIG.categories[def.category].short}</span>
+          <strong>${def.icon} ${def.name}</strong>
+          ${def.value ? `<span class="hint"> · ${def.value}信用</span>` : ""}
+        </div>
+        <div class="btn-row">
+          ${def.category === "economy" ? `<button class="mini-btn ok btn-liq">变现</button>` : ""}
+          <button class="mini-btn btn-fit">+入包</button>
+        </div>
+      `;
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        inspectedItem = it;
+        renderInspector();
+        backpackView.startExternalPick(it);
+      });
+      row.querySelector(".btn-fit").addEventListener("click", () => {
+        const res = controller.autoPlaceFromStash(it.uid);
+        if (!res.ok) setToast(res.reason, "err");
+        else setToast(`已自动将【${def.name}】放入背包`, "ok");
+        syncDom(true);
+      });
+      const liq = row.querySelector(".btn-liq");
+      if (liq) {
+        liq.addEventListener("click", () => {
+          const res = controller.liquidateEconomyItem("stash", it.uid);
+          if (res.ok) setToast(`变现【${def.name}】+${res.gained} 信用`, "ok");
+          syncDom(true);
+        });
+      }
+      el.stashList.appendChild(row);
+    }
+  }
+
+  function renderRecipes(state) {
+    const readyCnt = state.recipes.filter((r) => r.canCraft).length;
+    el.craftReadyCount.textContent = readyCnt > 0 ? `(${readyCnt}可造)` : "";
+    el.recipeList.innerHTML = "";
+
+    for (const item of state.recipes) {
+      const r = item.recipe;
+      const card = document.createElement("div");
+      card.className = `recipe-card ${item.canCraft ? "can-craft" : ""} ${r.group === "upgrade" ? "is-upgrade" : ""}`;
+      const ingsHtml = item.ingredientStatus
+        .map((ig) => `<span class="ing-tag ${ig.enough ? "ok" : "miss"}">${ig.name} ${ig.have}/${ig.need}</span>`)
+        .join("");
+      const durInfo =
+        item.previewDurability != null ? `耐${item.previewDurability}/次${item.previewCharges}` : "";
+      card.innerHTML = `
+        <div class="recipe-top">
+          <strong>${r.group === "upgrade" ? "★ " : ""}${r.name} <span class="hint">${durInfo}</span></strong>
+          <button class="mini-btn ${item.canCraft ? "primary" : ""}" ${!item.canCraft || state.phase !== "prep" ? "disabled" : ""}>${r.group === "upgrade" ? "改造" : "拼装"}</button>
+        </div>
+        ${r.highlight ? `<div class="recipe-highlight">▲ ${r.highlight}</div>` : ""}
+        <div class="ing-row">${ingsHtml}</div>
+      `;
+      card.querySelector("button").addEventListener("click", () => {
+        const res = controller.craft(r.id);
+        if (!res.ok) setToast(res.reason, "err");
+        else setToast(res.spaceWarning || `成功打造【${res.resultDef.name}】！`, res.spaceWarning ? "warn" : "ok");
+        syncDom(true);
+      });
+      el.recipeList.appendChild(card);
+    }
+  }
+
+  function renderFacilities(state) {
+    el.facilityList.innerHTML = "";
+    for (const item of state.facilities) {
+      const f = item.facility;
+      const card = document.createElement("div");
+      card.className = "facility-card";
+      const next = item.nextSpec;
+      const matHtml = (item.matStatus || [])
+        .map((m) => `<span class="ing-tag ${m.enough ? "ok" : "miss"}">${m.name} ${m.have}/${m.need}</span>`)
+        .join("");
+      card.innerHTML = `
+        <div class="fac-top">
+          <strong>${f.icon} ${f.name} · Lv.${item.level}/${item.maxLevel}</strong>
+          ${
+            next
+              ? `<button class="mini-btn ${item.canUpgrade ? "primary" : ""}" ${!item.canUpgrade || state.phase !== "prep" ? "disabled" : ""}>升级 (${next.credits}信用)</button>`
+              : `<span class="ing-tag ok">已满级</span>`
+          }
+        </div>
+        <div class="hint">${item.currentSpec ? `当前永久收益：${item.currentSpec.effectLabel}` : f.desc}</div>
+        ${
+          next
+            ? `<div class="recipe-highlight" style="margin-top:3px">下级解锁：${next.effectLabel}</div><div class="ing-row">${matHtml}</div>`
+            : ""
+        }
+      `;
+      const btn = card.querySelector("button");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          const res = controller.upgradeFacility(f.id);
+          if (!res.ok) setToast(res.reason, "err");
+          else setToast(`据点设施【${f.name}】升至 Lv.${res.level}：${res.effectLabel}`, "ok");
+          syncDom(true);
+        });
+      }
+      el.facilityList.appendChild(card);
+    }
+  }
+
+  function renderExchange(state) {
+    el.exchangeList.innerHTML = "";
+    for (const offer of state.exchangeOffers) {
+      const canBuy = state.phase === "prep" && state.credits >= offer.costCredits;
+      const card = document.createElement("div");
+      card.className = "exchange-card";
+      card.innerHTML = `
+        <div class="ex-top">
+          <strong>${offer.name}</strong>
+          <button class="mini-btn ${canBuy ? "ok" : ""}" ${!canBuy ? "disabled" : ""}>${offer.costCredits} 信用</button>
+        </div>
+        <div class="hint">${offer.desc}</div>
+      `;
+      card.querySelector("button").addEventListener("click", () => {
+        const res = controller.buyExchangeOffer(offer.id);
+        if (!res.ok) setToast(res.reason, "err");
+        else setToast(`交易完成：${offer.name}`, "ok");
+        syncDom(true);
+      });
+      el.exchangeList.appendChild(card);
+    }
+  }
+
+  function renderTelemetry(state) {
+    const m = state.battle ? state.battle.metrics : null;
+    const rs = state.runStats;
+    const cards = [
+      { k: "本场/本局伤害", v: m ? `${m.totalDamageDealt} / ${rs.damageDealt}` : rs.damageDealt },
+      { k: "击碎护盾量", v: m ? m.totalShieldBroken : rs.shieldBroken },
+      { k: "打断敌蓄力", v: m ? m.interrupts : rs.interrupts },
+      { k: "玩家被打断/取消", v: m ? `${m.playerWindupsInterrupted} / ${m.playerWindupsCancelled}` : "0 / 0" },
+      { k: "输入缓冲命中", v: m ? m.bufferedTriggers : 0 },
+      { k: "瞬发应急使用", v: m ? m.instantUses : rs.instantUses },
+      { k: "耐久/次数消耗", v: m ? `${m.durabilitySpent} / ${m.chargesSpent}` : "-" },
+      { k: "SAN / 暗账", v: state.battle ? `${state.battle.player.sanity} / ${state.battle.player.hiddenDebt}` : "100 / 0" },
+    ];
+    el.telemetryGrid.innerHTML = cards
+      .map((c) => `<div class="tel-card"><div class="tel-label">${c.k}</div><div class="tel-val">${c.v}</div></div>`)
+      .join("");
+
+    const lt = m && m.lastHandTimings.left;
+    const rt = m && m.lastHandTimings.right;
+    el.timingTable.innerHTML = `
+      <div><strong>左手最近三阶段实测耗时：</strong>${lt ? `${lt.name} → 抬手 ${lt.windup}s ｜ 执行 ${lt.active}s ｜ 后摇 ${lt.recovery}s` : "尚未启动动作"}</div>
+      <div style="margin-top:4px"><strong>右手最近三阶段实测耗时：</strong>${rt ? `${rt.name} → 抬手 ${rt.windup}s ｜ 执行 ${rt.active}s ｜ 后摇 ${rt.recovery}s` : "尚未启动动作"}</div>
+      <div style="margin-top:4px;color:#94a3b8">据点永久加速：抬手 -${Math.round((state.metaBonuses.windupReducePct || 0) * 100)}% ｜ 后摇 -${Math.round((state.metaBonuses.recoveryReducePct || 0) * 100)}% ｜ 合成耐久 +${state.metaBonuses.craftDurabilityBonus || 0}</div>
+    `;
+  }
+
+  function renderModals(state) {
+    // 胜利弹窗
+    if (state.phase === "reward") {
+      el.rewardModal.classList.remove("hidden");
+      el.rewardTitle.textContent = `第 ${state.wave} 波胜利！（+${state.pendingRewardCredits} 信用点）`;
+      el.rewardLootGrid.innerHTML = state.pendingLoot
+        .map((it) => {
+          const def = ITEMS_BY_ID[it.itemId];
+          return `<div class="loot-card">
+            <span class="cat-badge cat-${def.category}">${CONFIG.categories[def.category].name}</span>
+            <strong>${def.icon} ${def.name}</strong>
+            <div class="hint" style="margin-top:3px">${def.desc}</div>
+          </div>`;
+        })
+        .join("");
+    } else {
+      el.rewardModal.classList.add("hidden");
+    }
+
+    // 战败 / 安全撤离弹窗
+    if ((state.phase === "defeat" || state.phase === "extract") && state.lastRunSummary) {
+      const sum = state.lastRunSummary;
+      const isExt = sum.outcome === "extract";
+      el.runEndModal.classList.remove("hidden");
+      el.runEndTitle.textContent = isExt ? "安全撤离完成 · 局外带出结算" : "探索失败 · 触发回溯重开";
+      el.runEndTitle.style.color = isExt ? "#4ade80" : "#f87171";
+      el.btnDefeatResetBattle.classList.toggle("hidden", isExt);
+
+      el.runEndStatsGrid.innerHTML = `
+        <div class="stat-box"><div class="sv">第 ${sum.waveReached} 波</div><div class="sk">到达波次</div></div>
+        <div class="stat-box"><div class="sv">${sum.runStats.damageDealt}</div><div class="sk">本局总伤害</div></div>
+        <div class="stat-box"><div class="sv">+${sum.salvagedCredits || 0}</div><div class="sk">带出折现信用</div></div>
+      `;
+      const keptTxt = sum.kept.length
+        ? sum.kept.map((k) => `${k.name}(${k.reason})`).join("、")
+        : "无";
+      const wipedTxt = sum.wiped.length ? sum.wiped.map((w) => w.name).join("、") : "无";
+      el.runEndCarryBox.innerHTML = `
+        <div style="color:#86efac"><strong>保留/带出 (${sum.kept.length})：</strong>${keptTxt}</div>
+        <div style="color:#fca5a5;margin-top:4px"><strong>清零随身物品 (${sum.wiped.length})：</strong>${wipedTxt}</div>
+      `;
+      const facTxt = FACILITIES.map((f) => `${f.name} Lv.${sum.facilityLevels[f.id] || 0}`).join(" ｜ ");
+      el.runEndFacilityBox.innerHTML = `<strong style="color:#93c5fd">局外永久保留设施：</strong>${facTxt}（当前总信用：${state.credits}）`;
+    } else {
+      el.runEndModal.classList.add("hidden");
+    }
+  }
+
+  // ==================== 主渲染与战斗固定步长循环 ====================
+  let lastFrame = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    if (controller.phase === "battle") {
+      controller.stepBattle(dt);
+    }
+    battleView.tickVisuals(dt);
     battleView.render();
     backpackView.render();
+    syncDom(false);
 
     requestAnimationFrame(frame);
   }
 
   syncDom(true);
   requestAnimationFrame(frame);
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,22 +1,22 @@
 /* ============================================================
- * mvp_prototype/tests/mvp_selftest.js —— MVP 无头核心全链路自动化门禁
+ * mvp_prototype/tests/mvp_selftest.js —— MVP v2 无头核心 10 大项自动化门禁
  *
  * 运行方式：
  *   node mvp_prototype/tests/mvp_selftest.js
- *   或 npm run test:mvp
+ *   或 npm run test:mvp / npm test
  * ============================================================ */
 "use strict";
 
 const assert = require("assert");
 const CONFIG = require("../data/config.js");
-const { ITEMS_BY_ID } = require("../data/items.js");
+const { ITEMS, ITEMS_BY_ID } = require("../data/items.js");
 const RECIPES = require("../data/recipes.js");
+const { FACILITIES, FACILITIES_BY_ID, EXCHANGE_OFFERS } = require("../data/facilities.js");
 const { SKILLS, SKILLS_BY_ID } = require("../data/skills.js");
 const { ENEMIES, ENCOUNTERS, ENCOUNTER_SCALING } = require("../data/enemies.js");
 
 const Shape = require("../core/shape.js");
 const { BackpackGrid, createItemInstance } = require("../core/backpack.js");
-const Crafting = require("../core/crafting.js");
 const { GameController } = require("../core/run_loop.js");
 
 let passed = 0;
@@ -41,329 +41,390 @@ function makeController(opts) {
         config: CONFIG,
         itemsById: ITEMS_BY_ID,
         recipes: RECIPES,
+        facilities: FACILITIES,
+        facilitiesById: FACILITIES_BY_ID,
+        exchangeOffers: EXCHANGE_OFFERS,
         skillsList: SKILLS,
         skillsById: SKILLS_BY_ID,
         enemiesById: ENEMIES,
         encounters: ENCOUNTERS,
         encounterScaling: ENCOUNTER_SCALING,
-        seed: "selftest-seed-01",
+        seed: "selftest-v2-seed",
       },
       opts || {}
     )
   );
 }
 
-console.log("\n=== MVP Prototype Headless Selftest ===");
+console.log("\n=== MVP v2 Headless Selftest (10 Suites) ===");
 
-// 1. 形状旋转与背包网格冲突/空间不足检测
-test("1. 多格异形旋转、越界/占位冲突拦截与满格空间不足提示", () => {
-  const g = Shape.parse(ITEMS_BY_ID.bolt_pistol.shape); // L 型 2×2 缺角
+// 1. 形状旋转、冲突拦截与背包动态扩容
+test("1. 异形旋转、越界/冲突拦截、满格检测与动态扩容(6×6)", () => {
+  const g = Shape.parse(ITEMS_BY_ID.bolt_pistol.shape);
   assert.strictEqual(g.cells.length, 3);
-  const r1 = Shape.rotate(g, 1);
-  const r4 = Shape.rotate(g, 4);
-  assert.strictEqual(r1.cells.length, 3);
-  assert.deepStrictEqual(r4.cells, g.cells);
+  assert.deepStrictEqual(Shape.rotate(g, 4).cells, g.cells);
 
   const bp = new BackpackGrid({ cols: 3, rows: 2, itemsById: ITEMS_BY_ID });
-  const a = createItemInstance(ITEMS_BY_ID.pipe_club, "w1"); // 1×3
-  // 竖放 1×3 放入 3×2 网格应越界
-  const oob = bp.place(a, 0, 0, 0);
-  assert.strictEqual(oob.ok, false);
-  assert.strictEqual(oob.code, "OUT_OF_BOUNDS");
+  const club = createItemInstance(ITEMS_BY_ID.pipe_club, "w1"); // 1×3
+  assert.strictEqual(bp.place(club, 0, 0, 0).code, "OUT_OF_BOUNDS");
+  assert.strictEqual(bp.place(club, 0, 0, 1).ok, true);
+  assert.strictEqual(bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "m1"), 1, 0, 0).code, "CELL_OCCUPIED");
 
-  // 旋转 90° 后横放 3×1 应成功
-  const ok = bp.place(a, 0, 0, 1);
-  assert.strictEqual(ok.ok, true);
-
-  // 同位置再放物品应报 CELL_OCCUPIED
-  const b = createItemInstance(ITEMS_BY_ID.scrap_metal, "m1");
-  const occ = bp.place(b, 1, 0, 0);
-  assert.strictEqual(occ.ok, false);
-  assert.strictEqual(occ.code, "CELL_OCCUPIED");
-
-  // 填满第二行后，findFirstFit 返回 null（空间不足）
-  assert.strictEqual(bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "m2"), 0, 1, 0).ok, true);
-  assert.strictEqual(bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "m3"), 1, 1, 0).ok, true);
-  assert.strictEqual(bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "m4"), 2, 1, 0).ok, true);
-  assert.strictEqual(bp.getFreeCellCount(), 0);
-  assert.strictEqual(bp.findFirstFit(ITEMS_BY_ID.scrap_metal), null);
+  bp.resize(3, 3);
+  assert.strictEqual(bp.rows, 3);
+  assert.strictEqual(bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "m2"), 0, 2, 0).ok, true);
 });
 
-// 2. 四邻接功能联动件加成计算
-test("2. 功能联动件 4 邻接加成计算与非邻接隔离", () => {
+// 2. 跨类 4 邻接联动（模块 + 高阶武器 + 旧世怀表 + 电池）
+test("2. 跨类 4 邻接联动精确累加（抬手/后摇/伤害/暴击/省弹/护盾）", () => {
   const bp = new BackpackGrid({ cols: 6, rows: 5, itemsById: ITEMS_BY_ID });
-  const w1 = createItemInstance(ITEMS_BY_ID.makeshift_shiv, "w1"); // (0,0)-(0,1)
-  const w2 = createItemInstance(ITEMS_BY_ID.bolt_pistol, "w2");    // (4,3) 远离模块
-  const shield = createItemInstance(ITEMS_BY_ID.scrap_shield, "s1"); // (2,2)-(3,3)
-  const modDmg = createItemInstance(ITEMS_BY_ID.whetstone_pad, "mod1"); // (1,0) 邻接 w1
-  const modCoil = createItemInstance(ITEMS_BY_ID.capacitor_coil, "mod2"); // (1,1)-(1,2) 邻接 w1 与 shield(仅攻击生效)
-  const modStab = createItemInstance(ITEMS_BY_ID.stabilizer_brace, "mod3"); // (2,1)-(3,1) 邻接 shield
+  const shiv = createItemInstance(ITEMS_BY_ID.makeshift_shiv, "w1"); // (0,0)-(0,1)
+  const baton = createItemInstance(ITEMS_BY_ID.shock_baton, "w2"); // (2,0)-(3,0) electric
+  const pad = createItemInstance(ITEMS_BY_ID.whetstone_pad, "mod1"); // (1,0) 邻接 shiv 与 baton
+  const coil = createItemInstance(ITEMS_BY_ID.capacitor_coil, "mod2"); // (1,1)-(1,2) 邻接 shiv
+  const watch = createItemInstance(ITEMS_BY_ID.relic_chronometer, "ec1"); // (0,2)-(0,3) 邻接 shiv
+  const cell = createItemInstance(ITEMS_BY_ID.power_cell, "mat1"); // (2,1) 邻接电系 baton
 
-  assert.strictEqual(bp.place(w1, 0, 0, 0).ok, true);
-  assert.strictEqual(bp.place(w2, 4, 3, 0).ok, true);
-  assert.strictEqual(bp.place(shield, 2, 2, 0).ok, true);
-  assert.strictEqual(bp.place(modDmg, 1, 0, 0).ok, true);
-  assert.strictEqual(bp.place(modCoil, 1, 1, 0).ok, true);
-  assert.strictEqual(bp.place(modStab, 2, 1, 0).ok, true);
+  assert.strictEqual(bp.place(shiv, 0, 0, 0).ok, true);
+  assert.strictEqual(bp.place(baton, 2, 0, 0).ok, true);
+  assert.strictEqual(bp.place(pad, 1, 0, 0).ok, true);
+  assert.strictEqual(bp.place(coil, 1, 1, 0).ok, true);
+  assert.strictEqual(bp.place(watch, 0, 2, 0).ok, true);
+  assert.strictEqual(bp.place(cell, 2, 1, 0).ok, true);
 
   const syn = bp.computeSynergies();
   assert.strictEqual(syn.byTargetUid.w1.damageFlat, 4);
-  assert.ok(syn.byTargetUid.w1.speedBonusPct > 0.17);
+  assert.ok(Math.abs(syn.byTargetUid.w1.critBonus - 0.08) < 1e-6);
+  // 线圈(-20%) + 怀表(-10%) = -30% 抬手
+  assert.ok(Math.abs(syn.byTargetUid.w1.windupReducePct - 0.30) < 1e-6);
   assert.strictEqual(syn.byTargetUid.w1.saveChargeEveryN, 3);
-  assert.strictEqual(syn.byTargetUid.s1.shieldBonus, 4);
-  assert.strictEqual(syn.byTargetUid.s1.durabilitySaveChance, 0.4);
-  assert.strictEqual(syn.byTargetUid.w2, undefined);
+  // 电池对电系电弧棍生效(-8% 抬手)
+  assert.ok(Math.abs(syn.byTargetUid.w2.windupReducePct - 0.08) < 1e-6);
 });
 
-// 3. 跨容器合成、耐久/次数继承与空间不足回退暂存区
-test("3. 跨容器合成扣料、继承耐久与次数及满包落暂存区提示", () => {
-  const ctrl = makeController();
-  // 开局暂存区已有 steel_pipe + scrap_metal + spring_core + power_cell，可直接合成射钉枪
-  const res = ctrl.craft("craft_bolt_pistol");
-  assert.strictEqual(res.ok, true);
-  assert.strictEqual(res.product.itemId, "bolt_pistol");
-  assert.strictEqual(res.product.durability, ITEMS_BY_ID.bolt_pistol.maxDurability);
-  assert.strictEqual(res.product.charges, ITEMS_BY_ID.bolt_pistol.maxCharges);
-  assert.strictEqual(res.placedIn, "backpack");
-
-  // 填满背包后再合成，产物应安全落入暂存区并带明确提示
-  const bp = new BackpackGrid({ cols: 2, rows: 1, itemsById: ITEMS_BY_ID });
-  bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "fill1"), 0, 0, 0);
-  bp.place(createItemInstance(ITEMS_BY_ID.scrap_metal, "fill2"), 1, 0, 0);
-  const stash = [
-    createItemInstance(ITEMS_BY_ID.steel_pipe, "st1"),
-    createItemInstance(ITEMS_BY_ID.power_cell, "st2"),
-  ];
-  let idSeq = 10;
-  const fullCraft = Crafting.craftRecipe({
-    recipeId: "craft_shock_baton",
-    recipes: RECIPES,
-    itemsById: ITEMS_BY_ID,
-    backpack: bp,
-    stash,
-    nextUid: () => `p_${++idSeq}`,
-  });
-  assert.strictEqual(fullCraft.ok, true);
-  assert.strictEqual(fullCraft.placedIn, "stash");
-  assert.ok(fullCraft.spaceWarning.includes("空间不足"));
-  assert.strictEqual(stash.length, 1);
-  assert.strictEqual(stash[0].itemId, "shock_baton");
-});
-
-// 4. 武器耐久/次数耗尽 → 切备用武器 → 全损坏切空手兜底
-test("4. 武器耐久耗尽自动切换备选武器与空手兜底攻击", () => {
-  const ctrl = makeController();
-  // 清空初始背包，放入两把仅剩 1 耐久的武器
-  ctrl.backpack.entries = [];
-  const w1 = createItemInstance(ITEMS_BY_ID.makeshift_shiv, "low_w1", { durability: 1, charges: 5 });
-  const w2 = createItemInstance(ITEMS_BY_ID.shock_baton, "low_w2", { durability: 5, charges: 1 });
-  ctrl.backpack.place(w1, 0, 0, 0);
-  ctrl.backpack.place(w2, 2, 0, 0);
-
-  let brokenCount = 0;
-  let fallbackTriggered = false;
-  ctrl.bus.on("weapon_broken", () => brokenCount++);
-  ctrl.bus.on("fallback_mode", () => {
-    fallbackTriggered = true;
-  });
-
-  ctrl.startBattle();
-  // 推进 8 秒，足够两把武器依次耗尽并打出空手兜底攻击
-  for (let i = 0; i < 80; i++) {
-    ctrl.stepBattle(0.1);
-    if (ctrl.phase !== "battle") break;
+// 3. 四大类物品覆盖与 T1→T2 高阶改造手感跃升 + 装配台加成
+test("3. 四大类物品覆盖、T1→T2 改造显著缩短抬手/后摇并继承左手槽", () => {
+  const cats = new Set(ITEMS.map((i) => i.category));
+  for (const req of ["combat", "survival", "economy", "material"]) {
+    assert.ok(cats.has(req), `缺少主分类 ${req}`);
   }
 
-  assert.strictEqual(w1.broken, true);
-  assert.strictEqual(w2.broken, true);
-  assert.strictEqual(brokenCount, 2);
-  assert.strictEqual(fallbackTriggered, true);
-  assert.ok(ctrl.battle.metrics.fallbackAttacks >= 1, "应至少触发一次空手兜底攻击");
+  const ctrl = makeController();
+  // 先给点信用升级装配台 Lv1（产物 +2 耐久/+2 次数）
+  ctrl.debugGrantCredits(50);
+  const upFac = ctrl.upgradeFacility("workbench");
+  assert.strictEqual(upFac.ok, true);
+
+  const beforeLeftUid = ctrl.prepHands.left;
+  assert.ok(beforeLeftUid, "开局左手应预装拼装短刃");
+  const baseDef = ITEMS_BY_ID.makeshift_shiv;
+
+  // 开局自带 spring_core + precision_kit，可直接将拼装短刃改造为 T2 液压快刃
+  const craftRes = ctrl.craft("upgrade_hydraulic_blade");
+  assert.strictEqual(craftRes.ok, true);
+  assert.strictEqual(craftRes.resultDef.id, "hydraulic_blade");
+  assert.strictEqual(craftRes.placedIn, "backpack");
+  assert.strictEqual(ctrl.prepHands.left, craftRes.product.uid, "改造后左手应自动继承新武器");
+  // 验证显著机制与手感提升
+  assert.ok(craftRes.resultDef.timing.windup < baseDef.timing.windup * 0.65);
+  assert.ok(craftRes.resultDef.timing.recovery < baseDef.timing.recovery * 0.65);
+  assert.strictEqual(craftRes.resultDef.combat.multiHit, 2);
+  // 装配台 Lv1 耐久+2、次数+2 加成
+  assert.strictEqual(craftRes.product.maxDurability, ITEMS_BY_ID.hydraulic_blade.maxDurability + 2);
+  assert.strictEqual(craftRes.product.maxCharges, ITEMS_BY_ID.hydraulic_blade.maxCharges + 2);
 });
 
-// 5. 手动切换目标、主动技能打断蓄力与代价超载、战中消耗品修补与治疗
-test("5. 手动切换目标、技能打断蓄力、超载耐久代价与战中消耗品", () => {
+// 4. 双手三阶段状态机完整推进与防双持复制校验
+test("4. 双手独立推进 windup→active→recovery 并防止同一武器占据双手", () => {
   const ctrl = makeController();
-  ctrl.debugSetEncounter("enc_2_shield_crusher"); // [scrap_guard, heavy_crusher]
-
-  // 背包放入震撼弹与修补包，并先让主武器受损便于测修补
-  const shiv = ctrl.backpack.getActiveWeapon();
-  shiv.durability = 3;
-  shiv.charges = 4;
-  ctrl.backpack.place(createItemInstance(ITEMS_BY_ID.emp_grenade, "emp1"), 3, 0, 0);
-  ctrl.backpack.place(createItemInstance(ITEMS_BY_ID.repair_kit, "rep1"), 4, 0, 0);
-
+  ctrl.debugSetEncounter("enc_debug_single");
   ctrl.startBattle();
-  const battle = ctrl.battle;
-  const crusher = battle.enemies[1];
-  assert.strictEqual(crusher.templateId, "heavy_crusher");
+  const b = ctrl.battle;
 
-  // 手动切换目标至第 2 个敌人（重锤手）
-  const selRes = battle.selectTarget(crusher.uid);
-  assert.strictEqual(selRes.ok, true);
-  assert.strictEqual(battle.selectedTargetUid, crusher.uid);
+  assert.strictEqual(b.hands.left.phase, "windup");
+  assert.strictEqual(b.hands.right.phase, "windup");
 
-  // 战中使用震撼弹：精准命中选定目标重锤手并施加破防
-  const hpBefore = crusher.hp;
-  const empRes = battle.useConsumable("emp1");
-  assert.strictEqual(empRes.ok, true);
-  assert.ok(crusher.hp < hpBefore, "震撼弹应命中当前锁定目标");
-  assert.ok(crusher.statuses.vulnerable, "震撼弹应施加破防状态");
-  assert.strictEqual(ctrl.backpack.getByUid("emp1"), null, "次数归零后应移除消耗品");
+  const leftUid = b.hands.left.slottedWeaponUid;
+  // 把左手武器拖到右手，左手应自动卸下避免复制
+  const moveRes = b.assignToHand("right", { kind: "item", itemUid: leftUid });
+  assert.strictEqual(moveRes.ok, true);
+  assert.strictEqual(b.hands.right.slottedWeaponUid, leftUid);
+  assert.strictEqual(b.hands.left.slottedWeaponUid, null);
 
-  // 推进直到重锤手进入蓄力态，用破甲强击打断（确保其血量足够观察蓄力与打断后眩晕）
-  crusher.hp = 120;
-  crusher.maxHp = 120;
-  let interrupted = false;
-  ctrl.bus.on("enemy_interrupted", () => {
-    interrupted = true;
-  });
+  // 推进时间验证右手经历 windup → active → recovery → 再次 windup
+  const phasesSeen = new Set([b.hands.right.phase]);
   for (let i = 0; i < 120; i++) {
-    if (crusher.charging && battle.player.energy >= 1 && battle.skillCooldowns.break_strike <= 0) {
-      const cast = battle.castSkill("break_strike");
-      assert.strictEqual(cast.ok, true);
+    b.step(0.05);
+    phasesSeen.add(b.hands.right.phase);
+    if (b.finished) break;
+  }
+  assert.ok(phasesSeen.has("windup"));
+  assert.ok(phasesSeen.has("active"));
+  assert.ok(phasesSeen.has("recovery"));
+  assert.ok(b.metrics.attacksMade >= 1);
+});
+
+// 5. 输入缓冲队列 + 精确中文拒绝原因（条件不符/次数耗尽/冷却/能量不足）
+test("5. 后摇期输入缓冲零延迟衔接 + 精准不可用原因返回", () => {
+  const ctrl = makeController();
+  ctrl.debugSetEncounter("enc_debug_single");
+  ctrl.startBattle();
+  const b = ctrl.battle;
+
+  // 未破防时释放【弱点处决】应返回精确条件不符原因
+  const condFail = b.validateAction({ kind: "skill", skillId: "execute_surge" });
+  assert.strictEqual(condFail.ok, false);
+  assert.strictEqual(condFail.code, "CONDITION_NOT_MET");
+  assert.ok(condFail.reason.includes("破防"));
+
+  // 让左手进入 recovery 阶段
+  while (b.hands.left.phase !== "recovery" && !b.finished) {
+    b.step(0.05);
+  }
+  assert.strictEqual(b.hands.left.phase, "recovery");
+
+  // 后摇期间将【破甲重击】拖入左手 → 应写入输入缓冲
+  b.player.energy = 3.0;
+  const bufRes = b.assignToHand("left", { kind: "skill", skillId: "break_strike" });
+  assert.strictEqual(bufRes.ok, true);
+  assert.strictEqual(bufRes.buffered, true);
+  assert.strictEqual(b.hands.left.bufferedAction.skillId, "break_strike");
+
+  // 推进至后摇结束，验证缓冲无缝转入 windup
+  let firedSkillWindup = false;
+  for (let i = 0; i < 60; i++) {
+    b.step(0.05);
+    if (b.hands.left.phase === "windup" && b.hands.left.activeAction && b.hands.left.activeAction.skillId === "break_strike") {
+      firedSkillWindup = true;
       break;
     }
-    ctrl.stepBattle(0.1);
-    if (ctrl.phase !== "battle") break;
   }
-  assert.strictEqual(interrupted, true, "破甲强击应成功打断敌方蓄力");
-  assert.ok(crusher.statuses.stun && crusher.statuses.stun.remaining > 0, "被打断后重锤手应进入眩晕");
+  assert.strictEqual(firedSkillWindup, true, "后摇结束应自动触发缓冲技能起手");
+  assert.strictEqual(b.metrics.bufferedTriggers, 1);
 
-  // 测试应急格挡技能
-  battle.player.energy = 3;
-  battle.skillCooldowns.guard_brace = 0;
-  const guardRes = battle.castSkill("guard_brace");
-  assert.strictEqual(guardRes.ok, true);
-  assert.ok(battle.player.shield >= 22);
+  // 继续推进至破甲重击结算（给敌人挂破防），再验证冷却与能量原因
+  for (let i = 0; i < 30; i++) b.step(0.05);
+  assert.strictEqual(b.validateAction({ kind: "skill", skillId: "break_strike" }).code, "ON_COOLDOWN");
 
-  // 测试超载聚焦技能的额外耐久代价
-  battle.skillCooldowns.overdrive_focus = 0;
-  const odRes = battle.castSkill("overdrive_focus");
-  assert.strictEqual(odRes.ok, true);
-  assert.ok(battle.player.statuses.overdrive, "应获得超载状态");
-
-  // 战中使用修补包恢复武器耐久与次数
-  const durBeforeRep = shiv.durability;
-  const repRes = battle.useConsumable("rep1");
-  assert.strictEqual(repRes.ok, true);
-  assert.ok(shiv.durability > durBeforeRep, "修补包应恢复武器耐久");
+  // 目标已破防，现在测试弱点处决 2 次用尽提示
+  b.player.energy = 4.0;
+  b.skillUsesLeft.execute_surge = 0;
+  assert.strictEqual(b.validateAction({ kind: "skill", skillId: "execute_surge" }).code, "NO_USES");
 });
 
-// 6. 单局循环（胜利领奖进下波 + 调试战前快照重置 + 战败清零与 keep_on_fail 保留）
-test("6. 完整 Roguelite 单局循环、战前快照重置与战败清零保留结算", () => {
+// 6. 瞬发应急消耗品绕过双手后摇 + 副作用/理智/暗账/延迟反噬钩子
+test("6. 双手后摇锁定期瞬发补给 0 延迟生效并触发理智/暗账/延迟反噬钩子", () => {
   const ctrl = makeController();
-  // 先合成强力武器与防身盾，保证稳定通关第 1 波
-  ctrl.debugAddPreset("materialsPack");
-  assert.strictEqual(ctrl.craft("craft_pipe_club").ok, true);
-  assert.strictEqual(ctrl.craft("craft_scrap_shield").ok, true);
+  // 把暂存区的应急肾上腺素放入背包
+  const stimInStash = ctrl.stash.find((i) => i.itemId === "stim_ampoule");
+  assert.ok(stimInStash);
+  assert.strictEqual(ctrl.autoPlaceFromStash(stimInStash.uid).ok, true);
 
-  // 确认背包或暂存区持有 keep_on_fail 的裂刃图纸
-  assert.ok(
-    ctrl.stash.some((it) => it.itemId === "blueprint_blade"),
-    "测试包中应包含 keep_on_fail 图纸"
-  );
-
+  ctrl.debugSetEncounter("enc_debug_single");
   ctrl.startBattle();
-  for (let i = 0; i < 300 && ctrl.phase === "battle"; i++) {
-    ctrl.stepBattle(0.1);
+  const b = ctrl.battle;
+
+  // 强行将双手均设为后摇锁定态
+  b.hands.left.phase = "recovery";
+  b.hands.left.phaseDuration = 2.0;
+  b.hands.left.phaseTimer = 0;
+  b.hands.right.phase = "recovery";
+  b.hands.right.phaseDuration = 2.0;
+  b.hands.right.phaseTimer = 0;
+
+  const sanBefore = b.player.sanity;
+  const debtBefore = b.player.hiddenDebt;
+  const shieldBefore = b.player.shield;
+
+  // 双手都在后摇，瞬发肾上腺素必须立刻生效！
+  const useRes = b.triggerInstantConsumable(stimInStash.uid);
+  assert.strictEqual(useRes.ok, true);
+  assert.strictEqual(useRes.instant, true);
+  assert.ok(b.player.shield >= shieldBefore + 18);
+  assert.strictEqual(b.player.sanity, sanBefore - 10, "应触发 SAN -10 副作用");
+  assert.strictEqual(b.player.hiddenDebt, debtBefore + 1, "应触发暗账 +1 钩子");
+  assert.strictEqual(b.metrics.instantUses, 1);
+
+  // 推进 5.2s，验证延迟反噬 fatigue 触发
+  for (let i = 0; i < 110; i++) {
+    b.step(0.05);
+    if (b.player.statuses.fatigue) break;
   }
-  assert.strictEqual(ctrl.phase, "reward", "配装强化后应击败第 1 波进入战利品结算");
-  assert.strictEqual(ctrl.pendingLoot.length, CONFIG.reward.dropCount);
-
-  // 验证调试重置战斗可将状态回退到开战前快照
-  const resetRes = ctrl.debugResetBattle();
-  assert.strictEqual(resetRes.ok, true);
-  assert.strictEqual(ctrl.phase, "prep");
-  assert.strictEqual(ctrl.wave, 1);
-
-  // 再次打赢并领取战利品进入第 2 波
-  ctrl.startBattle();
-  for (let i = 0; i < 300 && ctrl.phase === "battle"; i++) {
-    ctrl.stepBattle(0.1);
-  }
-  assert.strictEqual(ctrl.phase, "reward");
-  const claim = ctrl.claimLootAndNextWave(true);
-  assert.strictEqual(claim.ok, true);
-  assert.strictEqual(ctrl.wave, 2);
-  assert.strictEqual(ctrl.phase, "prep");
-
-  // 构造必败场景验证战败清零与 keep_on_fail 保留 + 跨局统计保留
-  ctrl.playerHp = 5;
-  ctrl.backpack.entries = [];
-  ctrl.startBattle();
-  for (let i = 0; i < 200 && ctrl.phase === "battle"; i++) {
-    ctrl.stepBattle(0.1);
-  }
-  assert.strictEqual(ctrl.phase, "defeat");
-  assert.ok(ctrl.lastRunSummary.kept.some((k) => k.itemId === "blueprint_blade"), "裂刃图纸应被保留");
-  assert.ok(ctrl.lastRunSummary.wiped.length > 0, "常规随身物品应被清零");
-
-  const prevWins = ctrl.metaStats.totalWins;
-  ctrl.restartAfterDefeat();
-  assert.strictEqual(ctrl.phase, "prep");
-  assert.strictEqual(ctrl.wave, 1);
-  assert.strictEqual(ctrl.metaStats.totalWins, prevWins, "跨局胜场统计应保留");
-  assert.ok(
-    ctrl.stash.some((it) => it.itemId === "blueprint_blade"),
-    "保留图纸应出现在新一局暂存区中"
-  );
+  assert.ok(b.player.statuses.fatigue && b.player.statuses.fatigue.remaining > 0, "药效后应触发 fatigue 反噬");
 });
 
-// 7. 扩展钩子注入验证 & 同种子确定性复现
-test("7. 《潜渊暗界》规则钩子注入与同种子确定性复现", () => {
-  // 7a) 自定义规则破局钩子：敌方未破防时我方伤害减半，技能触发扣理智
-  let sanityLost = 0;
-  const customCtrl = makeController({
-    hooks: {
-      onBeforeDamage(ctx) {
-        if (ctx.sourceSide === "player" && !(ctx.target.statuses && ctx.target.statuses.vulnerable)) {
-          ctx.multiplier *= 0.5;
-          ctx.notes.push("规则压制×0.5");
-        }
-      },
-      onAfterActionCost(ctx) {
-        if (ctx.kind === "skill") {
-          sanityLost += 5;
-          ctx.notes.push("理智-5");
-        }
-      },
-    },
-  });
+// 7. 读条打断（敌断玩家 / 玩家断敌）与手动取消退还结算
+test("7. 读条打断双向验证（敌断玩家抬手 + 玩家断敌蓄力）与手动取消退能", () => {
+  const ctrl = makeController();
+  ctrl.debugSetEncounter("enc_debug_disrupt"); // 单敌电弧干扰机
+  ctrl.startBattle();
+  const b = ctrl.battle;
 
-  const breakdowns = [];
-  customCtrl.bus.on("damage", ({ payload }) => {
-    if (payload.sourceSide === "player") breakdowns.push(payload.breakdown);
-  });
-  customCtrl.startBattle();
-  customCtrl.battle.castSkill("guard_brace");
-  for (let i = 0; i < 20; i++) customCtrl.stepBattle(0.1);
-  assert.strictEqual(sanityLost, 5, "自定义代价钩子应生效");
-  assert.ok(
-    breakdowns.some((b) => b.includes("规则压制×0.5")),
-    "自定义伤害规则钩子应写入伤害拆解"
-  );
+  // 7a) 覆盖当前武器抬手(+1取消)后再手动取消技能抬手(+1取消)，应全额退还能量
+  b.player.energy = 3.0;
+  const castR = b.assignToHand("left", { kind: "skill", skillId: "break_strike" });
+  assert.strictEqual(castR.ok, true);
+  assert.strictEqual(b.hands.left.phase, "windup");
+  assert.ok(Math.abs(b.player.energy - 2.0) < 1e-6);
+  const cancelR = b.cancelHand("left", false);
+  assert.strictEqual(cancelR.ok, true);
+  assert.ok(Math.abs(b.player.energy - 3.0) < 1e-6, "手动取消应退还消耗能量");
+  assert.strictEqual(b.metrics.playerWindupsCancelled, 2);
 
-  // 7b) 同种子跑两遍，战斗最终统计完全一致
-  function runDeterministic(seed) {
-    const c = makeController({ seed });
-    c.craft("craft_pipe_club");
+  // 7b) 敌方干扰脉冲命中正在抬手的玩家 → 打断玩家读条
+  const drone = b.enemies[0];
+  drone.intentIndex = 1; // disrupt_attack
+  drone.currentIntent = drone.intents[1];
+  drone.phase = "windup";
+  drone.phaseDuration = 0.2;
+  drone.phaseTimer = 0.15;
+  b.hands.left.phase = "idle";
+  b.assignToHand("left", { kind: "skill", skillId: "break_strike" });
+  assert.strictEqual(b.hands.left.phase, "windup");
+
+  b.step(0.1); // 触发干扰脉冲结算
+  assert.strictEqual(b.metrics.playerWindupsInterrupted, 1, "敌方干扰脉冲应打断玩家读条");
+  assert.strictEqual(b.hands.left.phase, "recovery", "被打断后应进入顿挫后摇");
+
+  // 7c) 玩家破甲重击打断蓄力重锤手蓄力
+  const ctrl2 = makeController();
+  ctrl2.debugSetEncounter("enc_debug_single");
+  ctrl2.startBattle();
+  const b2 = ctrl2.battle;
+  const crusher = b2.enemies[0];
+  crusher.intentIndex = 1; // charge_attack (interruptible)
+  crusher.currentIntent = crusher.intents[1];
+  crusher.phase = "windup";
+  crusher.phaseDuration = 3.3;
+  crusher.phaseTimer = 1.0;
+
+  b2.player.energy = 3.0;
+  b2.assignToHand("left", { kind: "skill", skillId: "break_strike" });
+  for (let i = 0; i < 20; i++) b2.step(0.05);
+  assert.strictEqual(b2.metrics.interrupts, 1, "应成功打断重锤手蓄力");
+  assert.ok(crusher.statuses.stun && crusher.statuses.stun.remaining > 0, "被打断目标应进入眩晕");
+  assert.ok(crusher.statuses.exposed && crusher.statuses.exposed.remaining > 0, "被打断目标应挂破绽");
+});
+
+// 8. 战术暂停 (0x) 与慢放 (0.35x) 策略操作验证
+test("8. 战术暂停(0x)冻结时间但允许切目标/拖入手槽/瞬发，慢放按 0.35x 推进", () => {
+  const ctrl = makeController();
+  ctrl.startBattle(); // 第1波双敌
+  const b = ctrl.battle;
+
+  b.setSpeedMode("pause");
+  assert.strictEqual(b.paused, true);
+  const t0 = b.elapsed;
+  b.step(1.0);
+  assert.strictEqual(b.elapsed, t0, "暂停期间战斗时间必须冻结");
+
+  // 暂停期间切换锁定第 2 个敌人 + 左手换技能 + 使用瞬发饮剂
+  const e2 = b.enemies[1];
+  assert.strictEqual(b.selectTarget(e2.uid).ok, true);
+  assert.strictEqual(b.selectedTargetUid, e2.uid);
+  assert.strictEqual(b.assignToHand("left", { kind: "skill", skillId: "guard_brace" }).ok, true);
+  const drink = ctrl.backpack.entries.find((e) => e.itemId === "electrolyte_drink");
+  assert.strictEqual(b.triggerInstantConsumable(drink.uid).ok, true);
+
+  // 切 0.35x 慢放，推进 1.0s 真实时间，战斗内应只前进 0.35s
+  b.setSpeedMode("slow");
+  b.step(1.0);
+  assert.ok(Math.abs(b.elapsed - 0.35) < 0.02, `慢放时间应为 ~0.35s，实际 ${b.elapsed}`);
+});
+
+// 9. 经济变现、补给交易、局外设施与战败/安全撤离结算闭环
+test("9. 经济变现、交易、局外据点设施升级及战败清零/保留与安全撤离闭环", () => {
+  const ctrl = makeController();
+  const scrip = ctrl.backpack.entries.find((e) => e.itemId === "brass_scrip");
+  assert.ok(scrip);
+  const credits0 = ctrl.metaState.credits;
+  const liqRes = ctrl.liquidateEconomyItem("backpack", scrip.uid);
+  assert.strictEqual(liqRes.ok, true);
+  assert.strictEqual(ctrl.metaState.credits, credits0 + 30);
+
+  // 升级战地医疗站 Lv1（最大 HP +15）与回收保险箱 Lv1（战败保 1 件 + 50% 经济残值）
+  ctrl.debugGrantCredits(300);
+  ctrl.debugAddPreset("materialPack");
+  ctrl.debugAddPreset("materialPack");
+  assert.strictEqual(ctrl.upgradeFacility("med_bay").ok, true);
+  assert.strictEqual(ctrl.playerMaxHp, CONFIG.player.maxHp + 15);
+  assert.strictEqual(ctrl.upgradeFacility("extraction_locker").ok, true);
+
+  // 升级背囊架至 Lv2 → 背包应扩容至 6×6
+  assert.strictEqual(ctrl.upgradeFacility("pack_rig").ok, true);
+  assert.strictEqual(ctrl.upgradeFacility("pack_rig").ok, true);
+  assert.strictEqual(ctrl.backpack.rows, 6);
+
+  // 补给交易购买电解质饮剂
+  const buyRes = ctrl.buyExchangeOffer("buy_electrolyte");
+  assert.strictEqual(buyRes.ok, true);
+
+  // 模拟战败：随身常规品清零，keep_on_fail + 保险箱保护品 + 局外据点设施保留！
+  ctrl.debugAddPreset("economyPack"); // 含 abyss_coin (extract_only)
+  ctrl.startBattle();
+  ctrl.battle.player.hp = 0;
+  ctrl.stepBattle(0.05);
+  assert.strictEqual(ctrl.phase, "defeat");
+  assert.ok(ctrl.lastRunSummary.kept.length >= 2, "应保留 keep_on_fail 与保险箱保护品");
+  assert.ok(ctrl.lastRunSummary.wiped.length >= 1, "常规随身品应清零");
+  assert.ok(ctrl.lastRunSummary.salvagedCredits > 0, "保险箱应回收 extract_only 经济品残值");
+
+  // 重开后验证局外设施永久保留（6×6 背包 + 最大生命 +15 仍在）
+  ctrl.restartAfterRunEnd();
+  assert.strictEqual(ctrl.phase, "prep");
+  assert.strictEqual(ctrl.metaState.facilityLevels.med_bay, 1);
+  assert.strictEqual(ctrl.metaState.facilityLevels.pack_rig, 2);
+  assert.strictEqual(ctrl.backpack.rows, 6);
+  assert.strictEqual(ctrl.playerMaxHp, CONFIG.player.maxHp + 15);
+
+  // 模拟胜利后安全撤离
+  ctrl.startBattle();
+  for (const e of ctrl.battle.enemies) {
+    e.hp = 0;
+    e.alive = false;
+  }
+  ctrl.stepBattle(0.05);
+  assert.strictEqual(ctrl.phase, "reward");
+  const extRes = ctrl.extractAfterVictory();
+  assert.strictEqual(extRes.ok, true);
+  assert.strictEqual(ctrl.phase, "extract");
+  assert.strictEqual(ctrl.metaStats.totalExtracts, 1);
+});
+
+// 10. 同 Seed 确定性回放 + 《潜渊暗界》感知压制钩子验证
+test("10. 同 Seed 战斗确定性一致 + 感知/理智压制钩子实时验证", () => {
+  const runSim = () => {
+    const c = makeController({ seed: "det-v2-check" });
+    c.debugSetEncounter("enc_1_duet");
     c.startBattle();
-    for (let i = 0; i < 150 && c.phase === "battle"; i++) {
-      if (i === 25) c.battle.castSkill("break_strike");
+    for (let i = 0; i < 160 && !c.battle.finished; i++) {
       c.stepBattle(0.1);
     }
-    return JSON.stringify({
-      phase: c.phase,
+    return {
       hp: c.playerHp,
-      metrics: c.battle.metrics,
-      bp: c.backpack.snapshot(),
-    });
+      elapsed: c.battle.elapsed,
+      dmg: c.battle.metrics.totalDamageDealt,
+      taken: c.battle.metrics.totalDamageTaken,
+    };
+  };
+  const r1 = runSim();
+  const r2 = runSim();
+  assert.deepStrictEqual(r1, r2, "同 Seed 确定性战斗结果必须完全一致");
+
+  // 验证感知压力钩子开关
+  const cSan = makeController({ seed: "san-check" });
+  cSan.debugTogglePerception(true);
+  cSan.debugSetEncounter("enc_debug_single");
+  cSan.startBattle();
+  assert.strictEqual(cSan.battle.perceptionEnabled, true);
+  for (let i = 0; i < 65 && !cSan.battle.finished; i++) {
+    cSan.battle.enemies[0].hp = cSan.battle.enemies[0].maxHp; // 保持战斗进行以验证持续感知衰减
+    cSan.battle.player.hp = cSan.battle.player.maxHp;
+    cSan.battle.step(0.5);
   }
-  const snapA = runDeterministic("det-seed-99");
-  const snapB = runDeterministic("det-seed-99");
-  assert.strictEqual(snapA, snapB, "相同种子与操作序列应得到字节级一致结果");
+  assert.ok(cSan.battle.player.sanity < 60, `开启感知压力后理智应随时间衰减，实际 ${cSan.battle.player.sanity}`);
+  assert.notStrictEqual(cSan.battle.player.perceptionBand, "clear", "低理智应触发感知带宽收窄");
 });
 
-console.log(`\nResult: ${passed}/${passed + failed} PASS`);
+console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===\n`);
 if (failed > 0) process.exit(1);

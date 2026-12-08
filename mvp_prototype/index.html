@@ -3,151 +3,245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>2D 背包网格 + 物品合成 + 半自动对位战斗 · Roguelite MVP 原型</title>
+  <title>2D 背包网格 + 四类合成改造 + 双手拖拽读条 + 三阶段对位战斗 · MVP v2</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <!-- 顶栏：核心循环状态与快捷操作 -->
+  <!-- 顶栏：核心循环状态、战术节奏控制与局外概况 -->
   <header class="topbar">
     <div class="brand-group">
-      <span class="brand-title">背包拼装 · 半自动对位战斗 MVP</span>
+      <span class="brand-title">背包拼装 · 双手三阶段战斗 MVP v2</span>
       <span class="pill phase-prep" id="phaseBadge">整备阶段</span>
       <span class="pill" id="waveBadge">第 1 波</span>
-      <span class="pill hp" id="hpBadge">HP 100/100</span>
-      <span class="pill" id="weaponBadge">主武器：拼装短刃</span>
-      <span class="pill meta" id="metaBadge">局数 1 · 胜 0 · 最高第 0 波</span>
+      <span class="pill hp" id="hpBadge">HP 110/110</span>
+      <span class="pill gold" id="creditsBadge">信用 45</span>
+      <span class="pill san" id="sanBadge" title="预留《潜渊暗界》理智/感知与暗账钩子">SAN 100 · 暗账 0</span>
+      <span class="pill meta" id="metaBadge">局 1 · 胜 0 · 撤 0</span>
     </div>
     <div class="btn-row">
       <button id="btnStartBattle" class="primary">进入战斗</button>
-      <button id="btnSpeed" title="切换战斗倍速">速度 1x</button>
-      <button id="btnPause" disabled title="空格键暂停/继续">暂停</button>
-      <button id="btnToggleDebug">调试面板</button>
+      <div class="speed-group" id="speedGroup" title="战斗节拍控制：暂停(Space) / 慢放(S) 下仍可切目标与拖拽手槽">
+        <button data-speed="pause" id="btnSpeedPause">暂停 0x</button>
+        <button data-speed="slow" id="btnSpeedSlow">慢放 0.35x</button>
+        <button data-speed="normal" id="btnSpeedNormal" class="active">标准 1x</button>
+        <button data-speed="fast" id="btnSpeedFast">加速 1.5x</button>
+      </div>
       <button id="btnRestartRun" class="bad">重开循环</button>
     </div>
   </header>
 
   <main class="main-grid">
-    <!-- 左栏：2D 对位战场 + 手动技能/道具决策 + 数值验证日志与调试 -->
-    <section>
+    <!-- 左栏：2D 三阶段战场 + 左右双手拖拽槽 + 技能/瞬发应急 + 数值验证/遥测/调试 -->
+    <section class="col-left">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">2D 第三人称对位战场</h2>
-          <span class="hint">自动普攻 · 点击右侧敌人切换集火目标（快捷键 1/2/3）· Q/W/E 释技能</span>
+          <h2 class="card-title">2D 三阶段半自动对位战场</h2>
+          <span class="hint">点选敌军切目标 (1/2/3) · Space 暂停 / S 慢放 · 拖右侧物品或技能入左右手槽</span>
         </div>
 
         <div class="battle-stage">
-          <canvas id="battleCanvas" width="680" height="320"></canvas>
+          <canvas id="battleCanvas" width="720" height="330"></canvas>
         </div>
 
+        <!-- 左手 / 右手 双槽位拖拽读条区 -->
+        <div class="hands-grid">
+          <div class="hand-slot" id="handSlotLeft" data-hand="left">
+            <div class="hand-head">
+              <span class="hand-title">✋ 左手槽 <span class="hand-sub" id="leftSlottedText">空槽</span></span>
+              <div class="hand-actions">
+                <span class="phase-tag phase-idle" id="leftPhaseTag">待机</span>
+                <button class="mini-btn" id="btnCancelLeft" title="取消当前抬手或清空缓冲">取消</button>
+                <button class="mini-btn" id="btnUnslotLeft" title="卸下常驻装备">卸下</button>
+              </div>
+            </div>
+            <div class="hand-active-row" id="leftActiveRow">拖拽背包物品或技能到此开始抬手读条</div>
+            <div class="hand-bar-track"><div class="hand-bar-fill" id="leftBarFill"></div></div>
+            <div class="hand-foot">
+              <span class="hand-buffer" id="leftBufferText">缓冲队列：空</span>
+              <span class="hand-note" id="leftNoteText"></span>
+            </div>
+          </div>
+
+          <div class="hand-slot" id="handSlotRight" data-hand="right">
+            <div class="hand-head">
+              <span class="hand-title">🤚 右手槽 <span class="hand-sub" id="rightSlottedText">空槽</span></span>
+              <div class="hand-actions">
+                <span class="phase-tag phase-idle" id="rightPhaseTag">待机</span>
+                <button class="mini-btn" id="btnCancelRight" title="取消当前抬手或清空缓冲">取消</button>
+                <button class="mini-btn" id="btnUnslotRight" title="卸下常驻装备">卸下</button>
+              </div>
+            </div>
+            <div class="hand-active-row" id="rightActiveRow">拖拽背包物品或技能到此开始抬手读条</div>
+            <div class="hand-bar-track"><div class="hand-bar-fill" id="rightBarFill"></div></div>
+            <div class="hand-foot">
+              <span class="hand-buffer" id="rightBufferText">缓冲队列：空</span>
+              <span class="hand-note" id="rightNoteText"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主动技能栏（可拖入左右手 / QWER 智能排入与缓冲） + 瞬发应急消耗品 -->
         <div class="decision-bar">
-          <!-- 手动技能栏 -->
           <div class="sub-box">
             <div class="sub-label">
-              <span>手动主动技能（快捷键 Q / W / E）</span>
-              <span id="energyText">能量 1.5 / 3</span>
+              <span>主动技能（拖入左手/右手读条，或点按/快捷键 Q W E R 智能缓冲）</span>
+              <span id="energyText" class="energy-pill">能量 2.0 / 4</span>
             </div>
             <div class="skills-grid" id="skillsBar"></div>
           </div>
 
-          <!-- 快捷消耗品栏 -->
           <div class="sub-box">
             <div class="sub-label">
-              <span>背包可用消耗品（点此或直接点右侧网格）</span>
+              <span>瞬发应急补给 <span class="instant-badge">瞬发·无视后摇</span></span>
+              <span class="hint">非瞬发道具请从右侧拖入左手/右手槽</span>
             </div>
-            <div class="quick-items" id="quickConsumables"></div>
+            <div class="quick-items" id="quickInstantBar"></div>
           </div>
         </div>
       </div>
 
-      <!-- 数值验证日志 + 可折叠调试抽屉 -->
+      <!-- 底部多标签：数值验证日志 / 三阶段与遥测 / 轻量调试注入 -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">数值验证日志（伤害拆解 / 耐久与次数 / 状态与打断）</h2>
-          <div class="btn-row">
-            <button id="btnClearLog">清空日志</button>
+          <div class="tab-bar" id="leftTabBar">
+            <button class="tab-btn active" data-tab="log">数值与状态日志</button>
+            <button class="tab-btn" data-tab="telemetry">三阶段耗时与遥测</button>
+            <button class="tab-btn" data-tab="debug">调试与验证工具</button>
+          </div>
+          <button id="btnClearLog" class="mini-btn">清空日志</button>
+        </div>
+
+        <!-- Tab 1: 战斗与验证日志 -->
+        <div class="tab-pane" id="paneLog">
+          <div class="log-box" id="combatLog"></div>
+        </div>
+
+        <!-- Tab 2: 三阶段耗时与数值遥测 -->
+        <div class="tab-pane hidden" id="paneTelemetry">
+          <div class="telemetry-grid" id="telemetryGrid"></div>
+          <div class="timing-table" id="timingTable"></div>
+        </div>
+
+        <!-- Tab 3: 调试注入与验证工具 -->
+        <div class="tab-pane hidden" id="paneDebug">
+          <div class="debug-panel">
+            <div class="debug-row">
+              <span class="debug-label">按四类注入：</span>
+              <button id="btnDbgCombat" class="ok">+ 战斗/改造件</button>
+              <button id="btnDbgSurvival" class="ok">+ 生存补给</button>
+              <button id="btnDbgEconomy" class="ok">+ 经济等价物</button>
+              <button id="btnDbgMaterial" class="ok">+ 建造/局外材料</button>
+              <button id="btnDbgCredits" class="warn">+100 信用</button>
+            </div>
+            <div class="debug-row">
+              <span class="debug-label">战斗与钩子：</span>
+              <button id="btnDbgRepair" class="warn">一键全修</button>
+              <button id="btnDbgResetBattle" class="warn">重置本场战斗</button>
+              <button id="btnDbgPerception">感知压力钩子：关</button>
+              <select id="selDbgEncounter" title="切换当前波次敌群预设"></select>
+            </div>
           </div>
         </div>
-        <div class="debug-drawer hidden" id="debugDrawer" style="margin-top:0;margin-bottom:8px">
-          <div class="card-header" style="margin-bottom:6px">
-            <span class="card-title" style="color:#93c5fd">轻量调试与数值验证工具</span>
-            <span class="hint">快捷验证合成、耐久消耗、多敌目标切换与打断手感</span>
-          </div>
-          <div class="btn-row">
-            <button id="btnDbgMaterials" class="ok">+ 添加测试材料包</button>
-            <button id="btnDbgTactical" class="ok">+ 添加消耗品与联动件</button>
-            <button id="btnDbgRepair" class="warn">一键修满全部武器</button>
-            <button id="btnDbgResetBattle" class="warn">重置本场战斗</button>
-            <select id="selDbgEncounter" title="切换当前波次敌群预设"></select>
-          </div>
-        </div>
-        <div class="log-box" id="combatLog"></div>
       </div>
     </section>
 
-    <!-- 右栏：2D 背包网格 + 暂存区托盘 + 合成配方列表 -->
-    <section>
+    <!-- 右栏：2D 网格背包 + 物品检视器 + 四标签整备工作区 -->
+    <section class="col-right">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">2D 网格背包（6×5）</h2>
+          <h2 class="card-title">2D 网格背包 <span class="hint" id="gridSizeText">(6×5)</span></h2>
           <div class="btn-row">
-            <button id="btnRotate" title="快捷键 R 或右键">旋转 90° (R)</button>
-            <button id="btnToStash" title="将选中物品移回暂存区">移回暂存</button>
-            <button id="btnUsePrep" class="ok" style="display:none">整备使用</button>
+            <button id="btnRotate" class="mini-btn" title="快捷键 R 或右键">旋转(R)</button>
+            <button id="btnSlotLeft" class="mini-btn" title="将选中物品装入/拖入左手">→左手</button>
+            <button id="btnSlotRight" class="mini-btn" title="将选中物品装入/拖入右手">→右手</button>
+            <button id="btnToStash" class="mini-btn">移暂存</button>
           </div>
+        </div>
+
+        <div class="cat-legend">
+          <span class="leg leg-combat">■ 战·战斗拼装</span>
+          <span class="leg leg-survival">■ 生·生存补给</span>
+          <span class="leg leg-economy">■ 经·经济等价</span>
+          <span class="leg leg-material">■ 材·建造材料</span>
+          <span class="leg leg-syn">┄ 邻接联动</span>
         </div>
 
         <div class="backpack-wrap">
           <canvas id="backpackCanvas"></canvas>
-          <div class="toast" id="toastBar">提示：拖拽物品整理背包，按 R / 右键旋转；紫色虚线代表功能件 4 邻接联动。</div>
+          <div class="toast" id="toastBar">提示：整备期可拖拽/旋转整理；战斗与暂停期可直接从网格拖出物品到左侧「左手/右手槽」读条！</div>
           <div class="inspector" id="inspectorBox">
-            <div class="ins-desc">点击任意背包或暂存区物品查看属性、耐久/次数与邻接加成明细。</div>
+            <div class="ins-desc">点击任意背包或暂存区物品查看三阶段耗时、耐久/次数、邻接联动与代价属性。</div>
           </div>
         </div>
       </div>
 
-      <!-- 暂存区 / 战利品托盘 -->
+      <!-- 整备四标签工作区：暂存区 / 拼装改造 / 据点设施(局外) / 补给交易 -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">暂存区 / 战利品托盘 <span class="hint" id="stashCount">(0)</span></h2>
-          <span class="hint">点选后点击背包放置，或点「+入包」自动寻位</span>
+          <div class="tab-bar" id="rightTabBar">
+            <button class="tab-btn active" data-tab="stash">暂存区 <span id="stashCount">(0)</span></button>
+            <button class="tab-btn" data-tab="craft">拼装改造 <span id="craftReadyCount"></span></button>
+            <button class="tab-btn" data-tab="facility">据点设施·局外</button>
+            <button class="tab-btn" data-tab="exchange">补给交易</button>
+          </div>
         </div>
-        <div class="stash-list" id="stashList"></div>
-      </div>
 
-      <!-- 合成/拼装面板 -->
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">物品拼装 / 合成台</h2>
-          <span class="hint">联合检索暂存区与背包材料 · 产物继承耐久与次数</span>
+        <div class="tab-pane" id="paneStash">
+          <div class="filter-row" id="stashFilters">
+            <button class="chip active" data-cat="all">全部</button>
+            <button class="chip" data-cat="combat">战斗</button>
+            <button class="chip" data-cat="survival">生存</button>
+            <button class="chip" data-cat="economy">经济</button>
+            <button class="chip" data-cat="material">材料</button>
+          </div>
+          <div class="stash-list" id="stashList"></div>
         </div>
-        <div class="recipe-list" id="recipeList"></div>
+
+        <div class="tab-pane hidden" id="paneCraft">
+          <div class="recipe-list" id="recipeList"></div>
+        </div>
+
+        <div class="tab-pane hidden" id="paneFacility">
+          <div class="hint" style="margin-bottom:6px">消耗信用点与建材升级据点设施，<strong>战败重开永久保留</strong>。</div>
+          <div class="facility-list" id="facilityList"></div>
+        </div>
+
+        <div class="tab-pane hidden" id="paneExchange">
+          <div class="hint" style="margin-bottom:6px">变现经济类物品获得信用点，在此换取稀缺改造件、补给或全套维护。</div>
+          <div class="exchange-list" id="exchangeList"></div>
+        </div>
       </div>
     </section>
   </main>
+
+  <!-- 跨区拖拽跟随幽灵浮层 -->
+  <div class="drag-ghost hidden" id="dragGhost"></div>
 
   <!-- 胜利战利品结算浮层 -->
   <div class="modal-backdrop hidden" id="rewardModal">
     <div class="modal-card">
       <h2 style="color:#4ade80" id="rewardTitle">战斗胜利！</h2>
-      <div class="hint" id="rewardSubtitle">获得以下战利品，整理背包与合成后进入下一波。</div>
+      <div class="hint" id="rewardSubtitle">获得战利品与信用点，可选择继续下一波或安全撤离带出高价值品。</div>
       <div class="loot-grid" id="rewardLootGrid"></div>
       <div class="btn-row" style="justify-content:flex-end">
-        <button id="btnClaimToStash">全部放入暂存区</button>
-        <button id="btnClaimAutoFit" class="primary">一键收入背包并进入下一波</button>
+        <button id="btnExtractNow" class="warn">安全撤离结算 (局外带出)</button>
+        <button id="btnClaimToStash">全部放暂存并进下一波</button>
+        <button id="btnClaimAutoFit" class="primary">自动入包并进下一波</button>
       </div>
     </div>
   </div>
 
-  <!-- 战败结算重开浮层 -->
-  <div class="modal-backdrop hidden" id="defeatModal">
+  <!-- 战败 / 安全撤离结算浮层 -->
+  <div class="modal-backdrop hidden" id="runEndModal">
     <div class="modal-card">
-      <h2 style="color:#f87171">探索失败 · 触发回溯重开</h2>
-      <div class="hint">随身物品已按 carryPolicy 执行清零/保留结算，跨局测试统计将保留。</div>
-      <div class="stats-grid" id="defeatStatsGrid"></div>
-      <div class="sub-box" id="defeatCarryBox" style="margin-bottom:12px;font-size:12px"></div>
+      <h2 id="runEndTitle" style="color:#f87171">探索失败 · 触发回溯重开</h2>
+      <div class="hint" id="runEndSubtitle">随身物品按 carryPolicy 与回收保险箱结算；据点设施等级与跨局统计永久保留。</div>
+      <div class="stats-grid" id="runEndStatsGrid"></div>
+      <div class="sub-box" id="runEndCarryBox" style="margin-bottom:10px;font-size:12px"></div>
+      <div class="sub-box" id="runEndFacilityBox" style="margin-bottom:12px;font-size:12px"></div>
       <div class="btn-row" style="justify-content:flex-end">
         <button id="btnDefeatResetBattle" class="warn">回退重打本场（调试）</button>
-        <button id="btnDefeatRestart" class="primary">重开新一局循环</button>
+        <button id="btnDefeatRestart" class="primary">开启新一局循环</button>
       </div>
     </div>
   </div>
@@ -156,6 +250,7 @@
   <script src="./data/config.js"></script>
   <script src="./data/items.js"></script>
   <script src="./data/recipes.js"></script>
+  <script src="./data/facilities.js"></script>
   <script src="./data/skills.js"></script>
   <script src="./data/enemies.js"></script>
 
