@@ -11,12 +11,15 @@
 
 | 你想做什么 | 去哪里 |
 |---|---|
+| **玩冒险家 1~10 层原版核心还原（主线成品）** | [`original_restore/index.html`](original_restore/index.html) & [`original_restore/README.md`](original_restore/README.md)（201 件零白板物品 / 17 项门禁） |
+| **读正式 9 模块框架规范与研发工作流（阶段 2 沉淀）** | [`docs/FRAMEWORK_ARCHITECTURE.md`](docs/FRAMEWORK_ARCHITECTURE.md) & [`docs/DEV_WORKFLOW_GUIDE.md`](docs/DEV_WORKFLOW_GUIDE.md) |
 | **先看这游戏到底怎么实现的** | [`reverse_docs/00_逆向总览与学习路线.md`](reverse_docs/00_逆向总览与学习路线.md) |
 | **玩可交互 DEMO 快速理解** | [`reverse_docs/demos/index.html`](reverse_docs/demos/index.html)（5 个，双击即开） |
-| **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（8 个零耦合模块） |
+| **一键起服务，按清单人工验证** | 双击 **`play.cmd`**（或 `npm run play`）→ 浏览器自动打开导航页 |
+| **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（**9 个零耦合模块**） |
 | **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
-| **玩 3 层完整可玩切片（验证 8 模块 + 工作流）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
-| **跑全部自动化自测与切片平衡门禁** | `npm test`（覆盖 `reusable` + `portable_kit` + `learn_projects` + `vertical_slice`） |
+| **玩 3 层完整可玩切片（早期验证）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
+| **跑全部自动化自测与平衡门禁** | `npm test`（**110 项全绿**：`reusable` + `portable_kit` + `learn_projects` + `vertical_slice` + `mvp_prototype` + `original_restore`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -45,16 +48,27 @@ backpack-dungeon-reverse/
 │   ├── selftest.js            ← 三系统单测 + 端到端联动自测
 │   └── README.md
 │
-├── reusable/                  ← 【可复用代码库】8 个纯净通用模块 + 1 个数据适配层
-│   ├── lib/                   ← shape / grid / track_runner / craft / rng / events / damage / save / data
+├── docs/                      ← 【正式框架与工作流规范（阶段 2 沉淀）】
+│   ├── FRAMEWORK_ARCHITECTURE.md ← 9 模块零耦合框架契约、依赖拓扑与跨引擎移植指南
+│   └── DEV_WORKFLOW_GUIDE.md     ← 六阶段研发与四层自动化门禁工作流 v2.0 + 排雷手册
+│
+├── original_restore/          ← 【原版核心还原（冒险家 1~10 层完整零白板闭环）】
+│   ├── index.html             ← 双击即开：10×8双层背包 + 5×3遗物网格 + 跨区拖放 + 战中用药 + 音效
+│   ├── data/                  ← 原版真数据（536物品/196配方/201零白板活跃池/201原版贴图）
+│   ├── core/                  ← 5 个零 DOM 无头内核（双层背包/商店/事件休整/多敌战斗/主控）
+│   ├── ui/                    ← 5 个薄表现模块（画布/5×3遗物网格/战斗舞台/WebAudio音效/胶水）
+│   └── tests/restore_gate.js  ← 17 大项无头门禁 + 20 种子 10 层蒙特卡洛平衡对照
+│
+├── reusable/                  ← 【可复用代码库】9 个纯净通用模块 + 1 个数据适配层
+│   ├── lib/                   ← shape / grid / track_runner / craft / rng / events / damage / effect_registry / save / data
 │   ├── case_data/             ← 真实案例数据：536 条物品定义 + 真实存档快照（.json & .js 同步）
 │   ├── demos/index.html       ← 5 个"真实数据驱动"的 DEMO（含合成事务 DEMO）
-│   ├── selftest.js            ← 全链路与回归自测
+│   ├── selftest.js            ← 45 项全链路与回归自测
 │   └── README.md              ← 每个模块的 API + 来源行号 + GDScript 移植对照
 │
-├── portable_kit/              ← 【便携包】拷到任何项目就能用的 8 个 js
-│   ├── lib/                   ← 8 个核心模块（不含案例适配层）
-│   ├── quickstart.html/js     ← 换数据也能跑的 8 模块自检（支持 file://）
+├── portable_kit/              ← 【便携包】拷到任何项目就能用的 9 个 js
+│   ├── lib/                   ← 9 个核心模块（不含案例适配层）
+│   ├── quickstart.html/js     ← 换数据也能跑的 9 模块自检（支持 file://）
 │   └── README.md              ← 三步接入说明
 │
 ├── vertical_slice/            ← 【3 层可玩切片】直接消费 portable_kit 全部 8 模块
@@ -71,6 +85,8 @@ backpack-dungeon-reverse/
 ├── asar_tree.json             ← asar 文件树（3.7MB）
 ├── extract_real_data.js       ← 从 reverse_fmt 抽取真实物品表与存档快照（同步输出 .json/.js）
 ├── make_portable.js           ← 一键重新生成 portable_kit/
+├── play.js                    ← 一键本地验证服务（零依赖静态服务器 + 导航页 + 12 条人工清单）
+├── play.cmd                   ← Windows 双击启动 play.js
 ├── package.json               ← 统一测试与生成脚本入口（零新增依赖）
 ├── .gitignore                 ← 忽略大体积逆向中间产物与 node_modules
 ├── saveData_decoded.json      ← 解开后的真实存档（背包地牢，30KB）
@@ -92,12 +108,38 @@ backpack-dungeon-reverse/
 
 ---
 
+## 一键本地验证（`play.cmd`）
+
+双击 `play.cmd`（或 `npm run play`），会起一个零依赖本地静态服务并自动打开浏览器。
+
+导航页包含三块：
+
+- **4 个可玩入口**：原版核心还原（主线）/ MVP 原型 / 垂直切片 / 便携包自检；
+- **12 条人工验证清单**：按原版实测顺序排列，每条写明「该看到什么」，勾选进度存在本机浏览器；
+- **已有报告链接**：原版还原验证报告、MVP 验证报告、操作手册。
+
+服务只监听 `127.0.0.1`，默认端口 `8123`（被占用自动 +1），关掉窗口或 `Ctrl+C` 即停。
+
+| 命令 | 作用 |
+|---|---|
+| `node play.js` | 起服务 + 打开导航页 |
+| `node play.js restore` | 直接打开「原版核心还原」 |
+| `node play.js mvp` / `slice` / `portable` | 打开对应入口 |
+| `node play.js --gate` | 先跑全仓门禁，全通过才启动（避免拿坏状态做人工验收） |
+| `node play.js --port=9000` | 指定端口 |
+| `node play.js --no-open` | 只起服务，不开浏览器 |
+| `node play.js --verbose` | 打印每个请求 |
+
+所有入口都是普通 `<script>` 标签，`file://` 双击也能跑；起服务是为了让全部入口和清单在一个页面里，不用记路径，同时更接近真实运行环境。
+
+---
+
 ## 验证清单（在本路径重新跑过，全绿）
 
 | 命令 | 结果 |
 |---|---|
-| `node reusable/selftest.js` | 22/22 PASS |
-| `node portable_kit/quickstart.js` | 5/5 PASS |
+| `npm test` | **105 / 105 PASS**（reusable 45 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 12） |
+| `node play.js --gate` | 同上 105 项，通过后才启动本地服务 |
 | `node extract_real_data.js` | 536 条物品，相对路径正常 |
 | `node make_portable.js` | 便携包重新生成成功 |
 

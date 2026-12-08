@@ -11,8 +11,9 @@
 支撑这套玩法的底层算法，几乎全是**跟游戏题材无关的通用件**——字符画转网格、连通分组、外轮廓跟踪、
 确定性随机、事件总线、数值管线、存档校验。本库把它们逐个抽成独立模块。
 
-**入口**：打开 `demos/index.html`，4 个 DEMO 双击即开，无需安装。
-**验证**：`node reusable/selftest.js` → 22/22 通过。
+**入口**：打开 `demos/index.html`，5 个 DEMO 双击即开，无需安装。
+**验证**：`node reusable/selftest.js` → **45/45 通过**。
+**正式框架规范与研发工作流**：见 [`docs/FRAMEWORK_ARCHITECTURE.md`](../docs/FRAMEWORK_ARCHITECTURE.md) 与 [`docs/DEV_WORKFLOW_GUIDE.md`](../docs/DEV_WORKFLOW_GUIDE.md)。
 
 ---
 
@@ -20,17 +21,20 @@
 
 ```
 reusable/
-├── README.md                 ← 本文件（移植指南）
-├── selftest.js               ← 全链路自测（22 项，含真实数据）
+├── README.md                 ← 本文件（模块 API 与移植指南）
+├── selftest.js               ← 全链路自测（45 项，含真实 536 物品与存档数据）
 ├── extract_real_data.js      ← 数据提取器（上级目录，重抽用）
-├── lib/                      ← 7 个通用模块（UMD：浏览器 + Node 双跑）
+├── lib/                      ← 9 个零耦合通用模块 + 1 个数据适配层（UMD：浏览器 + Node 双跑）
 │   ├── shape.js              字符画形状解析 + 旋转
-│   ├── grid.js               分层占位 / 并查集 / 外轮廓 / buff 拓扑
-│   ├── rng.js                Mulberry32 确定性随机
+│   ├── grid.js               单层/分层占位 / 解锁格 / 空洞包裹 / 撤销栈 / 并查集 / 外轮廓 / 5级跟边 / buff 拓扑
+│   ├── track_runner.js       连续轨道运动器（五源加速 / 拐角 / 最短圈时限速）
+│   ├── craft.js              发现式配方 / 5容器扣料 / 非空守卫 / 拖拽事务 / 互斥组
+│   ├── rng.js                Mulberry32 确定性随机 + fork 子流隔离
 │   ├── events.js             事件总线 + 状态机
-│   ├── damage.js             状态容器 + 伤害管线 + buff 包
-│   ├── save.js               存档封包 + SHA256 校验（适配器注入）
-│   └── data.js               真实数据加载/查询（DEMO 适配层）
+│   ├── damage.js             30 状态元数据 + 伤害管线（0倍率免疫/伤害上限）+ buff 包
+│   ├── effect_registry.js    包裹/触发效果注册表 + 9 类全字段深度覆盖审计（防白板）
+│   ├── save.js               存档封包 + SHA256 校验（含 file:// 纯 JS 兜底）
+│   └── data.js               真实数据加载/查询（DEMO 适配层，不进 portable_kit）
 ├── case_data/                ← 真实游戏数据（案例输入）
 │   ├── real_items.json        536 条真实物品定义（从 Vite bundle 抽出）
 │   ├── real_items.js          同上，浏览器版
@@ -41,24 +45,26 @@ reusable/
     ├── demo_shape.html       ① 形状解析
     ├── demo_grid.html        ② 网格/球道
     ├── demo_rng_save.html    ③ 随机 + 存档
-    └── demo_battle.html      ④ 事件 + 数值
+    ├── demo_battle.html      ④ 事件 + 数值
+    └── demo_craft.html       ⑤ 多容器事务合成
 ```
 
 ---
 
-## 2. 九个模块速查
+## 2. 十个文件速查（9 个通用模块 + 1 个案例适配）
 
 | 模块 | 解决什么问题 | 典型用途 | 外部依赖 |
 |---|---|---|---|
 | `shape.js` | 字符画 → 格子/触发点/buff点 + 旋转（保留前导缩进） | 网格物品、拼图、塔防占地、建筑蓝图 | 无 |
-| `grid.js` | 分层占位、连通分组、外轮廓、5级跟边、触发查找表、非空容器检测 | 任何"容器 + 容器内摆放" | 无 |
+| `grid.js` | `Occupancy` 单层与 `LayeredGrid` 双层占位、解锁格裁剪、空洞包裹、`LayoutHistory` 撤销栈、连通分组、外轮廓、5级跟边、触发查找表 | 任何"容器 + 容器内摆放"与空间网格 | 无 |
 | `track_runner.js` | 连续轨道进度、五源加速、拐角检测、最短圈时限速 | 弹珠自动战斗、轨道巡逻、塔防路径 | 无 |
 | `craft.js` | 发现式配方、5容器扣料优先级、非空守卫、拖拽事务、并查集互斥组 | 背包合成、装备升级链、多仓库交易 | 无 |
-| `rng.js` | 同种子 → 同随机序列 | Roguelike 复现、回放、联机、测试 | 无 |
-| `events.js` | 发布订阅 + 状态机 | 模块解耦、战斗/任务/交易流程 | 无 |
-| `damage.js` | 加法/乘区分开的伤害管线（支持 0 倍率）+ buff 合成 | 任何 RPG 数值结算 | 无 |
+| `rng.js` | 同种子 → 同随机序列 + `fork(domain)` 子流隔离 | Roguelike 复现、回放、联机、测试 | 无 |
+| `events.js` | 发布订阅 + 显式状态机 | 模块解耦、战斗/任务/交易流程 | 无 |
+| `damage.js` | 30 状态元数据 + 加法/乘区分开的伤害管线（0 倍率、虚弱 0.7、伤害上限）+ buff 合成 | 任何 RPG 数值结算 | 无 |
+| `effect_registry.js` | 注册式包裹/触发效果执行器 + 9 类全字段深度覆盖率审计（防白板） | 数据驱动技能、物品覆盖率门禁 | 无 |
 | `save.js` | JSON→gzip→base64 + SHA256（含 `file://` 纯 JS 兜底） | 本地存档防手改 | 浏览器原生 API / Node zlib |
-| `data.js` | 从 JSON 查物品、还原真实实例 | DEMO 与业务逻辑的适配 | 无 |
+| `data.js` | 从 JSON 查物品、还原真实实例（不随 `portable_kit` 分发） | DEMO 与业务逻辑的适配 | 无 |
 
 ---
 
@@ -209,7 +215,21 @@ const { groupById } = CraftKit.buildExclusiveGroups(allItems, { type: "relic" })
 
 ---
 
-### 3.9 `data.js` —— 真实数据适配层
+### 3.9 `effect_registry.js` —— 数据驱动效果注册表与 9 类深度审计
+
+```js
+const bagReg  = new EffectRegistryKit.BagEffectRegistry();
+const trigReg = new EffectRegistryKit.TriggerEffectRegistry();
+const cov     = EffectRegistryKit.auditItemCoverage(itemsById, { deep: true });
+// cov.deepSupportedCount === cov.total 代表 9 类全字段 100% 真执行（零白板）
+```
+
+- **设计纪律**：新增包裹被动或触发字段只注册 handler，不修改战斗主循环 `if/else`。
+- **9 类深审计**：覆盖 `bagEffect`、`triggerTypeEffects`、`relicEffects`、`buffs`、`onLoopComplete`、`onArmorBlock`、`battlePeriodicEffects`、`consumableEffects`、`counterConfig`。
+
+---
+
+### 3.10 `data.js` —— 真实数据适配层
 
 把 `case_data/*.json` 包成可查询对象：`db.item(id)`、`db.byType(type)`、`db.instances()`、`db.geometryOf(inst, ShapeKit)`。
 这层不是通用算法，是 DEMO 专用适配；移植到自己的项目时**换掉它**，直接读自己的数据表即可。
@@ -230,7 +250,7 @@ const { groupById } = CraftKit.buildExclusiveGroups(allItems, { type: "relic" })
 
 ## 5. 验证清单（都是真实跑过的）
 
-- `node reusable/selftest.js` → **22/22 PASS**
+- `node reusable/selftest.js` → **45/45 PASS**（全仓 `npm test` 共 **110/110 PASS**）
   - 真实 `frenzy_sword` 解析 3 格 + 触发点吸附 + 旋转 side 修正
   - 真实存档 3 背包底层 + 7 武器上层全部放置成功
   - 真实布局生成 1 条 16 边球道；挪开背包后分组变化
