@@ -94,6 +94,9 @@
       this.perceptionOverride = Boolean(
         this.config.player && this.config.player.perception && this.config.player.perception.enabled
       );
+      this.autoSlowEnabled = Boolean(
+        !this.config.combatPacing || this.config.combatPacing.autoSlowOnInterruptible !== false
+      );
 
       this.phase = "prep"; // "prep" | "battle" | "reward" | "defeat" | "extract"
       this.wave = 1;
@@ -649,6 +652,7 @@
         hooks: this.hooks,
         metaBonuses: this.getMetaBonuses(),
         perceptionEnabled: this.perceptionOverride,
+        autoSlowEnabled: this.autoSlowEnabled,
         initialHands: this.prepHands,
         encounter,
         wave: this.wave,
@@ -837,6 +841,32 @@
       return { ok: true, enabled: this.perceptionOverride };
     }
 
+    setAutoSlowEnabled(enabled) {
+      this.autoSlowEnabled = enabled != null ? Boolean(enabled) : !this.autoSlowEnabled;
+      if (this.battle) this.battle.setAutoSlowEnabled(this.autoSlowEnabled);
+      this.bus.emit("debug_action", { action: "toggle_auto_slow", enabled: this.autoSlowEnabled });
+      return { ok: true, enabled: this.autoSlowEnabled };
+    }
+
+    debugForceEnemyCharge() {
+      if (this.phase !== "battle" || !this.battle) {
+        return { ok: false, reason: "请先进入战斗再触发敌方蓄力" };
+      }
+      return this.battle.forceEnemyInterruptibleCharge();
+    }
+
+    debugSetPlayerLowHp(ratio) {
+      if (this.phase !== "battle" || !this.battle) {
+        return { ok: false, reason: "请先进入战斗再执行压血测试" };
+      }
+      const targetHp = Math.max(1, Math.round(this.battle.player.maxHp * (ratio || 0.15)));
+      this.battle.player.hp = Math.min(this.battle.player.hp, targetHp);
+      this.battle.player.shield = 0;
+      this.playerHp = this.battle.player.hp;
+      this.bus.emit("debug_action", { action: "low_hp", hp: this.playerHp });
+      return { ok: true, hp: this.playerHp };
+    }
+
     debugRepairAll() {
       const count = this.backpack.repairAllFull();
       this.bus.emit("debug_action", { action: "repair_all", count });
@@ -881,6 +911,7 @@
         credits: this.metaState.credits,
         metaBonuses: this.getMetaBonuses(),
         perceptionEnabled: this.perceptionOverride,
+        autoSlowEnabled: this.autoSlowEnabled,
         prepHands: Object.assign({}, this.prepHands),
         synergy: this.backpack.computeSynergies(this.metaState),
         backpackCols: this.backpack.cols,

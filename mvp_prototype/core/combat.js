@@ -65,10 +65,16 @@
       this.finished = false;
       this.outcome = null; // "victory" | "defeat"
 
-      // 节拍控制（支持 0x 暂停 / 0.35x 慢放 / 1x / 1.5x）
+      // 节拍控制（支持 0x 暂停 / 0.35x 慢放 / 1x / 1.5x + 可打断蓄力自动慢放）
       this.paused = false;
       this.timeScale = 1.0;
       this.speedModeId = (this.config.combatPacing && this.config.combatPacing.defaultSpeedId) || "normal";
+      this.autoSlowEnabled =
+        opts.autoSlowEnabled != null
+          ? Boolean(opts.autoSlowEnabled)
+          : Boolean(this.config.combatPacing && this.config.combatPacing.autoSlowOnInterruptible);
+      this.autoSlowActive = false;
+      this._speedBeforeAutoSlow = null;
 
       // 感知压力钩子开关（可由调试面板实时切换验证《潜渊暗界》钩子）
       const pCfg = this.config.player;
@@ -263,11 +269,13 @@
       });
     }
 
-    // ==================== 节奏控制（暂停 / 慢放 / 倍速） ====================
+    // ==================== 节奏控制（暂停 / 慢放 / 倍速 / 蓄力自动慢放） ====================
     setSpeedMode(modeId) {
       const modes = (this.config.combatPacing && this.config.combatPacing.speedModes) || [];
       const found = modes.find((m) => m.id === modeId);
       if (!found) return { ok: false, reason: "未知倍速档位" };
+      this.autoSlowActive = false;
+      this._speedBeforeAutoSlow = null;
       this.speedModeId = found.id;
       this.timeScale = found.scale;
       this.paused = found.scale <= 0;
@@ -276,6 +284,8 @@
     }
 
     setTimeScale(scale) {
+      this.autoSlowActive = false;
+      this._speedBeforeAutoSlow = null;
       this.timeScale = Math.max(0, Number(scale) || 0);
       this.paused = this.timeScale <= 0;
       const modes = (this.config.combatPacing && this.config.combatPacing.speedModes) || [];
@@ -286,12 +296,14 @@
     }
 
     togglePause() {
+      // 暂停/恢复不清除 autoSlowActive 与 _speedBeforeAutoSlow，确保恢复后打断完毕仍自动回到原倍速
       if (this.paused) {
         this.paused = false;
         if (this.timeScale <= 0) {
           this.timeScale = 1.0;
           this.speedModeId = "normal";
         }
+        this._syncAutoSlow();
       } else {
         this.paused = true;
       }
@@ -301,6 +313,88 @@
         paused: this.paused,
       });
       return { ok: true, paused: this.paused };
+    }
+
+    setAutoSlowEnabled(enabled) {
+      this.autoSlowEnabled = Boolean(enabled);
+      if (!this.autoSlowEnabled && this.autoSlowActive) {
+        this._restoreFromAutoSlow();
+      } else if (this.autoSlowEnabled) {
+        this._syncAutoSlow();
+      }
+      return { ok: true, enabled: this.autoSlowEnabled };
+    }
+
+    getInterruptibleEnemies() {
+      return this.enemies
+        .filter((e) => e.alive && e.phase === "windup" && e.currentIntent && e.currentIntent.interruptible)
+        .sort((a, b) => (a.phaseDuration - a.phaseTimer) - (b.phaseDuration - b.phaseTimer));
+    }
+
+    _syncAutoSlow() {
+      if (this.finished || this.paused) return;
+      const charging = this.getInterruptibleEnemies();
+      const slowScale = (this.config.combatPacing && this.config.combatPacing.autoSlowScale) || 0.35;
+
+      if (this.autoSlowEnabled && charging.length > 0) {
+        if (!this.autoSlowActive && this.timeScale > slowScale + 0.01) {
+          this._speedBeforeAutoSlow = { modeId: this.speedModeId, scale: this.timeScale };
+          this.autoSlowActive = true;
+          this.timeScale = slowScale;
+          this.speedModeId = "slow";
+          this.bus.emit("auto_slow_changed", {
+            active: true,
+            scale: this.timeScale,
+            enemyName: charging[0].name,
+            label: charging[0].currentIntent.label,
+          });
+        }
+      } else if (this.autoSlowActive) {
+        this._restoreFromAutoSlow();
+      }
+    }
+
+    _restoreFromAutoSlow() {
+      if (!this.autoSlowActive) return;
+      this.autoSlowActive = false;
+      const prev = this._speedBeforeAutoSlow;
+      this._speedBeforeAutoSlow = null;
+      if (prev && !this.paused) {
+        this.speedModeId = prev.modeId;
+        this.timeScale = prev.scale;
+      }
+      this.bus.emit("auto_slow_changed", { active: false, scale: this.timeScale });
+    }
+
+    // 调试辅助：令当前锁定敌军（或首个带可打断意图的敌军）立即进入可打断蓄力
+    forceEnemyInterruptibleCharge() {
+      if (this.finished) return { ok: false, reason: "战斗已结束" };
+      const selected = this.getSelectedTarget();
+      const candidates = selected ? [selected, ...this.enemies.filter((e) => e.uid !== selected.uid)] : this.enemies;
+      for (const e of candidates) {
+        if (!e.alive) continue;
+        const idx = e.intents.findIndex((it) => it.interruptible);
+        if (idx === -1) continue;
+        e.intentIndex = idx;
+        e.currentIntent = e.intents[idx];
+        e.intentExecuted = false;
+        e.phase = "windup";
+        e.phaseTimer = 0;
+        e.phaseDuration = e.currentIntent.timing.windup;
+        delete e.statuses.stun;
+        this.bus.emit("enemy_windup", {
+          enemyUid: e.uid,
+          enemyName: e.name,
+          label: e.currentIntent.label,
+          damage: e.currentIntent.damage || 0,
+          shield: e.currentIntent.shield || 0,
+          duration: e.phaseDuration,
+          interruptible: true,
+        });
+        this._syncAutoSlow();
+        return { ok: true, enemyName: e.name, label: e.currentIntent.label };
+      }
+      return { ok: false, reason: "当前敌群没有配置可打断蓄力意图" };
     }
 
     // ==================== 三阶段耗时计算（融合邻接、状态与局外设施） ====================
@@ -555,31 +649,91 @@
       };
     }
 
-    // 快捷键 / 点击技能栏智能分派（优先空手，其次写入最早结束的后摇手，再其次覆盖常驻武器读条）
+    // 快捷键 / 点击技能栏智能分派：
+    // - 打断技在敌方蓄力窗口期支持自动切向蓄力目标，并直接中断自动普攻抬手零延迟起手（5步→1步）
+    // - 非打断技或后摇期依然走空手优先 → 最短后摇输入缓冲
     queueSkillAuto(skillId) {
+      const skill = this.skillsById[skillId];
+      const smartEnabled =
+        !this.config.combatPacing || this.config.combatPacing.smartInterruptOverride !== false;
+      const isInterruptSkill = Boolean(skill && skill.effects && skill.effects.interrupt);
+      const chargingEnemies = this.getInterruptibleEnemies();
+      let autoSwitchedTarget = null;
+
+      if (smartEnabled && isInterruptSkill && chargingEnemies.length > 0) {
+        const current = this.getSelectedTarget();
+        const currentCharging = current && chargingEnemies.some((e) => e.uid === current.uid);
+        if (!currentCharging) {
+          this.selectTarget(chargingEnemies[0].uid);
+          autoSwitchedTarget = chargingEnemies[0];
+          this.bus.emit("target_auto_switched", {
+            uid: chargingEnemies[0].uid,
+            name: chargingEnemies[0].name,
+            reason: "智能打断自动锁定蓄力目标",
+          });
+        }
+      }
+
       const check = this.validateAction({ kind: "skill", skillId });
       if (!check.ok) return check;
 
       const left = this.hands.left;
       const right = this.hands.right;
 
-      if (left.phase === "idle") return this.assignToHand("left", { kind: "skill", skillId });
-      if (right.phase === "idle") return this.assignToHand("right", { kind: "skill", skillId });
-
-      // 优先选择后摇剩余最短的手槽做输入缓冲
-      const recHands = [left, right]
-        .filter((h) => h.phase === "recovery" || h.phase === "active")
-        .sort((a, b) => (a.phaseDuration - a.phaseTimer) - (b.phaseDuration - b.phaseTimer));
-      if (recHands.length) {
-        return this.assignToHand(recHands[0].side, { kind: "skill", skillId });
+      if (left.phase === "idle") {
+        const res = this.assignToHand("left", { kind: "skill", skillId });
+        if (autoSwitchedTarget) res.autoSwitchedTarget = autoSwitchedTarget.name;
+        return res;
+      }
+      if (right.phase === "idle") {
+        const res = this.assignToHand("right", { kind: "skill", skillId });
+        if (autoSwitchedTarget) res.autoSwitchedTarget = autoSwitchedTarget.name;
+        return res;
       }
 
-      // 若两手都在武器自动抬手读条中，优先缓冲到进度更靠前（最快进入后摇）的武器手，或让玩家明确拖入覆盖
+      // 智能打断优先：若存在正在自动武器/防身盾 windup 的手槽，直接中断普攻抬手零延迟起手打断技！
+      if (smartEnabled && isInterruptSkill && chargingEnemies.length > 0) {
+        const autoWindupHands = [left, right]
+          .filter(
+            (h) =>
+              h.phase === "windup" &&
+              h.activeAction &&
+              (h.activeAction.kind === "weapon" || h.activeAction.kind === "defense" || h.activeAction.kind === "fallback")
+          )
+          .sort((a, b) => a.phaseTimer - b.phaseTimer);
+        if (autoWindupHands.length) {
+          const res = this.assignToHand(autoWindupHands[0].side, { kind: "skill", skillId }, { forceOverride: true });
+          res.smartOverride = true;
+          if (autoSwitchedTarget) res.autoSwitchedTarget = autoSwitchedTarget.name;
+          return res;
+        }
+      }
+
+      // 优先选择「距真正可起手总剩余时间」最短的手槽做输入缓冲（active 期需计入紧随其后的 recovery 时长）
+      const remUntilFree = (h) => {
+        const curRem = Math.max(0, h.phaseDuration - h.phaseTimer);
+        if (h.phase === "active" && h.activeAction && h.activeAction.effectiveTiming) {
+          return curRem + (h.activeAction.effectiveTiming.recovery || 0);
+        }
+        return curRem;
+      };
+      const recHands = [left, right]
+        .filter((h) => h.phase === "recovery" || h.phase === "active")
+        .sort((a, b) => remUntilFree(a) - remUntilFree(b));
+      if (recHands.length) {
+        const res = this.assignToHand(recHands[0].side, { kind: "skill", skillId });
+        if (autoSwitchedTarget) res.autoSwitchedTarget = autoSwitchedTarget.name;
+        return res;
+      }
+
+      // 若两手都在武器自动抬手读条中，写入缓冲队列
       const nonSkillHands = [left, right]
         .filter((h) => !h.activeAction || h.activeAction.kind !== "skill")
         .sort((a, b) => (a.phaseDuration - a.phaseTimer) - (b.phaseDuration - b.phaseTimer));
       if (nonSkillHands.length) {
-        return this.assignToHand(nonSkillHands[0].side, { kind: "skill", skillId }, { bufferOnly: true });
+        const res = this.assignToHand(nonSkillHands[0].side, { kind: "skill", skillId }, { bufferOnly: true });
+        if (autoSwitchedTarget) res.autoSwitchedTarget = autoSwitchedTarget.name;
+        return res;
       }
 
       return { ok: false, code: "HANDS_BUSY", reason: "双手均正在释放技能，可拖入覆盖或先取消单手读条" };
@@ -925,6 +1079,7 @@
       }
 
       this._checkOutcome();
+      if (!this.finished) this._syncAutoSlow();
     }
 
     _tickHand(hand, dt) {
@@ -1830,6 +1985,17 @@
         paused: this.paused,
         timeScale: this.timeScale,
         speedModeId: this.speedModeId,
+        autoSlowEnabled: this.autoSlowEnabled,
+        autoSlowActive: this.autoSlowActive,
+        interruptibleTargets: this.getInterruptibleEnemies().map((e) => ({
+          uid: e.uid,
+          slotIndex: e.slotIndex,
+          name: e.name,
+          short: e.short,
+          label: e.currentIntent.label,
+          damage: e.currentIntent.damage || 0,
+          remaining: +(Math.max(0, e.phaseDuration - e.phaseTimer)).toFixed(1),
+        })),
         perceptionEnabled: this.perceptionEnabled,
         selectedTargetUid: target ? target.uid : null,
         player: {

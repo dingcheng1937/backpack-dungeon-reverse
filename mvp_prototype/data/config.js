@@ -41,6 +41,11 @@
         { id: "fast", scale: 1.5, label: "加速 1.5x" },
       ],
       defaultSpeedId: "normal",
+      // 敌方进入可打断蓄力窗口时自动切入 0.35x 慢放，窗口结束自动恢复原速（顶栏可一键开关）
+      autoSlowOnInterruptible: true,
+      autoSlowScale: 0.35,
+      // 主动按打断技时自动锁定蓄力目标并即时覆盖自动普攻抬手（5步→1步）
+      smartInterruptOverride: true,
       // 重击/暴击/打断顿帧表现窗（仅视觉表现层顿帧，不污染无头逻辑确定性）
       hitStopSec: 0.065,
       // 玩家抬手被敌方打断时的统一结算规则
