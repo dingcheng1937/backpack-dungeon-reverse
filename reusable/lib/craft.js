@@ -56,14 +56,22 @@
   }
 
   // 发现式配方列表（对齐 getAvailableCraftRecipes @118430）
-  // recipes: [{ resultId, ingredients: string[], ... }]
+  // recipes: [{ resultId, ingredients: string[], recipeId?, ... }]
+  // opts: { showAll?, isEligible?, requireUnlocked?, unlockedRecipeIds?: Set|Array }
   function listAvailableRecipes(recipes, ownedItems, opts) {
     const o = opts || {};
     const ownedCounts = ownedItems instanceof Map ? ownedItems : countById(ownedItems);
+    const unlockedSet = o.unlockedRecipeIds
+      ? (o.unlockedRecipeIds instanceof Set ? o.unlockedRecipeIds : new Set(o.unlockedRecipeIds))
+      : null;
     const out = [];
     for (const r of recipes || []) {
       const ingredients = r.ingredients || r.recipe;
       if (!ingredients || !ingredients.length) continue;
+      if (o.requireUnlocked) {
+        const key = r.recipeId || r.resultId || r.id;
+        if (!unlockedSet || !unlockedSet.has(key)) continue;
+      }
       if (o.isEligible && !o.isEligible(r)) continue;
       const hasAny = ingredients.some((id) => (ownedCounts.get(id) || 0) > 0);
       if (o.showAll || hasAny) {
@@ -75,6 +83,67 @@
       }
     }
     out.sort((a, b) => (a.canCraft === b.canCraft ? 0 : a.canCraft ? -1 : 1));
+    return out;
+  }
+
+  // 确定性折旧拆解算法（最大余数法分配，严格防刷料闭环）
+  // materials: string[]（例如 ["mat_iron", "mat_iron", "mat_wood"]）
+  // opts: { rate?: number (默认 0.5), minReturn?: number (默认 1) }
+  function computeSalvageYield(materials, opts) {
+    const list = Array.isArray(materials) ? materials.filter(Boolean) : [];
+    const total = list.length;
+    if (total === 0) return [];
+    const o = opts || {};
+    const rate = Math.max(0, Math.min(1, o.rate != null ? Number(o.rate) : 0.5));
+    const minReturn = Math.max(0, o.minReturn != null ? Math.floor(o.minReturn) : 1);
+    if (rate <= 0) return [];
+
+    let targetTotal;
+    if (total === 1) {
+      targetTotal = rate >= 0.5 ? Math.min(1, minReturn) : 0;
+    } else {
+      targetTotal = Math.min(total - 1, Math.max(minReturn, Math.floor(total * rate + 1e-9)));
+    }
+    if (targetTotal <= 0) return [];
+
+    const entries = [];
+    const indexMap = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i];
+      if (!indexMap.has(id)) {
+        indexMap.set(id, entries.length);
+        entries.push({ id, count: 0, firstIdx: i });
+      }
+      entries[indexMap.get(id)].count += 1;
+    }
+
+    const scale = targetTotal / total;
+    let assigned = 0;
+    for (const e of entries) {
+      const exact = e.count * scale;
+      e.take = Math.min(e.count, Math.floor(exact + 1e-9));
+      e.rem = exact - e.take;
+      assigned += e.take;
+    }
+
+    let left = targetTotal - assigned;
+    const byPriority = [...entries].sort((a, b) => {
+      if (Math.abs(b.rem - a.rem) > 1e-9) return b.rem - a.rem;
+      if (b.count !== a.count) return b.count - a.count;
+      return a.firstIdx - b.firstIdx;
+    });
+    for (const e of byPriority) {
+      if (left <= 0) break;
+      if (e.take < e.count) {
+        e.take += 1;
+        left -= 1;
+      }
+    }
+
+    const out = [];
+    for (const e of entries) {
+      for (let i = 0; i < e.take; i++) out.push(e.id);
+    }
     return out;
   }
 
@@ -253,6 +322,7 @@
     countById,
     checkCanCraft,
     listAvailableRecipes,
+    computeSalvageYield,
     collectCandidates,
     resolveMaterials,
     consumeMaterials,

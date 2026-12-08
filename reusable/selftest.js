@@ -214,6 +214,26 @@ t("damage: 魔法无视护甲+易伤(25) / 原版虚弱×0.7(14)", magicRes.amou
 const cov = ER.auditItemCoverage(all);
 t("effect_registry: 真实 536 物品核心覆盖率审计 ≥ 80% 且支持 9 类深度审计", cov.total === 536 && cov.fullCoverageRate >= 0.80 && cov.deepSupportedCount > 0, `核心 ${cov.fullSupportedCount}/${cov.total} | 9类深度 ${cov.deepSupportedCount}/${cov.total}`);
 
+// ---------- 8b. 蓝图锁定过滤 / 折旧拆解 / 原素材品类深审计回归 ----------
+const bpRecipes = [
+  { resultId: "iron_sword", ingredients: ["mat_iron", "mat_iron", "mat_wood"] },
+  { resultId: "health_potion_small", ingredients: ["mat_water", "mat_herb"] },
+];
+const bpOwned = ["mat_iron", "mat_iron", "mat_wood", "mat_water", "mat_herb"];
+const lockedList = C.listAvailableRecipes(bpRecipes, bpOwned, { requireUnlocked: true, unlockedRecipeIds: ["iron_sword"] });
+const unlockedList = C.listAvailableRecipes(bpRecipes, bpOwned, { requireUnlocked: true, unlockedRecipeIds: ["iron_sword", "health_potion_small"] });
+t("craft: 蓝图锁定过滤(未解锁配方持有全原料亦不可见)", lockedList.length === 1 && lockedList[0].resultId === "iron_sword" && unlockedList.length === 2);
+
+const salv50 = C.computeSalvageYield(["mat_iron", "mat_iron", "mat_wood"], { rate: 0.5 });
+const salv65 = C.computeSalvageYield(["mat_iron", "mat_iron", "mat_wood", "mat_stone", "mat_cloth", "mat_herb"], { rate: 0.65 });
+t("craft: 确定性折旧拆解(50%返1主料 / 65%返3料 / 防无限刷料)", salv50.length === 1 && salv50[0] === "mat_iron" && salv65.length === 3);
+
+const matAudit = ER.auditItemCoverage({
+  mat_wood: { id: "mat_wood", type: "material", rarity: "raw" },
+  iron_sword: all.iron_sword,
+}, { deep: true });
+t("effect_registry: 含原素材层混合池 9 类深度审计 100%", matAudit.materialCount === 1 && matAudit.deepSupportedCount === 2 && matAudit.deepCoverageRate === 1);
+
 // ---------- 9. save：真实存档封包往返 + 纯 JS SHA-256 一致性 ----------
 (async () => {
   const codec = new V.SaveCodec(V.nodeAdapter(zlib, crypto));
