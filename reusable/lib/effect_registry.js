@@ -194,6 +194,140 @@
     "hits",
     "isAoE",
     "aoe",
+    "selfRepeatPerBuff",
+    "applyRandomEnemyStatus",
+    "removeEnemyArmor",
+    "target",
+    "damageMultiplier",
+  ]);
+
+  const SUPPORTED_RELIC_EFFECTS = new Set([
+    "min_ball_loop_time_reduction",
+    "min_ball_loop_time_reduction_per_frenzy",
+    "low_hp_min_ball_loop_time_reduction",
+    "low_hp_ball_speed_boost",
+    "low_hp_frenzy_vitality_once",
+    "on_kill_max_hp",
+    "physical_life_steal",
+    "damage_boost",
+    "weapon_damage_boost_per_common_item",
+    "weapon_damage_boost_per_legendary_item",
+    "poison_immunity",
+    "poison_damage_to_heal",
+    "preserve_enemy_poison_chance",
+    "armor_on_loop_counter",
+    "armor_on_mana_gain_chance",
+    "thorns_on_turn",
+    "thorns_on_armor_gain",
+    "heal_on_thorns_damage",
+    "heal_percent_on_creature_trigger",
+    "heal_percent_on_loop_per_unique_creature",
+    "free_refresh_chance",
+    "stamina_save_by_tag",
+  ]);
+
+  const SUPPORTED_BUFF_KEYS = new Set([
+    "targetType",
+    "targetTag",
+    "triggerTarget",
+    "randomTriggerTarget",
+    "addDamage",
+    "addStrength",
+    "addCritRate",
+    "addCritDamage",
+    "addMana",
+    "applyEnemyStatusOnHit",
+    "applyPlayerStatusOnTrigger",
+    "applyEnemyStatusOnTrigger",
+    "triggerChanceStatus",
+    "applyRandomNegativeStatusOnTrigger",
+    "healOnTrigger",
+    "healPercentOnTrigger",
+    "healPercentFromSourceCounter",
+    "applyPlayerStatusFromSourceCounter",
+    "addCritDamageFromSourceCounter",
+    "addDamageFromSourcePersistentCount",
+    "noStaminaCost",
+    "useManaStackCost",
+    "staminaCostMultiplier",
+    "triggerOtherTargetsOnTrigger",
+    "baseTriggerCount",
+    "extraTriggerCountPerDiamondItem",
+    "healPercentOnMediumTrigger",
+    "speedBoost",
+    "speedBoostDuration",
+    "lifeStealPercent",
+    "damageMultiplier",
+  ]);
+
+  const SUPPORTED_ON_LOOP_KEYS = new Set([
+    "staminaCost",
+    "applyPlayerStatus",
+    "speedBoost",
+    "speedBoostMax",
+    "triggerSelf",
+    "triggerStarTargets",
+    "armorByGrid",
+    "armor",
+    "heal",
+    "healPercent",
+    "damage",
+    "damageAllEnemiesByCounterMultiplier",
+    "removeEnemyPositiveOnLoop",
+    "applyRandomEffects",
+    "rotateStarTargets",
+    "restoreStamina",
+    "triggerDiamondTargetsByCounterMultiplier",
+    "triggerStarTargetsByCounterMultiplier",
+    "incrementOwnCounter",
+    "counterMaxEffects",
+  ]);
+
+  const SUPPORTED_ON_ARMOR_BLOCK_KEYS = new Set([
+    "chance",
+    "applyStatus",
+    "applyPlayerStatus",
+    "triggerStarTargets",
+  ]);
+
+  const SUPPORTED_PERIODIC_KEYS = new Set([
+    "interval",
+    "effects",
+    "staminaCost",
+    "intervalReductionPerBuff",
+    "triggerSelf",
+    "incrementOwnCounter",
+  ]);
+
+  const SUPPORTED_CONSUMABLE_EFFECTS = new Set([
+    "heal",
+    "increase_max_hp",
+    "increase_max_stamina",
+    "add_gold",
+    "add_permanent_battle_start_status",
+    "add_player_status",
+    "remove_random_negative_status",
+    "remove_specific_status",
+    "clear_negative_status",
+    "clear_item_statuses",
+  ]);
+
+  const SUPPORTED_COUNTER_CONFIG_KEYS = new Set([
+    "type",
+    "maxCount",
+    "resetOnMax",
+    "onMaxEffects",
+    "displayMode",
+    "countTargetType",
+    "countSourceTypes",
+    "countBuffPointTypes",
+    "countBuffPointTriggers",
+    "countTargetTag",
+    "capAtMax",
+    "skipCountOnCounterMaxChain",
+    "countOnCrit",
+    "hideCounterDisplay",
+    "interruptChanceFromCounterOnWeaponTrigger",
   ]);
 
   class TriggerEffectRegistry {
@@ -263,11 +397,13 @@
             : (spec.addDamageFromOwnPersistentCount.perStack || 1);
           flatBonus += ctx.getCounter() * per;
         }
+        let extraDamageMult = (ctx.bagStats.damageMultiplier || 1) * ((ctx.buffPack && ctx.buffPack.damageMultiplier) || 1) * (Number(spec.damageMultiplier) || 1);
+        let lostHpCap = null;
         if (spec.damageScaleWithLostHp && ctx.playerMaxHp != null && ctx.playerHp != null) {
-          const lost = Math.max(0, ctx.playerMaxHp - ctx.playerHp);
+          const lostRatio = Math.max(0, (ctx.playerMaxHp - ctx.playerHp) / Math.max(1, ctx.playerMaxHp));
           const mult = Number(spec.damageScaleWithLostHp.multiplier ?? 1);
-          const cap = Number(spec.damageScaleWithLostHp.max ?? 999);
-          flatBonus += Math.min(cap, Math.round(lost * mult * 0.25));
+          extraDamageMult *= 1 + lostRatio * mult;
+          if (spec.damageScaleWithLostHp.max > 0) lostHpCap = Number(spec.damageScaleWithLostHp.max);
         }
 
         let critRate = (Number(spec.critRate) || 0) + ((ctx.buffPack && ctx.buffPack.critChance) || 0) + (ctx.bagStats.critRate || 0);
@@ -281,8 +417,14 @@
           }
         }
         const critDamage = (Number(spec.critDamage) || 200) + ((ctx.buffPack && ctx.buffPack.critDamageBonus) || 0) + (ctx.bagStats.critDamage || 0);
-        const hits = Math.max(1, Number(spec.hitCount || spec.hits || 1));
-        const targets = (spec.isAoE || spec.aoe) ? ctx.getAliveEnemies() : [ctx.getPrimaryEnemy()].filter(Boolean);
+        let hits = Math.max(1, Number(spec.hitCount || spec.hits || 1));
+        if (spec.selfRepeatPerBuff && ctx.getBuffMatchCount) {
+          hits += ctx.getBuffMatchCount(spec.selfRepeatPerBuff);
+        }
+        const targets = (spec.isAoE || spec.aoe)
+          ? ctx.getAliveEnemies()
+          : (spec.target === "random_enemy" && ctx.getRandomEnemy ? [ctx.getRandomEnemy()].filter(Boolean) : [ctx.getPrimaryEnemy()].filter(Boolean));
+        const lifeStealPct = (Number(spec.lifeStealPercent) || 0) + ((ctx.buffPack && ctx.buffPack.lifeStealPercent) || 0);
 
         for (let h = 0; h < hits; h++) {
           for (const target of targets) {
@@ -294,15 +436,16 @@
               damageType,
               crit,
               critDamage,
-              extraMultiplier: ctx.bagStats.damageMultiplier || 1,
+              extraMultiplier: extraDamageMult,
+              damageCap: lostHpCap,
               tags: ctx.itemDef.tags || [],
             });
             result.damageTotal += hitRes.amount;
             result.blockedTotal += hitRes.blocked;
             if (crit) result.crit = true;
 
-            if (spec.lifeStealPercent && hitRes.amount > 0) {
-              const steal = Math.max(1, Math.round((hitRes.amount * Number(spec.lifeStealPercent)) / 100));
+            if (lifeStealPct > 0 && hitRes.amount > 0) {
+              const steal = Math.max(1, Math.round((hitRes.amount * lifeStealPct) / 100));
               ctx.healPlayer(steal, ctx.itemDef.name);
               result.healed += steal;
             }
@@ -361,6 +504,17 @@
           result.statusesApplied.push({ side: "all_enemies", type: st.type, stacks: st.stacks });
         }
       }
+      if (spec.applyRandomEnemyStatus) {
+        const cfg = typeof spec.applyRandomEnemyStatus === "object" ? spec.applyRandomEnemyStatus : { stacks: Number(spec.applyRandomEnemyStatus) || 1 };
+        const pool = cfg.pool || ["poison", "burn", "frost", "weak", "vulnerable"];
+        const pick = pool[Math.floor(ctx.rng.next() * pool.length)];
+        const stacks = Number(cfg.stacks || cfg.value || 1);
+        ctx.applyPrimaryEnemyStatus(pick, stacks, ctx.itemDef.name);
+        result.statusesApplied.push({ side: "enemy", type: pick, stacks });
+      }
+      if (spec.removeEnemyArmor && ctx.removePrimaryEnemyArmor) {
+        ctx.removePrimaryEnemyArmor(Number(spec.removeEnemyArmor) || 0);
+      }
 
       // 7) 立刻结算敌人燃烧 / 打断敌人蓄力或攻击条 / 媒介连锁
       if (spec.triggerEnemyBurnTick) ctx.triggerEnemyBurnNow();
@@ -378,23 +532,45 @@
     }
   }
 
-  // ==================== 3. 覆盖率审计器（驱动安全物品池与框架演进） ====================
+  // ==================== 3. 覆盖率审计器（支持 9 类全字段深度真审计） ====================
   function auditItemCoverage(itemsById, opts) {
     const o = opts || {};
     const bagReg = o.bagRegistry || new BagEffectRegistry();
     const trigReg = o.triggerRegistry || new TriggerEffectRegistry();
+    const relicSet = o.supportedRelicEffects || SUPPORTED_RELIC_EFFECTS;
+    const buffSet = o.supportedBuffKeys || SUPPORTED_BUFF_KEYS;
+    const loopSet = o.supportedOnLoopKeys || SUPPORTED_ON_LOOP_KEYS;
+    const armorBlockSet = o.supportedOnArmorBlockKeys || SUPPORTED_ON_ARMOR_BLOCK_KEYS;
+    const periodicSet = o.supportedPeriodicKeys || SUPPORTED_PERIODIC_KEYS;
+    const consumableSet = o.supportedConsumableEffects || SUPPORTED_CONSUMABLE_EFFECTS;
+    const counterSet = o.supportedCounterConfigKeys || SUPPORTED_COUNTER_CONFIG_KEYS;
+
+    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    const sortMap = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
 
     const fullSupportedIds = [];
     const partialSupportedIds = [];
+    const deepSupportedIds = [];
+    const deepPartialIds = [];
+
     const unsupportedBagEffects = new Map();
     const unsupportedTriggerKeys = new Map();
+    const unsupportedRelicEffects = new Map();
+    const unsupportedBuffKeys = new Map();
+    const unsupportedOnLoopKeys = new Map();
+    const unsupportedOnArmorBlockKeys = new Map();
+    const unsupportedPeriodicKeys = new Map();
+    const unsupportedConsumableEffects = new Map();
+    const unsupportedCounterKeys = new Map();
 
     for (const [id, def] of Object.entries(itemsById || {})) {
-      let missing = 0;
+      let coreMissing = 0;
+      let extraMissing = 0;
+
       if (def.type === "bag" && def.bagEffect && def.bagEffect.type) {
         if (!bagReg.has(def.bagEffect.type)) {
-          missing++;
-          unsupportedBagEffects.set(def.bagEffect.type, (unsupportedBagEffects.get(def.bagEffect.type) || 0) + 1);
+          coreMissing++;
+          bump(unsupportedBagEffects, def.bagEffect.type);
         }
       }
       if (def.triggerTypeEffects) {
@@ -402,26 +578,105 @@
           if (!eff || typeof eff !== "object") continue;
           for (const k of Object.keys(eff)) {
             if (!trigReg.supportedKeys.has(k)) {
-              missing++;
-              unsupportedTriggerKeys.set(k, (unsupportedTriggerKeys.get(k) || 0) + 1);
+              coreMissing++;
+              bump(unsupportedTriggerKeys, k);
             }
           }
         }
       }
-      if (missing === 0) fullSupportedIds.push(id);
+      for (const re of def.relicEffects || []) {
+        if (re && re.type && !relicSet.has(re.type)) {
+          extraMissing++;
+          bump(unsupportedRelicEffects, re.type);
+        }
+      }
+      if (def.buffs && typeof def.buffs === "object") {
+        for (const b of Object.values(def.buffs)) {
+          if (!b || typeof b !== "object") continue;
+          for (const k of Object.keys(b)) {
+            if (!buffSet.has(k)) {
+              extraMissing++;
+              bump(unsupportedBuffKeys, k);
+            }
+          }
+        }
+      }
+      if (def.onLoopComplete && typeof def.onLoopComplete === "object") {
+        for (const k of Object.keys(def.onLoopComplete)) {
+          if (!loopSet.has(k)) {
+            extraMissing++;
+            bump(unsupportedOnLoopKeys, k);
+          }
+        }
+      }
+      if (def.onArmorBlock && typeof def.onArmorBlock === "object") {
+        for (const k of Object.keys(def.onArmorBlock)) {
+          if (!armorBlockSet.has(k)) {
+            extraMissing++;
+            bump(unsupportedOnArmorBlockKeys, k);
+          }
+        }
+      }
+      if (def.battlePeriodicEffects) {
+        const arr = Array.isArray(def.battlePeriodicEffects) ? def.battlePeriodicEffects : [def.battlePeriodicEffects];
+        for (const pe of arr) {
+          if (!pe || typeof pe !== "object") continue;
+          for (const k of Object.keys(pe)) {
+            if (!periodicSet.has(k)) {
+              extraMissing++;
+              bump(unsupportedPeriodicKeys, k);
+            }
+          }
+        }
+      }
+      for (const ce of def.consumableEffects || []) {
+        if (ce && ce.type && !consumableSet.has(ce.type)) {
+          extraMissing++;
+          bump(unsupportedConsumableEffects, ce.type);
+        }
+      }
+      if (def.counterConfig && typeof def.counterConfig === "object") {
+        for (const k of Object.keys(def.counterConfig)) {
+          if (!counterSet.has(k)) {
+            extraMissing++;
+            bump(unsupportedCounterKeys, k);
+          }
+        }
+      }
+
+      if (coreMissing === 0) fullSupportedIds.push(id);
       else partialSupportedIds.push(id);
+
+      if (coreMissing + extraMissing === 0) deepSupportedIds.push(id);
+      else deepPartialIds.push(id);
     }
 
     const total = Object.keys(itemsById || {}).length;
+    const useDeep = Boolean(o.deep);
+    const primaryFull = useDeep ? deepSupportedIds : fullSupportedIds;
+    const primaryPartial = useDeep ? deepPartialIds : partialSupportedIds;
+
     return {
       total,
-      fullSupportedCount: fullSupportedIds.length,
-      partialSupportedCount: partialSupportedIds.length,
-      fullCoverageRate: total > 0 ? +(fullSupportedIds.length / total).toFixed(4) : 1,
-      fullSupportedIds,
-      partialSupportedIds,
-      unsupportedBagEffects: [...unsupportedBagEffects.entries()].sort((a, b) => b[1] - a[1]),
-      unsupportedTriggerKeys: [...unsupportedTriggerKeys.entries()].sort((a, b) => b[1] - a[1]),
+      fullSupportedCount: primaryFull.length,
+      partialSupportedCount: primaryPartial.length,
+      fullCoverageRate: total > 0 ? +(primaryFull.length / total).toFixed(4) : 1,
+      fullSupportedIds: primaryFull,
+      partialSupportedIds: primaryPartial,
+      deepSupportedCount: deepSupportedIds.length,
+      deepPartialCount: deepPartialIds.length,
+      deepCoverageRate: total > 0 ? +(deepSupportedIds.length / total).toFixed(4) : 1,
+      deepSupportedIds,
+      deepPartialIds,
+      unsupportedBagEffects: sortMap(unsupportedBagEffects),
+      unsupportedTriggerKeys: sortMap(unsupportedTriggerKeys),
+      unsupportedRelicEffects: sortMap(unsupportedRelicEffects),
+      unsupportedBuffKeys: sortMap(unsupportedBuffKeys),
+      unsupportedOnLoopKeys: sortMap(unsupportedOnLoopKeys),
+      unsupportedOnArmorBlockKeys: sortMap(unsupportedOnArmorBlockKeys),
+      unsupportedPeriodicKeys: sortMap(unsupportedPeriodicKeys),
+      unsupportedConsumableEffects: sortMap(unsupportedConsumableEffects),
+      unsupportedCounterKeys: sortMap(unsupportedCounterKeys),
     };
   }
 
@@ -429,6 +684,13 @@
     normalizeStatusEntries,
     matchesTargetFilter,
     SUPPORTED_TRIGGER_KEYS,
+    SUPPORTED_RELIC_EFFECTS,
+    SUPPORTED_BUFF_KEYS,
+    SUPPORTED_ON_LOOP_KEYS,
+    SUPPORTED_ON_ARMOR_BLOCK_KEYS,
+    SUPPORTED_PERIODIC_KEYS,
+    SUPPORTED_CONSUMABLE_EFFECTS,
+    SUPPORTED_COUNTER_CONFIG_KEYS,
     BagEffectRegistry,
     TriggerEffectRegistry,
     auditItemCoverage,

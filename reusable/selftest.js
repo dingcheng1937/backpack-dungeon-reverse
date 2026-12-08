@@ -209,10 +209,10 @@ t("grid: LayoutHistory 撤销/重做", u1.step === 2 && r1.step === 3 && hist.ca
 
 const magicRes = new D.DamagePipeline().compute(20, { damageType: "magic", armor: 15, targetVulnerable: 1 });
 const weakRes = new D.DamagePipeline().compute(20, { damageType: "physical", armor: 0, attackerWeak: 1 });
-t("damage: 魔法无视护甲+易伤(25) / 虚弱(15)", magicRes.amount === 25 && magicRes.blocked === 0 && weakRes.amount === 15);
+t("damage: 魔法无视护甲+易伤(25) / 原版虚弱×0.7(14)", magicRes.amount === 25 && magicRes.blocked === 0 && weakRes.amount === 14);
 
 const cov = ER.auditItemCoverage(all);
-t("effect_registry: 真实 536 物品覆盖率审计 ≥ 80%", cov.total === 536 && cov.fullCoverageRate >= 0.80, `${cov.fullSupportedCount}/${cov.total} (${(cov.fullCoverageRate * 100).toFixed(1)}%)`);
+t("effect_registry: 真实 536 物品核心覆盖率审计 ≥ 80% 且支持 9 类深度审计", cov.total === 536 && cov.fullCoverageRate >= 0.80 && cov.deepSupportedCount > 0, `核心 ${cov.fullSupportedCount}/${cov.total} | 9类深度 ${cov.deepSupportedCount}/${cov.total}`);
 
 // ---------- 9. save：真实存档封包往返 + 纯 JS SHA-256 一致性 ----------
 (async () => {
