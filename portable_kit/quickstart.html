@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>便携包自检 · 8 个通用模块</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>便携包自检 · 9 个通用模块</title>
 <style>
 body{background:#0d1117;color:#e6edf3;font:14px/1.7 -apple-system,"Microsoft YaHei",sans-serif;padding:20px;max-width:860px;margin:0 auto}
 h1{font-size:20px;color:#58a6ff}pre{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:12px;overflow:auto}
 .ok{color:#3fb950}.bad{color:#f85149}
 </style></head><body>
-<h1>便携包自检 —— 8 个通用模块（全自造数据，零游戏耦合）</h1>
-<p>如果下面 8 行都显示 PASS，说明全部模块都能在你的项目里独立运行（支持 <code>file://</code> 直接双击）。</p>
+<h1>便携包自检 —— 9 个通用模块（全自造数据，零游戏耦合）</h1>
+<p>如果下面 9 行都显示 PASS，说明全部模块都能在你的项目里独立运行（支持 <code>file://</code> 直接双击）。</p>
 <pre id="out"></pre>
 <script src="lib/shape.js"></script>
 <script src="lib/grid.js"></script>
@@ -60,7 +60,12 @@ h1{font-size:20px;color:#58a6ff}pre{background:#161b22;border:1px solid #30363d;
   const d0=new DamageKit.DamagePipeline({immune:0}).compute(100);
   t("damage: 自定义乘区与0倍率免疫", d.amount===15 && d0.amount===0, "amount="+d.amount);
 
-  // 8. save：封包与篡改检测（file:// 自动纯 JS SHA-256 兜底）
+  // 8. effect_registry：包裹/触发注册表与 9 类深度审计
+  const bagReg=new EffectRegistryKit.BagEffectRegistry();
+  const cov=EffectRegistryKit.auditItemCoverage({b1:{type:"bag",bagEffect:{type:"armor_on_trigger",value:2}},w1:{type:"weapon",triggerTypeEffects:{circle:{damage:10,staminaCost:5}}}},{deep:true});
+  t("effect_registry: 注册表与9类深度审计", bagReg.has("armor_on_trigger") && cov.deepSupportedCount===2, "deep="+cov.deepSupportedCount+"/"+cov.total);
+
+  // 9. save：封包与篡改检测（file:// 自动纯 JS SHA-256 兜底）
   const codec=new SaveKit.SaveCodec(SaveKit.browserAdapter);
   const pkt=await codec.pack({hp:99,seed:"abc"});
   const up=await codec.unpack(pkt);
