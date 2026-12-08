@@ -1,9 +1,8 @@
 /* ============================================================
- * mvp_prototype/data/config.js —— 全局基础数值、节拍与初始预设配置
+ * mvp_prototype/data/config.js —— MVP 全局数值、节拍与探索闭环配置
  *
- * 纯数据配置表（零逻辑、零 DOM），可直接替换为独立 JSON。
- * 所有三阶段节奏参数、暂停/慢放档位、打断惩罚、状态倍率与
- * 《潜渊暗界》感知/理智/暗账钩子开关均集中在此维护。
+ * 纯数据配置表（零逻辑、零 DOM），聚焦战斗核心体验与
+ * 「自动探索 → 分层随机遇敌 → 判断回城 → 据点提升」主循环。
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
@@ -14,25 +13,24 @@
   "use strict";
 
   return {
-    version: "2.0.0",
-    defaultSeed: "mvp-v2-001",
+    version: "3.0.0-mvp",
+    defaultSeed: "mvp-core-001",
 
-    // 二维网格背包基础尺寸（据点“战术背囊架 Lv2”可扩容至 6×6）
+    // 二维网格背包尺寸（据点“战术背囊架 Lv2”可永久扩容至 6×6）
     backpack: {
       cols: 6,
       rows: 5,
       expandedRows: 6,
     },
 
-    // 四大类物品元数据（用于 UI 分类标签、徽章颜色与筛选）
+    // 三大精简分类（零多余品类）
     categories: {
-      combat: { id: "combat", name: "战斗拼装", short: "战", color: "#f97316" },
-      survival: { id: "survival", name: "生存补给", short: "生", color: "#22c55e" },
-      economy: { id: "economy", name: "经济等价", short: "经", color: "#eab308" },
-      material: { id: "material", name: "建造材料", short: "材", color: "#64748b" },
+      combat: { id: "combat", name: "战斗装备", short: "战", color: "#f97316" },
+      supply: { id: "supply", name: "补给战术", short: "补", color: "#22c55e" },
+      material: { id: "material", name: "改造建材", short: "材", color: "#64748b" },
     },
 
-    // 放慢节奏与三阶段战斗节拍配置
+    // 战斗三阶段节拍与操控手感参数
     combatPacing: {
       speedModes: [
         { id: "pause", scale: 0, label: "暂停 0x" },
@@ -41,30 +39,41 @@
         { id: "fast", scale: 1.5, label: "加速 1.5x" },
       ],
       defaultSpeedId: "normal",
-      // 敌方进入可打断蓄力窗口时自动切入 0.35x 慢放，窗口结束自动恢复原速（顶栏可一键开关）
       autoSlowOnInterruptible: true,
       autoSlowScale: 0.35,
-      // 主动按打断技时自动锁定蓄力目标并即时覆盖自动普攻抬手（5步→1步）
       smartInterruptOverride: true,
-      // 重击/暴击/打断顿帧表现窗（仅视觉表现层顿帧，不污染无头逻辑确定性）
       hitStopSec: 0.065,
-      // 玩家抬手被敌方打断时的统一结算规则
       interruptPenalty: {
         staggerRecovery: 0.75,
         skillCooldownRatio: 0.4,
         energyRefundRatio: 0.5,
       },
-      // 玩家手动取消抬手/拖拽覆盖时的结算规则
       manualCancel: {
         cancelRecovery: 0.15,
         refundCost: true,
       },
-      // 最小抬手与后摇下限，避免叠加减速后退化为瞬间跳帧
       minWindupSec: 0.25,
       minRecoverySec: 0.20,
     },
 
-    // 玩家基础属性与《潜渊暗界》感知/理智/暗账钩子位
+    // 自动探索与回城（搜打撤主循环）配置
+    exploration: {
+      stepSeconds: 0.80, // 探索条走一格所需秒数
+      stepsPerEvent: 4, // 走满 4 格（3.2s）触发一次事件
+      maxDisplayDepth: 10,
+      // 基础事件权重：战斗 / 拾获物资点 / 空走廊
+      eventWeights: { battle: 62, supply: 28, quiet: 10 },
+      battleWeightPerDepth: 3.0, // 越深越容易遇敌
+      supplyLootCount: 1, // 物资点基础件数（深度>=3额外+1）
+      supplyCreditsBase: 14,
+      supplyCreditsPerDepth: 4,
+      lootCountPerTwoDepth: 1, // 每深入 2 层，战斗战利品 +1
+      healOnReturn: "full", // 安全回城自动免费回满 HP，武器耐久需在据点维护
+      warnHpRatio: 0.45, // 探索看板低血量预警阈值
+      warnDurabilityRatio: 0.35, // 探索看板低耐久预警阈值
+    },
+
+    // 玩家基础战斗属性（聚焦 HP / 护盾 / 能量）
     player: {
       name: "探索者",
       maxHp: 110,
@@ -73,24 +82,9 @@
       startEnergy: 2.0,
       energyPerSec: 0.24,
       energyOnHit: 0.20,
-      // 预留《潜渊暗界》感知/理智压制开关（默认关闭衰减，可在调试面板实时切换体验）
-      perception: {
-        enabled: false,
-        maxSanity: 100,
-        startSanity: 100,
-        drainPerSecWhenEnabled: 1.4,
-        narrowThreshold: 60,
-        blurredThreshold: 30,
-      },
-      // 预留《潜渊暗界》暗账/承负计数钩子
-      hiddenDebt: {
-        enabled: true,
-        start: 0,
-        threshold: 5,
-      },
     },
 
-    // 无武器或全部武器损毁时的空手兜底动作（同样走三阶段）
+    // 所有武器损毁或未持械时的空手兜底动作
     fallbackAttack: {
       id: "bare_hands",
       name: "空手搏击",
@@ -104,7 +98,7 @@
       },
     },
 
-    // 战斗状态定义表（全数据驱动）
+    // 8 个高频实战战斗状态（全部真实参与战斗博弈）
     statuses: {
       vulnerable: {
         id: "vulnerable",
@@ -147,23 +141,6 @@
         windupReducePct: 0.20,
         recoveryReducePct: 0.20,
       },
-      adrenaline: {
-        id: "adrenaline",
-        name: "肾上腺素",
-        short: "狂飙",
-        color: "#06b6d4",
-        isDebuff: false,
-        windupReducePct: 0.30,
-        recoveryReducePct: 0.12,
-      },
-      well_fed: {
-        id: "well_fed",
-        name: "饱腹稳态",
-        short: "饱腹",
-        color: "#4ade80",
-        isDebuff: false,
-        recoveryReducePct: 0.15,
-      },
       guard_dr: {
         id: "guard_dr",
         name: "格挡姿态",
@@ -178,7 +155,7 @@
         short: "反震",
         color: "#60a5fa",
         isDebuff: false,
-        counterDamage: 9,
+        counterDamage: 10,
         counterStatus: { id: "vulnerable", duration: 3.0 },
       },
       overdrive: {
@@ -191,117 +168,75 @@
         outgoingDamageMult: 1.35,
         extraDurabilityCost: 1,
       },
-      fatigue: {
-        id: "fatigue",
-        name: "药效反噬",
-        short: "反噬",
-        color: "#a855f7",
-        isDebuff: true,
-        recoveryIncreasePct: 0.25,
-      },
     },
 
-    // 开局起始配置（进界面即覆盖四大类物品 + 邻接加成 + 左右手预装 + 可立即改造/建造）
+    // 白板开局：仓库为空、信用 15（迫使第 1 趟必须先出门搜刮再回城提升）
     starterLoadout: {
-      credits: 45,
+      credits: 15,
       backpack: [
         { itemId: "makeshift_shiv", x: 0, y: 0, rot: 0, slotHand: "left" },
-        { itemId: "whetstone_pad", x: 1, y: 0, rot: 0 },
-        { itemId: "scrap_shield", x: 2, y: 0, rot: 0, slotHand: "right" },
-        { itemId: "electrolyte_drink", x: 0, y: 2, rot: 0 },
-        { itemId: "bandage_pack", x: 1, y: 2, rot: 0 },
-        { itemId: "brass_scrip", x: 4, y: 0, rot: 0 },
+        { itemId: "pipe_club", x: 1, y: 0, rot: 0, slotHand: "right" },
+        { itemId: "scrap_shield", x: 2, y: 0, rot: 0 },
+        { itemId: "bandage_pack", x: 4, y: 0, rot: 0 },
+        { itemId: "electrolyte_drink", x: 4, y: 1, rot: 0 },
       ],
-      stash: [
-        "spring_core",
-        "precision_kit",
-        "steel_pipe",
-        "scrap_metal",
-        "power_cell",
-        "facility_alloy",
-        "stim_ampoule",
-      ],
+      stash: [],
     },
 
-    // 战斗胜利战利品数量、信用奖励与权重表（四类均衡掉落）
+    // 战败后若仓库与背包一件武器都没有，免费补发的防软锁应急装
+    emergencyStarterKit: [
+      { itemId: "makeshift_shiv", x: 0, y: 0, rot: 0, slotHand: "left" },
+      { itemId: "scrap_shield", x: 1, y: 0, rot: 0, slotHand: "right" },
+    ],
+
+    // 战斗胜利与探索战利品配置（深层稀有材料权重明显抬升）
     reward: {
-      dropCount: 4,
-      healBetweenWaves: 14,
-      baseCredits: 25,
-      creditsPerWave: 10,
+      dropCount: 2,
+      healBetweenWaves: 4,
+      baseCredits: 22,
+      creditsPerDepth: 12,
       pool: [
-        // 建造/改造材料
-        { itemId: "scrap_metal", weight: 16 },
-        { itemId: "steel_pipe", weight: 12 },
-        { itemId: "spring_core", weight: 12 },
-        { itemId: "power_cell", weight: 12 },
-        { itemId: "precision_kit", weight: 11 },
-        { itemId: "facility_alloy", weight: 11 },
-        { itemId: "herb_bundle", weight: 9 },
-        { itemId: "chem_vial", weight: 9 },
-        { itemId: "blueprint_heavy", weight: 6 },
-        { itemId: "repair_kit", weight: 9 },
-        // 生存补给
-        { itemId: "ration_bar", weight: 8 },
-        { itemId: "electrolyte_drink", weight: 9 },
-        { itemId: "bandage_pack", weight: 8 },
-        { itemId: "stim_ampoule", weight: 7 },
-        { itemId: "sedative_tonic", weight: 5 },
-        // 经济等价物
-        { itemId: "brass_scrip", weight: 11 },
-        { itemId: "abyss_coin", weight: 7 },
-        { itemId: "relic_chronometer", weight: 4 },
-        // 战斗战术与联动件
-        { itemId: "emp_grenade", weight: 7 },
-        { itemId: "whetstone_pad", weight: 6 },
-        { itemId: "capacitor_coil", weight: 6 },
-        { itemId: "stabilizer_brace", weight: 6 },
+        // 改造与据点核心材料（主产出：驱动回城提升）
+        { itemId: "scrap_metal", weight: 28, minDepth: 1, depthBonus: -2 },
+        { itemId: "precision_kit", weight: 20, minDepth: 1, depthBonus: 4 },
+        { itemId: "facility_alloy", weight: 18, minDepth: 1, depthBonus: 4 },
+        { itemId: "blueprint_heavy", weight: 4, minDepth: 2, depthBonus: 5 },
+        // 补给与战术续航（稀缺：避免地牢内无限永动）
+        { itemId: "bandage_pack", weight: 7, minDepth: 1, depthBonus: 0 },
+        { itemId: "electrolyte_drink", weight: 6, minDepth: 1, depthBonus: 0 },
+        { itemId: "repair_kit", weight: 5, minDepth: 1, depthBonus: 1 },
+        { itemId: "emp_grenade", weight: 7, minDepth: 1, depthBonus: 2 },
+        // 背包空间联动贴片
+        { itemId: "whetstone_pad", weight: 7, minDepth: 1, depthBonus: 2 },
+        { itemId: "capacitor_coil", weight: 5, minDepth: 2, depthBonus: 3 },
       ],
     },
 
-    // 调试面板按四大类一键注入预设
+    // 调试面板快速注入预设（仅用于开发验证）
     debugPresets: {
       combatPack: [
         "hydraulic_blade",
-        "pneumatic_breaker",
         "reactive_aegis",
-        "emp_grenade",
+        "pneumatic_breaker",
+        "whetstone_pad",
         "capacitor_coil",
-        "stabilizer_brace",
       ],
-      survivalPack: [
-        "ration_bar",
-        "electrolyte_drink",
+      supplyPack: [
         "bandage_pack",
-        "stim_ampoule",
-        "sedative_tonic",
-      ],
-      economyPack: [
-        "brass_scrip",
-        "brass_scrip",
-        "abyss_coin",
-        "relic_chronometer",
+        "electrolyte_drink",
+        "emp_grenade",
+        "repair_kit",
       ],
       materialPack: [
         "scrap_metal",
         "scrap_metal",
-        "steel_pipe",
-        "spring_core",
-        "power_cell",
+        "scrap_metal",
         "precision_kit",
         "precision_kit",
         "facility_alloy",
         "facility_alloy",
         "blueprint_heavy",
-        "repair_kit",
       ],
-    },
-
-    // 战败/撤离结算基础策略
-    runEndPolicy: {
-      wipeBackpackOnDefeat: true,
-      wipeStashOnDefeat: true,
-      keepFacilitiesOnDefeat: true,
     },
   };
 });

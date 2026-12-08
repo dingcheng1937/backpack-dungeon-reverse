@@ -171,8 +171,12 @@
     // 2) 生成产物实例（融合装配台据点加成）
     const inheritOpts = {};
     if (resultDef.type === "weapon") {
-      if (bonuses.craftDurabilityBonus) inheritOpts.bonusMaxDurability = bonuses.craftDurabilityBonus;
-      if (bonuses.craftChargesBonus) inheritOpts.bonusMaxCharges = bonuses.craftChargesBonus;
+      if (resultDef.maxDurability != null && bonuses.craftDurabilityBonus) {
+        inheritOpts.bonusMaxDurability = bonuses.craftDurabilityBonus;
+      }
+      if (resultDef.maxCharges != null && bonuses.craftChargesBonus) {
+        inheritOpts.bonusMaxCharges = bonuses.craftChargesBonus;
+      }
     }
     if (recipe.inheritMods) {
       if (recipe.inheritMods.durability != null) inheritOpts.durability = recipe.inheritMods.durability;

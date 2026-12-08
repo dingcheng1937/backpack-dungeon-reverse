@@ -271,8 +271,8 @@
       const syn = o.synergy || {};
       const rng = o.rng;
 
-      const baseDurCost = (def.durabilityCost != null ? def.durabilityCost : 1) + (o.extraDurabilityCost || 0);
-      const baseChgCost = def.chargeCost != null ? def.chargeCost : 1;
+      const baseDurCost = (def.durabilityCost != null ? def.durabilityCost : (entry.maxDurability != null ? 1 : 0)) + (o.extraDurabilityCost || 0);
+      const baseChgCost = def.chargeCost != null ? def.chargeCost : (entry.maxCharges != null ? 1 : 0);
 
       entry.attackCount = (entry.attackCount || 0) + 1;
 
@@ -363,15 +363,16 @@
 
       let target = preferredUid ? candidates.find((c) => c.uid === preferredUid) : null;
       if (!target) {
+        const wearRatio = (item) => {
+          const parts = [];
+          if (item.maxDurability != null) parts.push((item.durability || 0) / Math.max(1, item.maxDurability));
+          if (item.maxCharges != null) parts.push((item.charges || 0) / Math.max(1, item.maxCharges));
+          if (!parts.length) return 1;
+          return parts.reduce((s, v) => s + v, 0) / parts.length;
+        };
         candidates.sort((a, b) => {
           if (a.broken !== b.broken) return a.broken ? -1 : 1;
-          const ratioA =
-            ((a.durability || 0) / Math.max(1, a.maxDurability || 1)) +
-            ((a.charges || 0) / Math.max(1, a.maxCharges || 1));
-          const ratioB =
-            ((b.durability || 0) / Math.max(1, b.maxDurability || 1)) +
-            ((b.charges || 0) / Math.max(1, b.maxCharges || 1));
-          return ratioA - ratioB;
+          return wearRatio(a) - wearRatio(b);
         });
         target = candidates[0];
       }
@@ -408,12 +409,42 @@
       let count = 0;
       for (const e of this.entries) {
         if (e.type !== "weapon") continue;
+        const needDur = e.maxDurability != null && e.durability < e.maxDurability;
+        const needChg = e.maxCharges != null && e.charges < e.maxCharges;
+        if (!e.broken && !needDur && !needChg) continue;
         if (e.maxDurability != null) e.durability = e.maxDurability;
         if (e.maxCharges != null) e.charges = e.maxCharges;
         e.broken = false;
         count++;
       }
       return count;
+    }
+
+    hasUsableWeapon() {
+      return this.entries.some((e) => e.type === "weapon" && !e.broken);
+    }
+
+    getWeaponDurabilitySummary() {
+      const list = [];
+      let minRatio = 1;
+      for (const e of this.entries) {
+        if (e.type !== "weapon" || e.maxDurability == null) continue;
+        const def = this.getDef(e);
+        const ratio = e.durability / Math.max(1, e.maxDurability);
+        if (ratio < minRatio) minRatio = ratio;
+        list.push({
+          uid: e.uid,
+          itemId: e.itemId,
+          name: def ? def.name : e.itemId,
+          short: def ? def.short || def.name : e.itemId,
+          icon: def ? def.icon : "",
+          durability: e.durability,
+          maxDurability: e.maxDurability,
+          ratio,
+          broken: e.broken,
+        });
+      }
+      return { list, minRatio: list.length ? minRatio : 0 };
     }
 
     getFreeCellCount() {

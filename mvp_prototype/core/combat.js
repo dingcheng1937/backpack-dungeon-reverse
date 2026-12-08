@@ -75,16 +75,9 @@
           : Boolean(this.config.combatPacing && this.config.combatPacing.autoSlowOnInterruptible);
       this.autoSlowActive = false;
       this._speedBeforeAutoSlow = null;
+      this._autoSlowSuppressedUntilClear = false;
 
-      // 感知压力钩子开关（可由调试面板实时切换验证《潜渊暗界》钩子）
       const pCfg = this.config.player;
-      this.perceptionEnabled =
-        opts.perceptionEnabled != null
-          ? Boolean(opts.perceptionEnabled)
-          : Boolean(pCfg.perception && pCfg.perception.enabled);
-
-      // 延迟副作用队列（如强心针 5s 后触发 fatigue）
-      this.delayedEffects = [];
 
       // 详细数值验证遥测指标
       this.metrics = {
@@ -109,7 +102,7 @@
         },
       };
 
-      // 玩家战斗实体
+      // 玩家战斗实体（聚焦 HP / 护盾 / 能量 / 状态）
       this.player = {
         name: pCfg.name,
         hp: opts.playerHp != null ? opts.playerHp : pCfg.maxHp,
@@ -119,10 +112,6 @@
         energy: pCfg.startEnergy != null ? pCfg.startEnergy : 2.0,
         maxEnergy: pCfg.maxEnergy || 4,
         statuses: {},
-        sanity: pCfg.perception ? pCfg.perception.startSanity : 100,
-        maxSanity: pCfg.perception ? pCfg.perception.maxSanity : 100,
-        perceptionBand: "clear",
-        hiddenDebt: pCfg.hiddenDebt ? pCfg.hiddenDebt.start : 0,
       };
 
       // 技能冷却与单场次数记录
@@ -274,6 +263,13 @@
       const modes = (this.config.combatPacing && this.config.combatPacing.speedModes) || [];
       const found = modes.find((m) => m.id === modeId);
       if (!found) return { ok: false, reason: "未知倍速档位" };
+      const slowScale = (this.config.combatPacing && this.config.combatPacing.autoSlowScale) || 0.35;
+      // 若玩家在蓄力窗口期间手动切回 1x/1.5x，本窗口尊重玩家不再强行拉回慢放
+      if (this.getInterruptibleEnemies().length > 0 && found.scale > slowScale + 0.01) {
+        this._autoSlowSuppressedUntilClear = true;
+      } else if (found.scale <= slowScale + 0.01 && found.scale > 0) {
+        this._autoSlowSuppressedUntilClear = false;
+      }
       this.autoSlowActive = false;
       this._speedBeforeAutoSlow = null;
       this.speedModeId = found.id;
@@ -284,9 +280,14 @@
     }
 
     setTimeScale(scale) {
+      const nextScale = Math.max(0, Number(scale) || 0);
+      const slowScale = (this.config.combatPacing && this.config.combatPacing.autoSlowScale) || 0.35;
+      if (this.getInterruptibleEnemies().length > 0 && nextScale > slowScale + 0.01) {
+        this._autoSlowSuppressedUntilClear = true;
+      }
       this.autoSlowActive = false;
       this._speedBeforeAutoSlow = null;
-      this.timeScale = Math.max(0, Number(scale) || 0);
+      this.timeScale = nextScale;
       this.paused = this.timeScale <= 0;
       const modes = (this.config.combatPacing && this.config.combatPacing.speedModes) || [];
       const match = modes.find((m) => Math.abs(m.scale - this.timeScale) < 0.02);
@@ -336,7 +337,13 @@
       const charging = this.getInterruptibleEnemies();
       const slowScale = (this.config.combatPacing && this.config.combatPacing.autoSlowScale) || 0.35;
 
-      if (this.autoSlowEnabled && charging.length > 0) {
+      if (charging.length === 0) {
+        this._autoSlowSuppressedUntilClear = false;
+        if (this.autoSlowActive) this._restoreFromAutoSlow();
+        return;
+      }
+
+      if (this.autoSlowEnabled && !this._autoSlowSuppressedUntilClear) {
         if (!this.autoSlowActive && this.timeScale > slowScale + 0.01) {
           this._speedBeforeAutoSlow = { modeId: this.speedModeId, scale: this.timeScale };
           this.autoSlowActive = true;
@@ -999,17 +1006,6 @@
       return res;
     }
 
-    // ==================== 延迟副作用调度 ====================
-    scheduleDelayedStatus(side, statusId, duration, delay, sourceName) {
-      this.delayedEffects.push({
-        side,
-        statusId,
-        duration,
-        remainingDelay: delay,
-        sourceName,
-      });
-    }
-
     // ==================== 主时间步 step(dt) ====================
     step(dt) {
       if (this.finished) return;
@@ -1029,28 +1025,7 @@
     _tickSlice(dt) {
       this.elapsed += dt;
 
-      // 1) 环境与感知钩子
-      this.hooks.onTickEnvironment(this, dt);
-
-      // 2) 延迟副作用倒计时
-      for (let i = this.delayedEffects.length - 1; i >= 0; i--) {
-        const de = this.delayedEffects[i];
-        de.remainingDelay -= dt;
-        if (de.remainingDelay <= 0) {
-          this.delayedEffects.splice(i, 1);
-          if (de.side === "player") {
-            this._applyStatus(this.player, "player", { id: de.statusId, duration: de.duration });
-            this.bus.emit("delayed_effect_triggered", {
-              statusId: de.statusId,
-              statusName: this._statusName(de.statusId),
-              duration: de.duration,
-              source: de.sourceName,
-            });
-          }
-        }
-      }
-
-      // 3) 玩家能量回复与技能冷却
+      // 1) 玩家能量回复与技能冷却
       const pCfg = this.config.player;
       this.player.energy = Math.min(this.player.maxEnergy, this.player.energy + (pCfg.energyPerSec || 0.24) * dt);
       for (const id of Object.keys(this.skillCooldowns)) {
@@ -1059,7 +1034,7 @@
         }
       }
 
-      // 4) 推进状态持续时间与 DOT（如流血）
+      // 2) 推进状态持续时间与 DOT（如流血）
       this._tickStatuses(this.player, "player", dt);
       for (const enemy of this.enemies) {
         if (enemy.alive) this._tickStatuses(enemy, enemy.uid, dt);
@@ -1245,7 +1220,8 @@
         if (target.alive && stunAfterHit > 0) {
           this._applyStatus(target, target.uid, { id: "stun", duration: stunAfterHit });
         }
-        if (target.alive && combat.onHitStatus && hitIdx === 0) {
+        // 多段连击武器（如液压快刃 2 连击）：可叠层状态（如流血）每击均叠加
+        if (target.alive && combat.onHitStatus && (hitIdx === 0 || combat.onHitStatus.stacks)) {
           this._applyStatus(target, target.uid, combat.onHitStatus);
         }
 
@@ -1347,6 +1323,45 @@
       }
     }
 
+    // 技能伤害随武器成长：优先取当前左右手已持握的最强进攻武器（含邻接增伤），
+    // 若两手均无进攻武器再回退背包内最强完好武器或空手兜底。
+    _bestWeaponDamage() {
+      const calcEntryDamage = (entry) => {
+        if (!entry || entry.broken) return 0;
+        const def = this.itemsById[entry.itemId];
+        if (!def || !def.handUsable || !def.combat || !def.combat.damage) return 0;
+        const syn = (this.synergy && this.synergy.byTargetUid && this.synergy.byTargetUid[entry.uid]) || {};
+        const perHit = def.combat.damage + (syn.damageFlat || 0);
+        return perHit * (def.combat.multiHit || 1);
+      };
+
+      let bestSlotted = 0;
+      for (const side of ["left", "right"]) {
+        const uid = this.hands && this.hands[side] ? this.hands[side].slottedWeaponUid : null;
+        if (!uid || uid === "__fallback__") continue;
+        const d = calcEntryDamage(this.backpack.getByUid(uid));
+        if (d > bestSlotted) bestSlotted = d;
+      }
+      if (bestSlotted > 0) return bestSlotted;
+
+      let bestInBag = 0;
+      for (const entry of this.backpack.entries) {
+        const d = calcEntryDamage(entry);
+        if (d > bestInBag) bestInBag = d;
+      }
+      if (bestInBag > 0) return bestInBag;
+
+      const fb = this.config.fallbackAttack;
+      return (fb && fb.combat && fb.combat.damage) || 6;
+    }
+
+    _scaledSkillDamage(eff) {
+      const base = eff.damage || 0;
+      const scale = eff.damageScaleFromHand || 0;
+      if (!scale) return base;
+      return Math.max(1, Math.round(base + this._bestWeaponDamage() * scale));
+    }
+
     _executeSkill(hand, act) {
       const skill = act.def;
       this.skillCooldowns[skill.id] = skill.cooldown;
@@ -1399,7 +1414,7 @@
               sourceName: skill.name,
               animStyle: act.animStyle,
               target,
-              baseDamage: eff.damage,
+              baseDamage: this._scaledSkillDamage(eff),
               armorPen: eff.armorPen || 0,
               skillDef: skill,
               canCrit: false,
@@ -1419,15 +1434,6 @@
           }
         }
       }
-
-      // 技能代价/理智/暗账钩子
-      this.hooks.onAfterActionCost({
-        kind: "skill",
-        actor: this.player,
-        def: skill,
-        battle: this,
-        notes,
-      });
 
       this.bus.emit("skill_cast", {
         handSide: hand.side,
@@ -1535,15 +1541,6 @@
       if (consumeRes && consumeRes.depleted) {
         this.synergy = this.backpack.computeSynergies();
       }
-
-      // 生存补给副作用/理智/暗账钩子
-      this.hooks.onAfterActionCost({
-        kind: "consumable",
-        actor: this.player,
-        def,
-        battle: this,
-        notes,
-      });
 
       this.bus.emit("item_used", {
         itemUid,
@@ -1969,6 +1966,7 @@
           maxUses: s.maxUses,
           usesLeft: this.skillUsesLeft[s.id],
           timing: this.computeEffectiveTiming(s.timing, null),
+          previewDamage: s.effects && s.effects.damage ? this._scaledSkillDamage(s.effects) : null,
           ready: check.ok,
           blockCode: check.ok ? "OK" : check.code,
           blockReason: check.ok ? "" : check.reason,
@@ -1996,7 +1994,6 @@
           damage: e.currentIntent.damage || 0,
           remaining: +(Math.max(0, e.phaseDuration - e.phaseTimer)).toFixed(1),
         })),
-        perceptionEnabled: this.perceptionEnabled,
         selectedTargetUid: target ? target.uid : null,
         player: {
           name: this.player.name,
@@ -2006,10 +2003,6 @@
           armor: this.player.armor,
           energy: +this.player.energy.toFixed(2),
           maxEnergy: this.player.maxEnergy,
-          sanity: Math.round(this.player.sanity),
-          maxSanity: this.player.maxSanity,
-          perceptionBand: this.player.perceptionBand,
-          hiddenDebt: this.player.hiddenDebt,
           statuses: Object.entries(this.player.statuses).map(([id, st]) => ({
             id,
             name: this._statusName(id),

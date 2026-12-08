@@ -1,21 +1,16 @@
 /* ============================================================
- * mvp_prototype/data/enemies.js —— 三阶段敌方模板与波次组合配置（纯数据）
+ * mvp_prototype/data/enemies.js —— 三阶段敌方单位与按深度分层随机遇敌池（纯数据）
  *
- * 所有敌人行动均显式拆分为三阶段：
- *   - idle     : 极短节奏间隔（便于视觉区分轮次）
- *   - windup   : 显式抬手读条与意图提示（部分重击/干扰技可被打断）
- *   - active   : 执行判定瞬间与轨迹/受击演出窗
- *   - recovery : 收招喘息阶段（安全输出窗口）
- *
- * 扩展字段说明：
- *   - weaknessTags: 目标弱点标签（匹配武器 tags 时由 RuleHooks 触发额外破局/增伤）
- *   - disruptPlayerWindup: 命中时可打断玩家正在抬手读条的手槽（实测读条中断反馈）
+ * 遇敌与难度保证：
+ *   - 按深度 1 / 2 / 3 / 4+ 从对应加权随机池抽取敌群（确定性种子可复现）
+ *   - 逐层缩放直接按 (depth - 1) 单调线性递增，杜绝深层难度倒挂
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
   root.MvpData = root.MvpData || {};
   root.MvpData.ENEMIES = api.ENEMIES;
+  root.MvpData.ENCOUNTER_POOLS = api.ENCOUNTER_POOLS;
   root.MvpData.ENCOUNTERS = api.ENCOUNTERS;
   root.MvpData.ENCOUNTER_SCALING = api.ENCOUNTER_SCALING;
 })(typeof window !== "undefined" ? window : globalThis, function () {
@@ -28,7 +23,7 @@
       short: "清道夫",
       color: "#94a3b8",
       accent: "#ef4444",
-      maxHp: 74,
+      maxHp: 68,
       armor: 1,
       idleGap: 0.55,
       weaknessTags: ["melee"],
@@ -36,14 +31,14 @@
         {
           type: "attack",
           label: "锈刃劈砍",
-          damage: 10,
+          damage: 9,
           timing: { windup: 1.85, active: 0.25, recovery: 1.35 },
           interruptible: false,
         },
         {
           type: "attack",
           label: "突进斜斩",
-          damage: 13,
+          damage: 12,
           timing: { windup: 2.10, active: 0.25, recovery: 1.45 },
           interruptible: false,
         },
@@ -55,15 +50,15 @@
       short: "干扰机",
       color: "#38bdf8",
       accent: "#facc15",
-      maxHp: 66,
+      maxHp: 62,
       armor: 0,
       idleGap: 0.85,
-      weaknessTags: ["electric", "ranged"],
+      weaknessTags: ["electric"],
       intents: [
         {
           type: "disrupt_attack",
           label: "干扰脉冲",
-          damage: 11,
+          damage: 10,
           disruptPlayerWindup: true,
           timing: { windup: 2.65, active: 0.26, recovery: 1.55 },
           interruptible: true,
@@ -74,7 +69,7 @@
           label: "裂伤射线",
           damage: 9,
           status: { id: "bleed", duration: 4.5, stacks: 1 },
-          timing: { windup: 1.70, active: 0.24, recovery: 1.30 },
+          timing: { windup: 1.75, active: 0.24, recovery: 1.35 },
           interruptible: false,
         },
       ],
@@ -85,7 +80,7 @@
       short: "盾卫",
       color: "#60a5fa",
       accent: "#93c5fd",
-      maxHp: 90,
+      maxHp: 92,
       armor: 3,
       idleGap: 0.60,
       weaknessTags: ["heavy"],
@@ -93,15 +88,15 @@
         {
           type: "shield",
           label: "架起铁盾",
-          shield: 20,
+          shield: 22,
           timing: { windup: 1.60, active: 0.24, recovery: 1.30 },
           interruptible: false,
         },
         {
           type: "attack",
           label: "重盾冲撞",
-          damage: 15,
-          timing: { windup: 2.10, active: 0.28, recovery: 1.50 },
+          damage: 16,
+          timing: { windup: 2.05, active: 0.28, recovery: 1.45 },
           interruptible: false,
         },
       ],
@@ -112,7 +107,7 @@
       short: "重锤手",
       color: "#fb923c",
       accent: "#f97316",
-      maxHp: 108,
+      maxHp: 112,
       armor: 2,
       idleGap: 0.65,
       weaknessTags: ["interrupt"],
@@ -120,16 +115,16 @@
         {
           type: "attack",
           label: "重锤横扫",
-          damage: 14,
-          timing: { windup: 2.00, active: 0.28, recovery: 1.50 },
+          damage: 16,
+          timing: { windup: 1.95, active: 0.28, recovery: 1.45 },
           interruptible: false,
         },
         {
           type: "charge_attack",
           label: "蓄力粉碎",
-          damage: 32,
+          damage: 34,
           disruptPlayerWindup: true,
-          timing: { windup: 3.30, active: 0.34, recovery: 1.90 },
+          timing: { windup: 3.25, active: 0.34, recovery: 1.85 },
           interruptible: true,
           stunOnInterrupt: 2.8,
         },
@@ -141,7 +136,7 @@
       short: "督军",
       color: "#c084fc",
       accent: "#f43f5e",
-      maxHp: 145,
+      maxHp: 148,
       armor: 3,
       idleGap: 0.55,
       weaknessTags: ["interrupt", "electric"],
@@ -149,24 +144,24 @@
         {
           type: "attack",
           label: "压制斩击",
-          damage: 15,
+          damage: 17,
           status: { id: "vulnerable", duration: 3.5 },
-          timing: { windup: 1.95, active: 0.28, recovery: 1.45 },
+          timing: { windup: 1.90, active: 0.28, recovery: 1.40 },
           interruptible: false,
         },
         {
           type: "shield",
           label: "暗甲护体",
-          shield: 24,
-          timing: { windup: 1.60, active: 0.24, recovery: 1.25 },
+          shield: 26,
+          timing: { windup: 1.55, active: 0.24, recovery: 1.25 },
           interruptible: false,
         },
         {
           type: "charge_attack",
           label: "裂地重压",
-          damage: 36,
+          damage: 38,
           disruptPlayerWindup: true,
-          timing: { windup: 3.60, active: 0.36, recovery: 2.00 },
+          timing: { windup: 3.45, active: 0.36, recovery: 1.95 },
           interruptible: true,
           stunOnInterrupt: 3.0,
         },
@@ -174,28 +169,36 @@
     },
   };
 
-  // 波次组合（按 wave 循环递增，也可在调试面板一键切换）
+  // 按深度分档的加权随机遇敌池（深度 4 及以上共享深渊高压池，并叠加逐层缩放）
+  const ENCOUNTER_POOLS = {
+    1: [
+      { id: "d1_scav_drone", name: "浅层遇敌 · 杂兵与干扰机", enemies: ["scavenger", "arc_drone"], weight: 50 },
+      { id: "d1_scav_pair", name: "浅层遇敌 · 双清道夫巡逻", enemies: ["scavenger", "scavenger"], weight: 30 },
+      { id: "d1_scav_guard", name: "浅层遇敌 · 杂兵与铁盾卫", enemies: ["scavenger", "scrap_guard"], weight: 20 },
+    ],
+    2: [
+      { id: "d2_scav_guard", name: "中浅层遇敌 · 杂兵与铁盾卫", enemies: ["scavenger", "scrap_guard"], weight: 45 },
+      { id: "d2_drone_guard", name: "中浅层遇敌 · 干扰机与盾卫", enemies: ["arc_drone", "scrap_guard"], weight: 35 },
+      { id: "d2_scav_crusher", name: "中浅层遇敌 · 杂兵与重锤手", enemies: ["scavenger", "heavy_crusher"], weight: 20 },
+    ],
+    3: [
+      { id: "d3_drone_crusher", name: "深层遇敌 · 干扰机与重锤手", enemies: ["arc_drone", "heavy_crusher"], weight: 45 },
+      { id: "d3_guard_crusher", name: "深层遇敌 · 铁盾卫与重锤手", enemies: ["scrap_guard", "heavy_crusher"], weight: 35 },
+      { id: "d3_trio", name: "深层遇敌 · 三人混编小队", enemies: ["scavenger", "arc_drone", "scrap_guard"], weight: 20 },
+    ],
+    4: [
+      { id: "d4_warden_drone", name: "高压遇敌 · 深渊督军与干扰机", enemies: ["abyss_warden", "arc_drone"], weight: 45 },
+      { id: "d4_warden_guard", name: "高压遇敌 · 深渊督军与盾卫", enemies: ["abyss_warden", "scrap_guard"], weight: 35 },
+      { id: "d4_double_crusher", name: "高压遇敌 · 双蓄力重锤手", enemies: ["heavy_crusher", "heavy_crusher"], weight: 20 },
+    ],
+  };
+
+  // 供调试选择器与定向单元测试使用的完整预设列表
   const ENCOUNTERS = [
-    {
-      id: "enc_1_duet",
-      name: "第 1 波 · 杂兵与干扰机",
-      enemies: ["scavenger", "arc_drone"],
-    },
-    {
-      id: "enc_2_shield_crusher",
-      name: "第 2 波 · 盾卫与蓄力重锤",
-      enemies: ["scrap_guard", "heavy_crusher"],
-    },
-    {
-      id: "enc_3_squad",
-      name: "第 3 波 · 三敌混编压迫",
-      enemies: ["scavenger", "heavy_crusher", "arc_drone"],
-    },
-    {
-      id: "enc_4_elite",
-      name: "第 4 波 · 深渊督军小队",
-      enemies: ["abyss_warden", "arc_drone"],
-    },
+    ...ENCOUNTER_POOLS[1],
+    ...ENCOUNTER_POOLS[2],
+    ...ENCOUNTER_POOLS[3],
+    ...ENCOUNTER_POOLS[4],
     {
       id: "enc_debug_single",
       name: "单敌验证 · 蓄力重锤手",
@@ -210,10 +213,11 @@
     },
   ];
 
+  // 单调线性逐层缩放：深度每 +1，血量 +22%、伤害 +14%
   const ENCOUNTER_SCALING = {
-    hpPerLoop: 0.25,
-    damagePerLoop: 0.15,
+    hpPerDepth: 0.22,
+    damagePerDepth: 0.14,
   };
 
-  return { ENEMIES, ENCOUNTERS, ENCOUNTER_SCALING };
+  return { ENEMIES, ENCOUNTER_POOLS, ENCOUNTERS, ENCOUNTER_SCALING };
 });

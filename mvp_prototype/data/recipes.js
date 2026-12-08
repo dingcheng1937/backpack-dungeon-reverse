@@ -1,10 +1,5 @@
 /* ============================================================
- * mvp_prototype/data/recipes.js —— 多类型拼装合成与高阶改造配方表（纯数据）
- *
- * group:
- *   - "upgrade"  : 高阶装备改造（显著缩短三阶段耗时、增加机制与邻接联动）
- *   - "craft"    : 基础战斗拼装与修补件
- *   - "survival" : 生存补给调配
+ * mvp_prototype/data/recipes.js —— 7 条精简高感知拼装与改造配方（纯数据）
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
@@ -15,134 +10,81 @@
   "use strict";
 
   return [
-    // ==================== 高阶装备改造 (明显机制与手感跃升) ====================
+    // ==================== 高阶装备改造（显著质变） ====================
     {
       id: "upgrade_hydraulic_blade",
       name: "改造升级：液压快刃 (T2)",
       group: "upgrade",
       upgradeFrom: "makeshift_shiv",
-      ingredients: ["makeshift_shiv", "spring_core", "precision_kit"],
+      ingredients: ["makeshift_shiv", "precision_kit", "scrap_metal"],
       resultId: "hydraulic_blade",
       category: "combat",
-      highlight: "抬手 1.20s→0.68s · 后摇 0.90s→0.48s · 双重连击 + 邻接加速",
-      desc: "消耗拼装短刃与精密件升级，大幅加快双手循环节奏并获得 2 连击叠流血。",
+      highlight: "抬手 1.15s→0.68s · 后摇 0.85s→0.48s · 2连击每击叠流血 + 邻接加速",
+      desc: "消耗拼装短刃与精密改造件升级，显著加快循环节奏并获得双段流血。",
     },
     {
       id: "upgrade_reactive_aegis",
       name: "改造升级：反应防暴盾 (T2)",
       group: "upgrade",
       upgradeFrom: "scrap_shield",
-      ingredients: ["scrap_shield", "power_cell", "precision_kit"],
+      ingredients: ["scrap_shield", "precision_kit", "scrap_metal"],
       resultId: "reactive_aegis",
       category: "combat",
-      highlight: "抬手 1.10s→0.68s · 盾量 12→18 · 受击反震破防 + 邻接减后摇",
-      desc: "将防身盾改造为反应电弧盾，持盾受击时反震敌人并附带破防。",
+      highlight: "抬手 1.05s→0.68s · 盾量 12→18 · 受击反震破防 + 邻接减后摇",
+      desc: "将防身盾升级为反应电弧盾，持盾受击时反震敌人并附带破防。",
     },
     {
       id: "upgrade_pneumatic_breaker",
       name: "图纸改造：气动破盾锤 (T3)",
       group: "upgrade",
       upgradeFrom: "pipe_club",
-      ingredients: ["pipe_club", "power_cell", "blueprint_heavy"],
+      ingredients: ["pipe_club", "precision_kit", "blueprint_heavy"],
       resultId: "pneumatic_breaker",
       category: "combat",
-      highlight: "碎盾 + 硬打断蓄力 + 45% 全体震荡 + 邻接 +5 伤",
-      desc: "重械图纸终极改造：击碎敌方护盾并打断蓄力，同时释放群体震荡波。",
-    },
-    {
-      id: "upgrade_arc_rail_pistol",
-      name: "改造升级：电弧射钉炮 (T3)",
-      group: "upgrade",
-      upgradeFrom: "bolt_pistol",
-      ingredients: ["bolt_pistol", "power_cell", "precision_kit"],
-      resultId: "arc_rail_pistol",
-      category: "combat",
-      highlight: "抬手 1.15s→0.80s · 穿透 6 甲 + 电弧弹射 + 每 3 枪免耗弹",
-      desc: "远程射钉枪电磁改造：弹射次目标并自带弹药节约机制。",
+      highlight: "直接碎盾 + 硬打断蓄力 + 45% 全体震荡 + 邻接 +5 伤",
+      desc: "消耗深层重械图纸终极改造：击碎敌盾、硬打断蓄力并释放群体震荡。",
     },
 
-    // ==================== 基础战斗与维护拼装 ====================
+    // ==================== 实用装备、联动件与续航补造 ====================
     {
       id: "craft_pipe_club",
-      name: "拼装：加固铁管棍 (T1)",
-      group: "craft",
-      ingredients: ["steel_pipe", "scrap_metal"],
-      resultId: "pipe_club",
-      category: "combat",
-      highlight: "高伤破甲 · 对护盾额外 +8 伤",
-      desc: "长条重武器（1×3），适合破甲并作为 T3 气动破盾锤底材。",
-    },
-    {
-      id: "craft_bolt_pistol",
-      name: "拼装：弹簧射钉枪 (T1)",
-      group: "craft",
-      ingredients: ["spring_core", "steel_pipe", "scrap_metal"],
-      resultId: "bolt_pistol",
-      category: "combat",
-      highlight: "L 型高暴击远程（28% 暴击）",
-      desc: "轻量高速射钉枪，可进一步改造为电弧射钉炮。",
-    },
-    {
-      id: "craft_shock_baton",
-      name: "拼装：电弧警棍 (T1)",
-      group: "craft",
-      ingredients: ["steel_pipe", "power_cell"],
-      resultId: "shock_baton",
-      category: "combat",
-      highlight: "命中施加 4s 破防，联动处决技",
-      desc: "横条防身电棍（2×1），稳定给目标挂易伤破防。",
-    },
-    {
-      id: "craft_scrap_shield",
-      name: "拼装：拼装防身盾 (T1)",
+      name: "补造：加固铁管棍 (T1)",
       group: "craft",
       ingredients: ["scrap_metal", "scrap_metal"],
-      resultId: "scrap_shield",
+      resultId: "pipe_club",
       category: "combat",
-      highlight: "副手循环举盾 +12 护盾",
-      desc: "2×2 防身盾，可与主手武器形成攻防双持节奏。",
+      highlight: "高伤破甲 · 对护盾额外 +8 伤（也是 T3 破盾锤底材）",
+      desc: "战败丢失重武器后可用废铁重新补造。",
+    },
+    {
+      id: "craft_capacitor_coil",
+      name: "拼装：储能线圈 (联动件)",
+      group: "craft",
+      ingredients: ["precision_kit", "scrap_metal"],
+      resultId: "capacitor_coil",
+      category: "combat",
+      highlight: "邻接战斗装抬手 -20% + 35% 概率免扣耐久",
+      desc: "强化 2D 背包布局收益，同时大幅拉长单趟探索续航。",
     },
     {
       id: "craft_emp_grenade",
-      name: "组装：震撼弹 (2次)",
+      name: "组装：震撼弹 (×2)",
       group: "craft",
-      ingredients: ["power_cell", "chem_vial"],
+      ingredients: ["precision_kit", "scrap_metal"],
       resultId: "emp_grenade",
-      category: "combat",
-      highlight: "0.45s 极短抬手 · 碎盾 + 硬打断",
-      desc: "关键时机拖入空手打断敌方蓄力重击。",
+      category: "supply",
+      highlight: "0.45s 极短抬手 · 无视护甲碎盾 + 硬打断",
+      desc: "当 Q 破甲重击冷却时的第二手关键打断手段。",
     },
     {
       id: "craft_repair_kit",
-      name: "拼装：应急修补包",
+      name: "拼装：应急修补包 (×2)",
       group: "craft",
-      ingredients: ["scrap_metal", "spring_core"],
+      ingredients: ["scrap_metal", "scrap_metal"],
       resultId: "repair_kit",
-      category: "material",
-      highlight: "+8 耐久 / +5 次数（可救活损坏件）",
-      desc: "整备或战中修补最损耗的武器/护盾。",
-    },
-
-    // ==================== 生存补给调配 ====================
-    {
-      id: "craft_electrolyte_drink",
-      name: "调配：电解质饮剂 (瞬发×2)",
-      group: "survival",
-      ingredients: ["herb_bundle", "chem_vial"],
-      resultId: "electrolyte_drink",
-      category: "survival",
-      highlight: "【瞬发】无视后摇 +1.2 能量 + 亢奋",
-      desc: "饮水类瞬发补给，双手后摇期也可立刻提速回能。",
-    },
-    {
-      id: "craft_sedative_tonic",
-      name: "调配：镇静合剂 (瞬发×2)",
-      group: "survival",
-      ingredients: ["herb_bundle", "chem_vial", "power_cell"],
-      resultId: "sedative_tonic",
-      category: "survival",
-      highlight: "【瞬发】净化减益 +20 SAN -1 暗账",
-      desc: "高级调理药剂，用于对冲强效药剂副作用与理智压力。",
+      category: "supply",
+      highlight: "探索/战中可恢复 +12 耐久（可救活损坏武器）",
+      desc: "带出门用于深层探索中抢修主力武器。",
     },
   ];
 });

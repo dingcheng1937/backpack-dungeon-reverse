@@ -1,9 +1,7 @@
 /* ============================================================
- * mvp_prototype/data/facilities.js —— 局外据点设施与补给交易配置（纯数据）
+ * mvp_prototype/data/facilities.js —— 3 项永久据点设施与维修补给服务（纯数据）
  *
- * 用途：
- *   1. FACILITIES —— 局外持久化设施升级（消耗信用点 + 建造材料，战败重开永久保留）
- *   2. EXCHANGE_OFFERS —— 整备期经济交易项（消费经济类物品变现的信用点）
+ * 据点仓库与永久设施在战败时 100% 保留，驱动“带回物资 → 据点成长”闭环。
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
@@ -21,28 +19,28 @@
       name: "精密装配台",
       icon: "🔧",
       maxLevel: 3,
-      desc: "永久缩短全部武器抬手耗时，并提升新合成/改造装备的初始耐久与次数。",
+      desc: "永久缩短全部武器抬手耗时，并提升新打造/改造装备的最大耐久。",
       levels: [
         {
           level: 1,
-          credits: 40,
+          credits: 35,
           materials: ["facility_alloy"],
-          effectLabel: "全武器抬手 -6%，合成产物 +2 耐久 / +2 次数",
-          bonuses: { windupReducePct: 0.06, craftDurabilityBonus: 2, craftChargesBonus: 2 },
+          effectLabel: "全武器抬手 -6%，新打造装备耐久 +4",
+          bonuses: { windupReducePct: 0.06, craftDurabilityBonus: 4 },
         },
         {
           level: 2,
-          credits: 75,
+          credits: 70,
           materials: ["facility_alloy", "precision_kit"],
-          effectLabel: "全武器抬手 -12%，合成产物 +4 耐久 / +3 次数",
-          bonuses: { windupReducePct: 0.12, craftDurabilityBonus: 4, craftChargesBonus: 3 },
+          effectLabel: "全武器抬手 -12%，新打造装备耐久 +8",
+          bonuses: { windupReducePct: 0.12, craftDurabilityBonus: 8 },
         },
         {
           level: 3,
-          credits: 120,
+          credits: 115,
           materials: ["facility_alloy", "facility_alloy", "precision_kit"],
-          effectLabel: "全武器抬手 -18%，合成产物 +6 耐久 / +5 次数",
-          bonuses: { windupReducePct: 0.18, craftDurabilityBonus: 6, craftChargesBonus: 5 },
+          effectLabel: "全武器抬手 -18%，新打造装备耐久 +12",
+          bonuses: { windupReducePct: 0.18, craftDurabilityBonus: 12 },
         },
       ],
     },
@@ -51,25 +49,21 @@
       name: "战术背囊架",
       icon: "🎒",
       maxLevel: 2,
-      desc: "永久优化收招后摇，Lv2 扩展背包至 6×6 格位并强化开局携带。",
+      desc: "永久缩短收招后摇，Lv2 永久扩展背包至 6×6 格位（+6 格）。",
       levels: [
         {
           level: 1,
-          credits: 50,
+          credits: 45,
           materials: ["facility_alloy", "scrap_metal"],
-          effectLabel: "全行动后摇 -8%，每局开局额附 1 件储能线圈",
-          bonuses: { recoveryReducePct: 0.08, bonusStarterItems: ["capacitor_coil"] },
+          effectLabel: "全行动后摇 -8%",
+          bonuses: { recoveryReducePct: 0.08 },
         },
         {
           level: 2,
-          credits: 110,
+          credits: 100,
           materials: ["facility_alloy", "facility_alloy"],
           effectLabel: "全行动后摇 -16%，背包永久扩容至 6×6（+6 格）",
-          bonuses: {
-            recoveryReducePct: 0.16,
-            extraRows: 1,
-            bonusStarterItems: ["capacitor_coil"],
-          },
+          bonuses: { recoveryReducePct: 0.16, extraRows: 1 },
         },
       ],
     },
@@ -78,55 +72,28 @@
       name: "战地医疗站",
       icon: "🏥",
       maxLevel: 3,
-      desc: "永久提升最大生命与战间回复，高级别开局自带瞬发补给。",
+      desc: "永久提升最大生命上限与每场战斗胜利后的喘息回复。",
       levels: [
         {
           level: 1,
           credits: 35,
           materials: ["facility_alloy"],
-          effectLabel: "最大 HP +15，战间回复 +6",
+          effectLabel: "最大 HP +15，战间喘息回复 +6",
           bonuses: { maxHpBonus: 15, waveHealBonus: 6 },
         },
         {
           level: 2,
           credits: 70,
-          materials: ["facility_alloy", "herb_bundle"],
-          effectLabel: "最大 HP +30，战间回复 +12，开局多带 1 瓶瞬发饮剂",
-          bonuses: { maxHpBonus: 30, waveHealBonus: 12, bonusStarterItems: ["electrolyte_drink"] },
+          materials: ["facility_alloy", "scrap_metal"],
+          effectLabel: "最大 HP +30，战间喘息回复 +12",
+          bonuses: { maxHpBonus: 30, waveHealBonus: 12 },
         },
         {
           level: 3,
           credits: 115,
           materials: ["facility_alloy", "facility_alloy"],
-          effectLabel: "最大 HP +50，战间回复 +18，开局自带镇静合剂",
-          bonuses: {
-            maxHpBonus: 50,
-            waveHealBonus: 18,
-            bonusStarterItems: ["electrolyte_drink", "sedative_tonic"],
-          },
-        },
-      ],
-    },
-    {
-      id: "extraction_locker",
-      name: "回收保险箱",
-      icon: "🔐",
-      maxLevel: 2,
-      desc: "提升战败回溯时的物品保留名额与经济品残值回收比例（局外承接钩子）。",
-      levels: [
-        {
-          level: 1,
-          credits: 45,
-          materials: ["facility_alloy"],
-          effectLabel: "战败额外保护 1 件最高阶随身物品，带出类经济品保留 50% 信用",
-          bonuses: { lockerProtectedSlots: 1, defeatExtractValueRatio: 0.5 },
-        },
-        {
-          level: 2,
-          credits: 95,
-          materials: ["facility_alloy", "precision_kit"],
-          effectLabel: "战败额外保护 2 件最高阶随身物品，带出类经济品保留 100% 信用",
-          bonuses: { lockerProtectedSlots: 2, defeatExtractValueRatio: 1.0 },
+          effectLabel: "最大 HP +50，战间喘息回复 +18",
+          bonuses: { maxHpBonus: 50, waveHealBonus: 18 },
         },
       ],
     },
@@ -135,54 +102,54 @@
   const FACILITIES_BY_ID = {};
   for (const f of FACILITIES) FACILITIES_BY_ID[f.id] = f;
 
-  // 整备期补给与维护交易表（消费信用点）
+  // 据点维修与补给服务（消费安全入账的信用点）
   const EXCHANGE_OFFERS = [
+    {
+      id: "service_full_repair",
+      name: "🔧 全装备整备维护（修满耐久）",
+      costCredits: 25,
+      kind: "repair_all",
+      desc: "将背包内所有磨损/损坏的武器与护盾恢复至满耐久。",
+    },
+    {
+      id: "buy_bandage",
+      name: "采购：急救绷带 (×2)",
+      costCredits: 15,
+      kind: "item",
+      itemId: "bandage_pack",
+      desc: "探索或战中恢复 35 HP 并清除流血。",
+    },
+    {
+      id: "buy_electrolyte",
+      name: "采购：电解质饮剂 (瞬发×2)",
+      costCredits: 20,
+      kind: "item",
+      itemId: "electrolyte_drink",
+      desc: "【瞬发】无视后摇立刻 +12 HP、+1.2 能量并获 5s 亢奋。",
+    },
+    {
+      id: "buy_emp",
+      name: "采购：震撼弹 (×2)",
+      costCredits: 25,
+      kind: "item",
+      itemId: "emp_grenade",
+      desc: "0.45s 短抬手投掷，无视护甲碎盾并硬打断蓄力。",
+    },
     {
       id: "buy_precision_kit",
       name: "采购：精密改造件",
-      costCredits: 35,
+      costCredits: 40,
       kind: "item",
       itemId: "precision_kit",
-      desc: "用于将 T1 武器/盾牌升级至 T2/T3 高阶形态。",
+      desc: "用于将 T1 装备改造至 T2/T3 高阶形态或升级装配台。",
     },
     {
       id: "buy_facility_alloy",
       name: "采购：据点结构材",
-      costCredits: 40,
+      costCredits: 45,
       kind: "item",
       itemId: "facility_alloy",
-      desc: "用于升级永久据点设施（战败不清空）。",
-    },
-    {
-      id: "buy_electrolyte",
-      name: "采购：电解质饮剂 (瞬发)",
-      costCredits: 25,
-      kind: "item",
-      itemId: "electrolyte_drink",
-      desc: "瞬发补给，无视后摇立刻回能加速。",
-    },
-    {
-      id: "buy_ration",
-      name: "采购：压缩口粮",
-      costCredits: 20,
-      kind: "item",
-      itemId: "ration_bar",
-      desc: "稳定回复生命与能量，提供 6s 饱腹减后摇。",
-    },
-    {
-      id: "buy_emp",
-      name: "采购：震撼弹",
-      costCredits: 30,
-      kind: "item",
-      itemId: "emp_grenade",
-      desc: "0.45s 短抬手投掷，碎盾并硬打断敌方蓄力。",
-    },
-    {
-      id: "service_full_repair",
-      name: "整备维护：全装备修满耐久与次数",
-      costCredits: 30,
-      kind: "repair_all",
-      desc: "立刻将背包内所有武器与防身盾恢复至满耐久与满使用次数。",
+      desc: "用于升级永久据点设施。",
     },
   ];
 
