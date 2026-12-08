@@ -5,11 +5,12 @@
  *   character_select → shop → battle → reward → rest → (event) → next_floor → victory / defeat
  *
  * 完整对齐原版：
- *   - 选角色（冒险家 3×3 9 格初始包裹 / 刺客 6+2 8 格双包裹）
- *   - 商店（5 常规 + 3 消耗、刷新递增费、锁定商品跨层保留、跳过商店 +30% 战斗金币、下场敌人预览）
- *   - 开战前强拦截未整理的 temporaryItems（原版 organizeBackpackBeforeBattle）
+ *   - 单角色冒险家深度聚焦（兼容 5 角色全数据表）
+ *   - 商店（5 常规 + 3 消耗、刷新递增费 + 幸运骰子免费刷新遗物、锁定商品跨层保留、跳过商店 +30% 战斗金币、下场敌人预览）
+ *   - 全 8 种消耗品真实生效 + 支持战斗中随时服用战斗消耗品（如耐力药水、苔药、血瓶）
+ *   - 5×3 真实遗物空间网格、开战前强拦截未整理的 temporaryItems
  *   - 1~10 层真实遇敌梯度（普通 1-4、精英 5、普通 6-9、Boss 10 史莱姆王）
- *   - 战利品拾取/回收、休整三选一、4 类代表事件、SHA-256 加密存档导入/导出
+ *   - 战利品拾取/回收、休整三选一、4 类代表事件、完整单局战报统计、SHA-256 加密存档导入/导出
  * ============================================================ */
 (function (root, factory) {
   let deps;
@@ -54,7 +55,6 @@
     EventAndRest,
   } = deps;
 
-  // 在第 3、7、9 层穿插随机代表事件
   const EVENT_FLOORS = new Set([3, 7, 9]);
 
   class RunController {
@@ -108,9 +108,10 @@
       this.pendingRewardGold = 0;
       this.activeEvent = null;
       this.seenEventIds = new Set();
-      this.permanentBattleStartStatuses = {}; // 食用香蕉等永久消耗品累加的每战开局状态
+      this.permanentBattleStartStatuses = {};
       this.activeBattle = null;
       this.battleHistory = [];
+      this.consumablesUsed = 0;
 
       const layout = this.floorsData.layout || { gridW: 10, gridH: 8, storageW: 12, storageH: 4, relicW: 5, relicH: 3 };
       this.board = new InventoryBoard({
@@ -125,7 +126,6 @@
         bagRegistry: this.bagRegistry,
       });
 
-      // 默认若传入 characterId 直接开局，方便测试与自动化
       if (o.characterId) {
         this.selectCharacterAndStart(o.characterId, o.seed);
       }
@@ -160,11 +160,11 @@
       this.permanentBattleStartStatuses = {};
       this.activeBattle = null;
       this.battleHistory = [];
+      this.consumablesUsed = 0;
       this.board.counterValues = {};
 
       this.board.loadInitialCharacterItems(ch.initialItems);
 
-      // 回到起始状态再进入 shop
       if (this.phase !== "character_select") this.phaseSm.send("restart");
       this.phaseSm.send("startRun");
       this._enterShopForCurrentFloor([]);
@@ -193,9 +193,7 @@
       const category = f === 10 ? "boss" : f === 5 ? "elite" : "normal";
       const all = this.floorsData.encounters || [];
       let pool = all.filter((e) => e.category === category && e.floorRange[0] <= f && e.floorRange[1] >= f);
-      if (!pool.length) {
-        pool = all.filter((e) => e.category === category);
-      }
+      if (!pool.length) pool = all.filter((e) => e.category === category);
       if (!pool.length) pool = all;
       const rng = new RNGKit.RNG(this.seed).fork(`encounter::f${f}`);
       return pool[Math.floor(rng.next() * pool.length)];
@@ -226,9 +224,24 @@
       return { ok: true, locked: slot.locked };
     }
 
+    _rollFreeRefreshChance() {
+      let chancePct = 0;
+      for (const r of this.board.containers.relics) {
+        const def = this.itemsById[r.id];
+        for (const eff of (def && def.relicEffects) || []) {
+          if (eff && eff.type === "free_refresh_chance") chancePct += Number(eff.value) || 0;
+        }
+      }
+      if (chancePct <= 0) return false;
+      const rng = new RNGKit.RNG(this.seed).fork(`free_refresh::f${this.floor}::r${this.shopRefreshCount}`);
+      return rng.chance(Math.min(100, chancePct) / 100);
+    }
+
     refreshShop() {
       if (this.phase !== "shop") return { ok: false, reason: "仅商店阶段可刷新" };
-      const cost = this.shopEngine.getRefreshCost(this.shopRefreshCount, this.character);
+      const baseCost = this.shopEngine.getRefreshCost(this.shopRefreshCount, this.character);
+      const isFree = this._rollFreeRefreshChance();
+      const cost = isFree ? 0 : baseCost;
       if (this.gold < cost) return { ok: false, reason: `金币不足（需 ${cost}G，现 ${this.gold}G）` };
       this.gold -= cost;
       this.shopRefreshCount += 1;
@@ -241,8 +254,8 @@
         ownedRelics: this.board.containers.relics,
         previousSlots: this.shopSlots,
       });
-      this.bus.emit("shop:refresh", { cost, gold: this.gold, slots: this.shopSlots });
-      return { ok: true, cost, slots: this.shopSlots };
+      this.bus.emit("shop:refresh", { cost, freeTriggered: isFree, gold: this.gold, slots: this.shopSlots });
+      return { ok: true, cost, freeTriggered: isFree, slots: this.shopSlots };
     }
 
     buyShopSlot(slotIndex, dest) {
@@ -255,13 +268,31 @@
       slot.locked = false;
       const added = this.board.addAcquiredItem(slot.id, dest || "temporary");
       this.bus.emit("shop:buy", { item: added.item, container: added.container, price: slot.price, gold: this.gold });
-      return { ok: true, item: added.item, container: added.container };
+      return { ok: true, item: added.item, container: added.container, relicGridFull: added.relicGridFull };
     }
 
-    // 使用原版消耗品（如苹果 +5 最大生命、生命药水回 10% HP、香蕉永久每战开局 +2 力量）
+    // 获取当前战斗中可即时使用的消耗品清单（来自储物格与画布）
+    getUsableBattleConsumables() {
+      if (this.phase !== "battle" || !this.activeBattle || this.activeBattle.state !== "running") return [];
+      const out = [];
+      for (const src of ["storage", "items"]) {
+        for (const inst of this.board.containers[src]) {
+          const def = this.itemsById[inst.id];
+          if (!def || def.type !== "consumable" || !Array.isArray(def.consumableEffects)) continue;
+          if (def.consumableUsage === "non_battle") continue;
+          out.push({ source: src, uid: inst.uid, id: inst.id, def });
+        }
+      }
+      return out;
+    }
+
+    // 使用原版消耗品（完整支持全部 8 种 consumableEffects 与战中服用）
     useConsumable(source, uid) {
       if (this.phase !== "shop" && this.phase !== "battle") {
         return { ok: false, reason: "仅商店整备或战斗阶段可使用消耗品" };
+      }
+      if (this.phase === "battle" && (!this.activeBattle || (this.activeBattle.state !== "running" && this.activeBattle.state !== "paused"))) {
+        return { ok: false, reason: "战斗已结束，无法使用消耗品" };
       }
       const arr = this.board.containers[source];
       if (!arr) return { ok: false, reason: "未知容器" };
@@ -285,36 +316,84 @@
           const maxHp = this.activeBattle ? this.activeBattle.player.maxHp : this.playerMaxHp;
           const amt = ef.isPercent ? Math.max(1, Math.round((maxHp * Number(ef.value || 10)) / 100)) : Number(ef.value || 10);
           if (this.activeBattle) {
-            this.activeBattle._healPlayer(amt, def.name);
+            const actual = this.activeBattle._healPlayer(amt, def.name, inst.uid, def);
+            notes.push(`回复 ${actual} HP`);
           } else {
+            const before = this.playerHp;
             this.playerHp = Math.min(this.playerMaxHp, this.playerHp + amt);
+            notes.push(`回复 ${this.playerHp - before} HP`);
           }
-          notes.push(`回复 ${amt} HP`);
         } else if (ef.type === "increase_max_hp") {
           const val = Number(ef.value || 5);
           this.playerMaxHp += val;
           this.playerHp = Math.min(this.playerMaxHp, this.playerHp + val);
+          if (this.activeBattle) {
+            this.activeBattle.player.maxHp += val;
+            this.activeBattle.player.hp = Math.min(this.activeBattle.player.maxHp, this.activeBattle.player.hp + val);
+          }
           notes.push(`最大生命 +${val}`);
+        } else if (ef.type === "increase_max_stamina") {
+          const val = Number(ef.value || 5);
+          this.maxStamina += val;
+          if (this.activeBattle) {
+            this.activeBattle.player.maxStamina += val;
+            this.activeBattle.player.stamina = Math.min(this.activeBattle.player.maxStamina, this.activeBattle.player.stamina + val);
+          }
+          notes.push(`最大耐力 +${val}`);
+        } else if (ef.type === "add_gold") {
+          const val = Number(ef.value || 10);
+          this.gold += val;
+          notes.push(`获得 +${val}G`);
         } else if (ef.type === "add_permanent_battle_start_status" && ef.statusType) {
           const st = ef.statusType;
           const val = Number(ef.statusStacks || ef.value || 1);
           this.permanentBattleStartStatuses[st] = (this.permanentBattleStartStatuses[st] || 0) + val;
           notes.push(`每战开局永久 +${val} ${st}`);
-        } else if (ef.type === "add_player_status" && ef.statusType && this.activeBattle) {
+        } else if (ef.type === "add_player_status" && ef.statusType) {
           const val = Number(ef.statusStacks || ef.value || 1);
-          if (def.consumableUseTarget === "all" || ef.statusType === "poison" || ef.statusType === "burn") {
-            this.activeBattle._applyStatusToEnemy(this.activeBattle.getPrimaryEnemy(), ef.statusType, val, def.name);
-            notes.push(`对敌施加 ${val} 层 ${ef.statusType}`);
-          } else {
-            this.activeBattle._addPlayerStatus(ef.statusType, val, def.name);
-            notes.push(`获得 ${val} 层 ${ef.statusType}`);
+          if (this.activeBattle) {
+            if (def.consumableUseTarget === "all" || def.consumableUseTarget === "enemy") {
+              if (def.consumableUseTarget === "all") {
+                for (const en of this.activeBattle.getAliveEnemies()) {
+                  this.activeBattle._applyStatusToEnemy(en, ef.statusType, val, def.name);
+                }
+                notes.push(`对全体敌人施加 ${val} 层 ${ef.statusType}`);
+              } else {
+                this.activeBattle._applyStatusToEnemy(this.activeBattle.getPrimaryEnemy(), ef.statusType, val, def.name);
+                notes.push(`对敌施加 ${val} 层 ${ef.statusType}`);
+              }
+            } else {
+              this.activeBattle._addPlayerStatus(ef.statusType, val, def.name, inst.uid, def);
+              notes.push(`获得 ${val} 层 ${ef.statusType}`);
+            }
+          }
+        } else if (ef.type === "remove_random_negative_status") {
+          if (this.activeBattle) {
+            const removed = this.activeBattle.removeRandomNegativeStatus();
+            notes.push(removed ? `移除负面状态 ${removed}` : "当前无负面状态");
+          }
+        } else if (ef.type === "remove_specific_status" && ef.statusType) {
+          if (this.activeBattle) {
+            const cnt = this.activeBattle.removeSpecificStatus(ef.statusType);
+            notes.push(cnt > 0 ? `清除 ${ef.statusType}` : `未持有 ${ef.statusType}`);
+          }
+        } else if (ef.type === "clear_negative_status") {
+          if (this.activeBattle) {
+            const cleared = this.activeBattle.clearNegativeStatuses();
+            notes.push(cleared.length ? `清除 ${cleared.length} 项负面状态` : "当前无负面状态");
+          }
+        } else if (ef.type === "clear_item_statuses") {
+          if (this.activeBattle) {
+            const cnt = this.activeBattle.clearAllItemStatuses();
+            notes.push(cnt > 0 ? `解除 ${cnt} 件物品异常状态` : "物品均正常");
           }
         }
       }
 
       arr.splice(idx, 1);
       if (source === "items") this.board.rebuildGrid(false);
-      this.bus.emit("consumable:used", { name: def.name, notes });
+      this.consumablesUsed += 1;
+      this.bus.emit("consumable:used", { name: def.name, notes, inBattle: this.phase === "battle" });
       return { ok: true, name: def.name, notes };
     }
 
@@ -384,12 +463,14 @@
       const floorCfg = this.getCurrentFloorConfig();
       this.battleHistory.push({
         floor: this.floor,
+        category: b.encounter ? b.encounter.category : "normal",
         encounter: b.encounter ? b.encounter.name : "",
         victory: b.state === "victory",
+        hpAfter: b.player.hp,
+        maxHpAfter: b.player.maxHp,
         stats: { ...b.stats },
       });
 
-      // 扣掉战中用尽的一次性消耗品
       for (const uid of b.consumedUids) {
         const idx = this.board.containers.items.findIndex((it) => it.uid === uid);
         if (idx >= 0) this.board.containers.items.splice(idx, 1);
@@ -405,7 +486,6 @@
         return { ok: true, phase: "defeat" };
       }
 
-      // 胜利：同步战中增长的生命上限（如嗜血珠），保留剩余生命，发放楼层基础金币
       if (b.maxHpGainedInBattle > 0) this.playerMaxHp += b.maxHpGainedInBattle;
       this.playerHp = Math.max(1, Math.min(this.playerMaxHp, b.player.hp));
       const baseGold = (floorCfg && floorCfg.baseGoldReward) || 30;
@@ -414,7 +494,6 @@
       this.gold += rewardGold;
       this.pendingRewardGold = rewardGold;
 
-      // 若已通关第 10 层 Boss，直接通关！
       if (this.floor >= this.maxFloor) {
         this.phaseSm.send("winRun");
         this.bus.emit("run:end", { victory: true, floor: this.floor, gold: this.gold, history: this.battleHistory });
@@ -442,7 +521,7 @@
       r.claimed = true;
       const added = this.board.addAcquiredItem(r.id, dest || "storage");
       this.bus.emit("reward:claimed", { item: added.item, container: added.container });
-      return { ok: true, item: added.item, container: added.container };
+      return { ok: true, item: added.item, container: added.container, relicGridFull: added.relicGridFull };
     }
 
     recycleRewardItem(rewardIndex) {
@@ -474,7 +553,6 @@
       if (!res.ok) return res;
       this.bus.emit("rest:done", res);
 
-      // 判断本层休整后是否触发事件
       const nextFloor = this.floor + 1;
       if (EVENT_FLOORS.has(nextFloor)) {
         const ev = EventAndRest.pickEventForFloor(this.eventsData, this.seed, nextFloor, this.seenEventIds);
@@ -508,10 +586,45 @@
       return { ok: true, nextPhase: "shop", floor: this.floor, note };
     }
 
+    getRunSummary() {
+      const sum = {
+        floorsCleared: this.battleHistory.filter((h) => h.victory).length,
+        totalBattles: this.battleHistory.length,
+        totalDamage: 0,
+        physicalDamage: 0,
+        magicDamage: 0,
+        dotDamage: 0,
+        damageTaken: 0,
+        totalHeal: 0,
+        totalArmorGained: 0,
+        triggers: 0,
+        crits: 0,
+        enemiesKilled: 0,
+        duration: 0,
+        consumablesUsed: this.consumablesUsed,
+      };
+      for (const h of this.battleHistory) {
+        const s = h.stats || {};
+        sum.totalDamage += s.totalDamage || 0;
+        sum.physicalDamage += s.physicalDamage || 0;
+        sum.magicDamage += s.magicDamage || 0;
+        sum.dotDamage += s.dotDamage || 0;
+        sum.damageTaken += s.damageTaken || 0;
+        sum.totalHeal += s.totalHeal || 0;
+        sum.totalArmorGained += s.totalArmorGained || 0;
+        sum.triggers += s.triggers || 0;
+        sum.crits += s.crits || 0;
+        sum.enemiesKilled += s.enemiesKilled || 0;
+        sum.duration += s.duration || 0;
+      }
+      sum.duration = +sum.duration.toFixed(1);
+      return sum;
+    }
+
     // ==================== 存档序列化与 SHA-256 封包 ====================
     serializeState() {
       return {
-        version: "1.0.0-original-restore",
+        version: "1.1.0-original-restore",
         seed: this.seed,
         characterId: this.characterId,
         floor: this.floor,
@@ -533,6 +646,7 @@
         ballEdgeIndex: this.board.ballEdgeIndex,
         counterValues: { ...this.board.counterValues },
         uidCounter: this.board.uidCounter,
+        consumablesUsed: this.consumablesUsed,
         battleHistory: this.battleHistory.map((h) => ({ ...h })),
       };
     }
@@ -564,6 +678,7 @@
         ballTrackIndex: data.ballTrackIndex || 0,
         ballEdgeIndex: data.ballEdgeIndex || 0,
       });
+      this.consumablesUsed = data.consumablesUsed || 0;
       this.battleHistory = (data.battleHistory || []).map((h) => ({ ...h }));
       this.activeBattle = null;
       this.phaseSm.state = data.phase === "battle" ? "shop" : (data.phase || "shop");
@@ -607,9 +722,14 @@
         restOptions: this.phase === "rest" ? this.getRestOptions() : [],
         activeEvent: this.activeEvent,
         nextEncounter,
+        usableBattleConsumables: this.getUsableBattleConsumables(),
         board: {
           cols: this.board.cols,
           rows: this.board.rows,
+          relicCols: this.board.relicCols,
+          relicRows: this.board.relicRows,
+          relicOccupiedCells: this.board.getRelicOccupiedCellCount(),
+          relicCapacity: this.board.getRelicCapacity(),
           activeCells: this.board.getActiveCellCount(),
           occupiedCells: this.board.getOccupiedTopCellCount(),
           containers: this.board.containers,
@@ -626,6 +746,7 @@
         recipes: this.board.getAvailableRecipes(),
         battle: this.activeBattle ? this.activeBattle.snapshot() : null,
         battleHistory: this.battleHistory,
+        runSummary: this.getRunSummary(),
       };
     }
   }

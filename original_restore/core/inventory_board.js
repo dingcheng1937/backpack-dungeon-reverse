@@ -3,6 +3,7 @@
  *
  * 严格对齐原版结构：
  *   - 画布默认 10×8，采用双层占位：底层 bags[] 决定可用格与外轮廓球道，上层 items[] 必须完全落在包裹内
+ *   - 遗物栏为真实 5×3 空间网格（relicGrid），严格按遗物 shapePattern 占格与旋转碰撞校验
  *   - 6 大容器：bags / items / storage(12×4, 不参战) / relics(5×3) / temporaryItems(未整理禁止开战) / unlockedGridCells
  *   - 完整集成 portable_kit/lib/: ShapeKit / GridKit(含 LayoutHistory & 5 级跟边) / CraftKit(5容器事务) / EffectRegistryKit
  * ============================================================ */
@@ -29,6 +30,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   root.OriginalCore = root.OriginalCore || {};
   root.OriginalCore.InventoryBoard = api.InventoryBoard;
+  root.OriginalCore.BUFF_RULES = api.BUFF_RULES;
 })(typeof window !== "undefined" ? window : globalThis, function (deps) {
   "use strict";
 
@@ -72,10 +74,11 @@
       this.ballTrackIndex = 0;
       this.ballEdgeIndex = 0;
       this.grid = new GridKit.LayeredGrid({ unlockedCells: this.unlockedGridCells });
+      this.relicGrid = new GridKit.Occupancy();
       this.tracks = [];
       this.craftTx = new CraftKit.CraftTransaction();
       this.history = new GridKit.LayoutHistory(40);
-      this.counterValues = {}; // 持久成长计数（如某些武器/遗物跨层累加）
+      this.counterValues = {}; // 持久成长计数（如炎龙/腐龙/焚天等跨层累加）
     }
 
     _buildFullUnlockedKeys() {
@@ -102,6 +105,14 @@
 
     getOccupiedTopCellCount() {
       return this.grid.top.map.size;
+    }
+
+    getRelicOccupiedCellCount() {
+      return this.relicGrid.map.size;
+    }
+
+    getRelicCapacity() {
+      return this.relicCols * this.relicRows;
     }
 
     snapshotLayout() {
@@ -185,6 +196,52 @@
       this.rebuildGrid(false);
     }
 
+    rebuildRelicGrid() {
+      const rg = new GridKit.Occupancy();
+      const kept = [];
+      const overflow = [];
+
+      const tryPlaceOnGrid = (grid, uid, def, x, y, rot) => {
+        const g = ShapeKit.geometry(def.shapePattern || "▣", rot || 0, x, y);
+        if (!g.cells.length) return false;
+        for (const c of g.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= this.relicCols || c.y >= this.relicRows) return false;
+          if (grid.has(c.x, c.y)) return false;
+        }
+        grid.add(uid, g.cells);
+        return true;
+      };
+
+      for (const r of this.containers.relics) {
+        const def = this.getDef(r);
+        if (!def) continue;
+        if (tryPlaceOnGrid(rg, r.uid, def, r.x || 0, r.y || 0, r.rotation || 0)) {
+          kept.push(r);
+          continue;
+        }
+        // 自动兼容旧存档或重叠坐标：尝试在 5×3 网格内自动寻位
+        let placed = false;
+        for (let rot = 0; rot < 4 && !placed; rot++) {
+          for (let y = 0; y < this.relicRows && !placed; y++) {
+            for (let x = 0; x < this.relicCols && !placed; x++) {
+              if (tryPlaceOnGrid(rg, r.uid, def, x, y, rot)) {
+                r.x = x;
+                r.y = y;
+                r.rotation = rot;
+                kept.push(r);
+                placed = true;
+              }
+            }
+          }
+        }
+        if (!placed) overflow.push(r);
+      }
+
+      this.containers.relics = kept;
+      for (const o of overflow) this.containers.storage.push(o);
+      this.relicGrid = rg;
+    }
+
     rebuildGrid(followBall) {
       const oldTracks = this.tracks;
       const lg = new GridKit.LayeredGrid({ unlockedCells: this.unlockedGridCells });
@@ -204,6 +261,7 @@
 
       this.grid = lg;
       this.tracks = lg.tracks();
+      this.rebuildRelicGrid();
 
       if (followBall && oldTracks.length && this.tracks.length) {
         const pos = GridKit.resolveTrackPosition(oldTracks, this.tracks, this.ballTrackIndex, this.ballEdgeIndex);
@@ -226,10 +284,120 @@
       return { ok: true, trackIndex: idx };
     }
 
+    // ==================== 5×3 遗物空间网格操作 ====================
+    canPlaceRelic(itemId, x, y, rotation, ignoreUid) {
+      const def = this.getDef(itemId);
+      if (!def) return { ok: false, reason: "未知遗物定义" };
+      if (def.type !== "relic") return { ok: false, reason: "仅遗物可放入 5×3 遗物栏" };
+      const g = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
+      if (!g.cells.length) return { ok: false, reason: "遗物无有效占位格" };
+      for (const c of g.cells) {
+        if (c.x < 0 || c.y < 0 || c.x >= this.relicCols || c.y >= this.relicRows) {
+          return { ok: false, reason: `超出 ${this.relicCols}×${this.relicRows} 遗物栏边界` };
+        }
+      }
+      const sim = new GridKit.Occupancy();
+      for (const r of this.containers.relics) {
+        if (r.uid === ignoreUid) continue;
+        const d = this.getDef(r);
+        if (!d) continue;
+        sim.add(r.uid, ShapeKit.geometry(d.shapePattern || "▣", r.rotation || 0, r.x || 0, r.y || 0).cells);
+      }
+      for (const c of g.cells) {
+        if (sim.has(c.x, c.y)) {
+          return { ok: false, reason: "遗物栏目标格位已被其他遗物占用" };
+        }
+      }
+      return { ok: true, cells: g.cells };
+    }
+
+    findFirstFitRelic(itemId) {
+      const def = this.getDef(itemId);
+      if (!def || def.type !== "relic") return null;
+      for (let rot = 0; rot < 4; rot++) {
+        for (let y = 0; y < this.relicRows; y++) {
+          for (let x = 0; x < this.relicCols; x++) {
+            if (this.canPlaceRelic(itemId, x, y, rot).ok) {
+              return { x, y, rotation: rot };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    placeRelicFromTray(source, uid, x, y, rotation) {
+      if (source !== "storage" && source !== "temporary") {
+        return { ok: false, reason: "仅支持从储物格或临时区装备遗物" };
+      }
+      const arr = this.containers[source];
+      const idx = arr.findIndex((i) => i.uid === uid);
+      if (idx < 0) return { ok: false, reason: "未找到对应遗物" };
+      const inst = arr[idx];
+      const def = this.getDef(inst);
+      if (!def || def.type !== "relic") return { ok: false, reason: "该物品不是遗物" };
+
+      let tx = x;
+      let ty = y;
+      let rot = rotation !== undefined ? ((rotation % 4) + 4) % 4 : (inst.rotation || 0);
+      if (tx === undefined || ty === undefined) {
+        const fit = this.findFirstFitRelic(inst.id);
+        if (!fit) return { ok: false, reason: `5×3 遗物栏空间不足（已占 ${this.getRelicOccupiedCellCount()}/${this.getRelicCapacity()} 格），请先调整或卸下遗物` };
+        tx = fit.x;
+        ty = fit.y;
+        rot = fit.rotation;
+      } else {
+        const chk = this.canPlaceRelic(inst.id, tx, ty, rot);
+        if (!chk.ok) return chk;
+      }
+
+      this._recordHistory();
+      arr.splice(idx, 1);
+      inst.x = tx;
+      inst.y = ty;
+      inst.rotation = rot;
+      this.containers.relics.push(inst);
+      this.rebuildRelicGrid();
+      return { ok: true, item: inst, placedIn: "relics" };
+    }
+
+    moveRelic(uid, x, y, rotation) {
+      const inst = this.containers.relics.find((r) => r.uid === uid);
+      if (!inst) return { ok: false, reason: "遗物栏中找不到该遗物" };
+      const nextRot = rotation === undefined ? (inst.rotation || 0) : ((rotation % 4) + 4) % 4;
+      const chk = this.canPlaceRelic(inst.id, x, y, nextRot, uid);
+      if (!chk.ok) return chk;
+      this._recordHistory();
+      inst.x = x;
+      inst.y = y;
+      inst.rotation = nextRot;
+      this.rebuildRelicGrid();
+      return { ok: true, item: inst };
+    }
+
+    rotateRelic(uid) {
+      const inst = this.containers.relics.find((r) => r.uid === uid);
+      if (!inst) return { ok: false, reason: "遗物栏中找不到该遗物" };
+      return this.moveRelic(uid, inst.x, inst.y, ((inst.rotation || 0) + 1) % 4);
+    }
+
+    moveRelicToStorage(uid) {
+      const idx = this.containers.relics.findIndex((r) => r.uid === uid);
+      if (idx < 0) return { ok: false, reason: "遗物栏中找不到该遗物" };
+      this._recordHistory();
+      const [removed] = this.containers.relics.splice(idx, 1);
+      removed.x = 0;
+      removed.y = 0;
+      this.containers.storage.push(removed);
+      this.rebuildRelicGrid();
+      return { ok: true, item: removed };
+    }
+
+    // ==================== 10×8 双层背包画布操作 ====================
     canPlaceOnBoard(itemId, x, y, rotation, ignoreUid) {
       const def = this.getDef(itemId);
       if (!def) return { ok: false, reason: "未知物品定义" };
-      if (def.type === "relic") return { ok: false, reason: "遗物为全局被动，放入遗物栏即可" };
+      if (def.type === "relic") return { ok: false, reason: "遗物请放入下方 5×3 遗物栏" };
       const g = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
       if (!g.cells.length) return { ok: false, reason: "物品无有效占位格" };
       for (const c of g.cells) {
@@ -325,7 +493,7 @@
       return candidates[0];
     }
 
-    // 把物品从 storage 或 temporary 摆放到画布（或遗物栏）
+    // 把物品从 storage 或 temporary 摆放到画布（或 5×3 遗物栏）
     placeFromTray(source, uid, x, y, rotation) {
       if (source !== "storage" && source !== "temporary") {
         return { ok: false, reason: "仅支持从储物格或临时区摆放" };
@@ -338,10 +506,7 @@
       if (!def) return { ok: false, reason: "未知物品定义" };
 
       if (def.type === "relic") {
-        this._recordHistory();
-        arr.splice(idx, 1);
-        this.containers.relics.push(inst);
-        return { ok: true, item: inst, placedIn: "relics" };
+        return this.placeRelicFromTray(source, uid, x, y, rotation);
       }
 
       const rot = rotation !== undefined ? ((rotation % 4) + 4) % 4 : (inst.rotation || 0);
@@ -358,7 +523,7 @@
       return { ok: true, item: inst, placedIn: def.type === "bag" ? "bags" : "items" };
     }
 
-    // 便捷操作：将 temporary 物品移入 storage（储物格容量 12×4 = 48 格按件或面积限制）
+    // 便捷操作：将 temporary 物品移入 storage（储物格容量 12×4 = 48 格按面积限制）
     moveTemporaryToStorage(uid) {
       const idx = this.containers.temporary.findIndex((i) => i.uid === uid);
       if (idx < 0) return { ok: false, reason: "临时区找不到该物品" };
@@ -370,16 +535,20 @@
       const item = this.containers.temporary[idx];
       const def = this.getDef(item);
       const needCells = def && def.shapePattern ? ShapeKit.parse(def.shapePattern).cells.length : 1;
+
+      if (def && def.type === "relic") {
+        const fit = this.findFirstFitRelic(item.id);
+        if (fit) {
+          return this.placeRelicFromTray("temporary", uid, fit.x, fit.y, fit.rotation);
+        }
+      }
+
       if (usedCells + needCells > maxStorageSlots) {
         return { ok: false, reason: `储物格空间不足（${usedCells}/${maxStorageSlots}格），请先整理或出售` };
       }
       this._recordHistory();
       const [moved] = this.containers.temporary.splice(idx, 1);
-      if (def && def.type === "relic") {
-        this.containers.relics.push(moved);
-      } else {
-        this.containers.storage.push(moved);
-      }
+      this.containers.storage.push(moved);
       return { ok: true, item: moved };
     }
 
@@ -438,8 +607,19 @@
       if (!def) return null;
       const inst = { uid: this.nextUid(itemId), id: itemId, x: 0, y: 0, rotation: 0 };
       if (def.type === "relic" && dest !== "temporary") {
-        this.containers.relics.push(inst);
-        return { item: inst, container: "relics" };
+        const fit = this.findFirstFitRelic(itemId);
+        if (fit) {
+          inst.x = fit.x;
+          inst.y = fit.y;
+          inst.rotation = fit.rotation;
+          this.containers.relics.push(inst);
+          this.rebuildRelicGrid();
+          return { item: inst, container: "relics" };
+        }
+        // 5×3 遗物栏已满时退回目标容器（默认 storage）
+        const fallback = dest === "storage" ? "storage" : "temporary";
+        this.containers[fallback].push(inst);
+        return { item: inst, container: fallback, relicGridFull: true };
       }
       const target = dest || "temporary";
       this.containers[target].push(inst);
@@ -457,6 +637,7 @@
       this._recordHistory();
       const [removed] = arr.splice(idx, 1);
       if (source === "bags" || source === "items") this.rebuildGrid(source === "bags");
+      if (source === "relics") this.rebuildRelicGrid();
       return { ok: true, item: removed };
     }
 
@@ -469,7 +650,7 @@
         return {
           ok: false,
           code: "UNORGANIZED_TEMP",
-          reason: `临时区还有 ${this.containers.temporary.length} 件未整理物品，请先放入画布、储物格或出售后再开战`,
+          reason: `临时区还有 ${this.containers.temporary.length} 件未整理物品，请先放入画布、遗物栏、储物格或出售后再开战`,
         };
       }
       if (!this.tracks.length || !this.tracks[this.ballTrackIndex] || !this.tracks[this.ballTrackIndex].length) {
@@ -526,8 +707,18 @@
       const def = this.getDef(recipe.resultId);
       const done = this.craftTx.commit();
       const created = { uid: this.nextUid(def.id), id: def.id, x: 0, y: 0, rotation: 0 };
-      if (def.type === "relic") this.containers.relics.push(created);
-      else this.containers.storage.push(created);
+      if (def.type === "relic") {
+        const fit = this.findFirstFitRelic(def.id);
+        if (fit) {
+          created.x = fit.x;
+          created.y = fit.y;
+          created.rotation = fit.rotation;
+          this.containers.relics.push(created);
+          this.rebuildRelicGrid();
+          return { ok: true, item: created, placedIn: "relics", removed: done.removed };
+        }
+      }
+      this.containers.storage.push(created);
       return { ok: true, item: created, toStorage: true, removed: done.removed };
     }
 
