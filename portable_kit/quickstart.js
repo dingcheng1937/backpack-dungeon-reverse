@@ -8,6 +8,7 @@ const C = require("./lib/craft.js");
 const R = require("./lib/rng.js");
 const E = require("./lib/events.js");
 const D = require("./lib/damage.js");
+const ER = require("./lib/effect_registry.js");
 const V = require("./lib/save.js");
 
 let pass = 0, fail = 0;
@@ -44,6 +45,10 @@ function t(n, c, e) { console.log((c ? "PASS " : "FAIL ") + n + (e ? " | " + e :
   const d = new D.DamagePipeline({myRing:1.3}).compute(10,{flatBonus:2,armor:1});
   const d0 = new D.DamagePipeline({immune:0}).compute(100);
   t("damage: 自定义乘区与0倍率免疫", d.amount === 15 && d0.amount === 0, "amount=" + d.amount);
+
+  const bagReg = new ER.BagEffectRegistry();
+  const cov = ER.auditItemCoverage({ b1: { type: "bag", bagEffect: { type: "armor_on_trigger", value: 2 } }, w1: { type: "weapon", triggerTypeEffects: { circle: { damage: 10, staminaCost: 5 } } } });
+  t("effect_registry: 包裹与触发注册表及审计", bagReg.has("armor_on_trigger") && cov.fullCoverageRate === 1);
 
   const codec = new V.SaveCodec(V.nodeAdapter(zlib, crypto));
   const pkt = await codec.pack({ hp: 99, seed: "my-seed" });

@@ -43,6 +43,27 @@
     restore(s) { this.map = new Map(Object.entries(s || {})); return this; }
   }
 
+  // ---------- 通用状态元数据（正/负面分类、中文名、DOT 标记） ----------
+  const STATUS_META = {
+    armor:      { id: "armor",      name: "护甲",   polarity: "positive", color: "#58a6ff" },
+    strength:   { id: "strength",   name: "力量",   polarity: "positive", color: "#f97316" },
+    mana:       { id: "mana",       name: "魔力",   polarity: "positive", color: "#a855f7" },
+    regen:      { id: "regen",      name: "再生",   polarity: "positive", color: "#22c55e", isHot: true },
+    thorns:     { id: "thorns",     name: "荆棘",   polarity: "positive", color: "#84cc16" },
+    dodge:      { id: "dodge",      name: "闪避",   polarity: "positive", color: "#38bdf8" },
+    haste:      { id: "haste",      name: "急速",   polarity: "positive", color: "#22d3ee" },
+    luck:       { id: "luck",       name: "幸运",   polarity: "positive", color: "#facc15" },
+    poison:     { id: "poison",     name: "中毒",   polarity: "negative", color: "#4ade80", isDot: true },
+    burn:       { id: "burn",       name: "燃烧",   polarity: "negative", color: "#fb923c", isDot: true },
+    bleed:      { id: "bleed",      name: "流血",   polarity: "negative", color: "#ef4444", isDot: true },
+    weak:       { id: "weak",       name: "虚弱",   polarity: "negative", color: "#94a3b8" },
+    vulnerable: { id: "vulnerable", name: "易伤",   polarity: "negative", color: "#f43f5e" },
+    freeze:     { id: "freeze",     name: "冰冻",   polarity: "negative", color: "#67e8f9" },
+    stun:       { id: "stun",       name: "眩晕",   polarity: "negative", color: "#eab308" },
+    blind:      { id: "blind",      name: "致盲",   polarity: "negative", color: "#64748b" },
+    trigger_block: { id: "trigger_block", name: "触发封锁", polarity: "negative", color: "#c084fc" },
+  };
+
   // ---------- 伤害管线 ----------
   class DamagePipeline {
     constructor(multipliers) {
@@ -53,22 +74,28 @@
       // 使用 ?? 1 而不是 || 1，确保 0 倍率（免疫/归零）不会被静默当成 1
       return Object.values(this.multipliers).reduce((a, b) => a * (b ?? 1), 1);
     }
-    // 纯计算，不修改任何对象。返回拆解明细，方便 UI 显示"这 24 点怎么来的"
+    // 纯计算，不修改任何对象。支持 damageType: "physical" | "magic" | "true"
     compute(base, opts) {
       const o = opts || {};
+      const damageType = o.damageType || "physical";
       const flat = (o.flatBonus || 0);
       const crit = o.crit ? ((o.critDamage ?? 200) / 100) : 1;
-      const multiply = this.totalMultiplier;
+      const extraMult = o.extraMultiplier ?? 1;
+      const weakMult = o.attackerWeak > 0 ? 0.75 : 1;
+      const vulnMult = o.targetVulnerable > 0 ? 1.25 : 1;
+      const resistMult = o.resistancePercent ? Math.max(0, 1 - o.resistancePercent / 100) : 1;
+      const multiply = this.totalMultiplier * extraMult * weakMult * vulnMult * resistMult;
       const raw = (base + flat) * crit * multiply;
-      const armor = o.armor || 0;
+      const armor = damageType === "physical" ? (o.armor || 0) : 0;
       // 加 1e-9 消除浮点误差：1.2×1.5 这类连乘会得 1.79999999999，
       // 导致 37.5 变成 37.49999 被 round 成 37。这是真实会错的边界值。
       const amount = Math.max(0, Math.round(raw - armor + 1e-9));
       return {
         amount,
+        damageType,
         blocked: Math.min(armor, Math.max(0, Math.round(raw + 1e-9))),
         breakdown: {
-          base, flat, critMultiplier: crit, totalMultiplier: multiply, armor,
+          base, flat, critMultiplier: crit, totalMultiplier: multiply, armor, damageType,
           formula: `(${base}+${flat}) × ${crit.toFixed(2)}(暴击) × ${multiply.toFixed(2)}(乘区) - ${armor}(护甲) = ${amount}`,
         },
       };
@@ -97,5 +124,5 @@
     return out;
   }
 
-  return { StatusHolder, DamagePipeline, buildBuffPackages };
+  return { STATUS_META, StatusHolder, DamagePipeline, buildBuffPackages };
 });

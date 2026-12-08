@@ -226,14 +226,36 @@
 
   // ---------- 4.5 分层网格（背包地牢的核心机制） ----------
   class LayeredGrid {
-    constructor() {
+    constructor(opts) {
+      const o = opts || {};
       this.base = new Occupancy(); // 容器层（背包）
       this.top = new Occupancy();  // 内容层（武器/饰品）
+      this.unlockedCells = o.unlockedCells ? new Set(o.unlockedCells) : null; // 可选：Set<"x,y">
+      this.voidBaseUids = new Set(); // 空洞容器：可装物品但不参与球道连通
     }
-    addBase(uid, cells) { return this.base.add(uid, cells); }
+    setUnlockedCells(cellKeys) {
+      this.unlockedCells = cellKeys ? new Set(cellKeys) : null;
+      return this;
+    }
+    isCellUnlocked(x, y) {
+      return !this.unlockedCells || this.unlockedCells.has(key(x, y));
+    }
+    addBase(uid, cells, opts) {
+      if (this.unlockedCells) {
+        for (const c of cells) {
+          if (!this.unlockedCells.has(key(c.x, c.y))) {
+            return { ok: false, reason: `(${c.x},${c.y}) 尚未解锁`, at: key(c.x, c.y) };
+          }
+        }
+      }
+      const res = this.base.add(uid, cells);
+      if (res.ok && opts && opts.void) this.voidBaseUids.add(uid);
+      return res;
+    }
     removeBase(uid, cells) {
       if (!this.isBaseEmpty(uid)) return { ok: false, reason: "底层容器非空，无法移除" };
       this.base.remove(uid, cells);
+      this.voidBaseUids.delete(uid);
       return { ok: true };
     }
     isBaseEmpty(uid) {
@@ -252,6 +274,7 @@
     tracks() {
       const byUid = new Map();
       for (const [k, uid] of this.base.map) {
+        if (this.voidBaseUids.has(uid)) continue;
         const [x, y] = k.split(",").map(Number);
         if (!byUid.has(uid)) byUid.set(uid, []);
         byUid.get(uid).push({ x, y });
@@ -259,6 +282,35 @@
       return allTracks([...byUid].map(([uid, cells]) => ({ uid, cells })));
     }
     buffLinks(points) { return buffTopology(points, this.top); }
+  }
+
+  // ---------- 4.6 布局撤销/重做历史栈 ----------
+  class LayoutHistory {
+    constructor(maxDepth) {
+      this.maxDepth = maxDepth || 40;
+      this.past = [];
+      this.future = [];
+    }
+    _clone(state) { return JSON.parse(JSON.stringify(state)); }
+    push(snapshot) {
+      this.past.push(this._clone(snapshot));
+      if (this.past.length > this.maxDepth) this.past.shift();
+      this.future.length = 0;
+      return this;
+    }
+    canUndo() { return this.past.length > 0; }
+    canRedo() { return this.future.length > 0; }
+    undo(currentSnapshot) {
+      if (!this.past.length) return null;
+      if (currentSnapshot !== undefined) this.future.push(this._clone(currentSnapshot));
+      return this._clone(this.past.pop());
+    }
+    redo(currentSnapshot) {
+      if (!this.future.length) return null;
+      if (currentSnapshot !== undefined) this.past.push(this._clone(currentSnapshot));
+      return this._clone(this.future.pop());
+    }
+    clear() { this.past.length = 0; this.future.length = 0; }
   }
 
   // ---------- 5. 球道 5 级平滑保持（对齐 resolveBallTrackAfterBagsChange @64882） ----------
@@ -341,6 +393,7 @@
     edgeMidpoint,
     Occupancy,
     LayeredGrid,
+    LayoutHistory,
     connectedGroups,
     outerContour,
     allTracks,
