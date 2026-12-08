@@ -174,7 +174,7 @@ button.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 6px;
-  min-height: 44px;
+  min-height: 24px;
 }
 .tray-item {
   background: var(--panel-2);
@@ -363,6 +363,58 @@ button.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
 .status-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .status-pill { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: #1e293b; border: 1px solid #3b4f70; }
 .potion-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #0d1526; border: 1px solid #263957; border-radius: 8px; margin-bottom: 8px; }
+
+/* 加密安全箱 & 遗物双栏 */
+.secure-row { display: grid; grid-template-columns: 205px 1fr; gap: 10px; align-items: start; }
+@media (max-width: 680px) { .secure-row { grid-template-columns: 1fr; } }
+#safeBoxCanvas {
+  border-radius: 8px;
+  background: #081519;
+  border: 1px solid #10b981;
+  display: block;
+}
+
+/* 贪心倍率阶梯条 */
+.greed-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.greed-step {
+  background: #0f172a;
+  border: 1px solid #26354f;
+  border-radius: 7px;
+  padding: 5px 7px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.greed-step.active {
+  border-color: var(--warn);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fef3c7;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+.greed-step.danger.active {
+  border-color: var(--bad);
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+/* 战中 1 圈读条脱战警报条 */
+.escape-channel-bar {
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.28), rgba(245, 158, 11, 0.24));
+  border: 1.5px solid #ef4444;
+  border-radius: 9px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  animation: pulseWarn 1.0s infinite;
+}
+.bar-fill.escape { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+.pill.debt { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fecaca; }
+.tray-item.type-blueprint { border-color: #c084fc; background: rgba(147, 51, 234, 0.16); }
 
 /* 弹窗 */
 .modal-mask {

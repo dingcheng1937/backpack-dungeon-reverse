@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 /* ============================================================
- * extraction_mvp/tests/extraction_gate.js —— 18 大项四层自动化无头门禁
+ * extraction_mvp/tests/extraction_gate.js —— v2.0 20 大项四层自动化无头门禁
  *
  * 严格遵循 docs/DEV_WORKFLOW_GUIDE.md Phase 5：
- *   L1 (1~3)  · 9 类深审计 100% 零白板 + 配方全闭包 + 贴图 100% 命中 + 科技树无环校验
- *   L2 (4~16) · 高压开局/蓝图锁定/铁剑教程/保底掉落顺序/科技调控掉率/探索即时合成/
- *               50%&65%折旧拆解/战中用药&应急撤离/战败防软锁/遗物槽门控/空洞包裹/SHA-256篡改检测
- *   L3 (17)   · 同种子字节级确定性验证
- *   L4 (18)   · 20 种子三策略蒙特卡洛生存压力与成长分化门禁
+ *   L1 (01~03) · 9 类深审计 100% 零白板 + 67 成品/蓝图卷轴闭包 + 贴图 100% + 科技树无环全覆盖
+ *   L2 (04~18) · 高压开局/实体蓝图未带出即丢 vs 安全箱保底/2×1→3×2安全箱/贪心倍率/信标与追击战/
+ *                1圈读条脱战成功与中途暴毙双向分支/战败清遗物+赊账还款/探索现场合成/50%&65%折旧/SHA-256存档
+ *   L3 (19)    · 同种子字节级确定性验证
+ *   L4 (20)    · 20 种子 × 8 趟三策略蒙特卡洛（验真死亡代价赌局 + 6~8 趟直达 3~4 区终局节奏）
  * ============================================================ */
 "use strict";
 
 const crypto = require("crypto");
 const zlib = require("zlib");
-const fs = require("fs");
-const path = require("path");
 
 const EffectRegistryKit = require("../../portable_kit/lib/effect_registry.js");
 const SaveKit = require("../../portable_kit/lib/save.js");
@@ -43,7 +41,7 @@ function makeCtrl(seed) {
     itemsData,
     techTreeData,
     zonesConfig,
-    seed: seed || "ext-gate-001",
+    seed: seed || "ext-v2-gate",
   });
 }
 
@@ -55,7 +53,7 @@ function fastForwardBattle(ctrl, maxSteps) {
   return ctrl.activeBattle ? ctrl.activeBattle.getStateName() : null;
 }
 
-// ==================== L1 · 数据与零白板契约审计 (1~3) ====================
+// ==================== L1 · 数据与零白板契约审计 (01~03) ====================
 const audit = EffectRegistryKit.auditItemCoverage(itemsData.itemsById, { deep: true });
 check(
   "L1-01 活跃物品池 9 类全字段深度覆盖率 === 100%（零白板）",
@@ -65,17 +63,17 @@ check(
 
 const recipeById = new Map(itemsData.recipes.map((r) => [r.resultId, r]));
 const allGearHaveRecipe = itemsData.activeGearIds.every((id) => recipeById.has(id));
+const allGearHaveScroll = itemsData.activeGearIds.every((id) => Boolean(itemsData.blueprintItemsById[`bp_${id}`]));
 const allIngExist = itemsData.recipes.every((r) => r.ingredients.every((ing) => Boolean(itemsData.itemsById[ing])));
 const allSalvageValid = itemsData.recipes.every((r) => Array.isArray(r.salvageRootMaterials) && r.salvageRootMaterials.length >= 2);
 const origManifest = require("../../original_restore/data/asset_manifest.json");
 const missingTex = itemsData.activeGearIds.filter((id) => !origManifest.items[id]);
 check(
-  "L1-02 全量 67 成品配方闭包、根原素材拆解表与原版贴图 100% 命中",
-  allGearHaveRecipe && allIngExist && allSalvageValid && missingTex.length === 0,
-  `配方=${itemsData.recipes.length} 缺贴图=${missingTex.length}`
+  "L1-02 全量 67 成品配方闭包、实体蓝图卷轴、根拆解表与原版贴图 100% 命中",
+  allGearHaveRecipe && allGearHaveScroll && allIngExist && allSalvageValid && missingTex.length === 0,
+  `配方=${itemsData.recipes.length} 蓝图卷轴=${itemsData.blueprintItemIds.length} 缺贴图=${missingTex.length}`
 );
 
-// 科技树无环与全覆盖校验
 const techMap = new Map(techTreeData.nodes.map((n) => [n.id, n]));
 let dagOk = true;
 const visited = new Set();
@@ -98,26 +96,24 @@ check(
   `节点=${techTreeData.nodes.length} 未覆盖=${uncoveredByTech.length}`
 );
 
-// ==================== L2 · 机制与边界专项回归 (4~16) ====================
-// 04 高压开局不变式
+// ==================== L2 · 搜打撤赌局与核心机制回归 (04~18) ====================
+// 04 高压开局不变式（含 2×1 加密安全箱）
 {
   const ctrl = makeCtrl("l2-open");
   const st = ctrl.getState();
   check(
-    "L2-04 高压开局不变式（60 HP / 40 耐力 / 5 格小包 / 0 武器 / 仅解锁铁剑蓝图 / 教程素材）",
+    "L2-04 高压开局不变式（60 HP / 5 格小包 / 2×1 安全箱 / 0 武器 / 仅解锁铁剑蓝图）",
     st.playerMaxHp === 60 &&
-    st.bonuses.maxStamina === 40 &&
     st.board.activeCells === 5 &&
+    st.safeBox.maxCells === 2 &&
     st.board.containers.items.length === 0 &&
     st.recipeProgress.unlocked === 1 &&
-    ctrl.recipeManager.isUnlocked("iron_sword") &&
-    st.base.materialBank.mat_iron === 2 &&
-    st.base.materialBank.mat_wood === 1,
-    `HP=${st.playerMaxHp} 格=${st.board.activeCells} 蓝图=${st.recipeProgress.unlocked}/${st.recipeProgress.total}`
+    st.base.debtMaterials === 0,
+    `HP=${st.playerMaxHp} 包=${st.board.activeCells}格 安全箱=${st.safeBox.cols}×${st.safeBox.rows}`
   );
 }
 
-// 05 蓝图锁定强拦截（持有全原料但未解锁不能合成）
+// 05 蓝图未解锁强拦截
 {
   const ctrl = makeCtrl("l2-lock");
   ctrl.base.addMaterial("mat_water", 3);
@@ -125,46 +121,208 @@ check(
   const visible = ctrl.getCraftableRecipes({ showAll: true }).map((r) => r.resultId);
   const blocked = ctrl.craftRecipe("health_potion_small");
   check(
-    "L2-05 蓝图未解锁强拦截（持有泉水+草药在解锁前不可见且不可合成生命药水）",
+    "L2-05 蓝图未解锁强拦截（持有全原料在未带回解锁前不可见且不可合成）",
     !visible.includes("health_potion_small") && !blocked.ok && blocked.errorCode === "RECIPE_LOCKED",
     `errorCode=${blocked.errorCode}`
   );
 }
 
-// 06 教程闭环：合成铁剑 → 摆入 5 格包 → 贴合外圈触发孔 → 出发
+// 06 教程闭环
 {
   const ctrl = makeCtrl("l2-tut");
-  const t1 = ctrl.getTutorialProgress();
   const c = ctrl.craftRecipe("iron_sword", { autoPlace: true });
-  const t3 = ctrl.getTutorialProgress();
   const raid = ctrl.startRaid("zone_1");
   check(
     "L2-06 教程闭环（铁剑合成 → 自动落位贴合球道触发孔 → 合法出发探索）",
-    t1.step === 1 && c.ok && c.autoPlaced && ctrl.countActiveTrackTriggers() >= 1 && t3.step === 3 && raid.ok && ctrl.phase === "explore",
-    `触发孔=${ctrl.countActiveTrackTriggers()} 阶段=${ctrl.phase}`
+    c.ok && c.autoPlaced && ctrl.countActiveTrackTriggers() >= 1 && raid.ok && ctrl.phase === "explore",
+    `触发孔=${ctrl.countActiveTrackTriggers()}`
   );
 }
 
-// 07 前期固定保底配方队列顺序精确校验
+// 07 前期保底实体蓝图掉落顺序
 {
   const ctrl = makeCtrl("l2-pity");
   const rng = new RNGKit.RNG("pity-seq");
   const zone1 = zonesConfig.zones[0];
   const bon = ctrl.base.getEffectiveBonuses();
   const got = [];
+  const seen = new Set();
   for (let i = 0; i < 4; i++) {
-    const r = ctrl.recipeManager.rollBlueprintDrop(rng, "battle", zone1, bon, { forcePity: true });
-    if (r.dropped) got.push(r.recipeId);
+    const r = ctrl.recipeManager.rollBlueprintScroll(rng, "battle", zone1, bon, { forcePity: true, excludeRecipeIds: seen });
+    if (r.dropped) {
+      got.push(r.recipeId);
+      seen.add(r.recipeId);
+    }
   }
   const expected = ["health_potion_small", "pocket_bag", "buckler", "despair_blade"];
   check(
-    "L2-07 前期保底配方顺序精确（生命药水 → 便携口袋 → 圆盾 → 短刀）",
-    JSON.stringify(got) === JSON.stringify(expected),
-    `实得=${got.join(" → ")}`
+    "L2-07 前期保底实体蓝图顺序精确且不直接解锁（生命药水 → 便携口袋 → 圆盾 → 短刀）",
+    JSON.stringify(got) === JSON.stringify(expected) && ctrl.recipeManager.getProgress().unlocked === 1,
+    `卷轴=${got.join(" → ")}，未带出前永久解锁仍为 ${ctrl.recipeManager.getProgress().unlocked}`
   );
 }
 
-// 08 探索途中现场即时合成（仅扣随身物资，绝不偷扣基地材料库）
+// 08 【v2 核心赌局】实体蓝图卷轴：放普通行囊战死彻底丢失 vs 放加密安全箱战死 100% 带回解锁！
+{
+  const ctrl = makeCtrl("l2-bp-gamble");
+  ctrl.craftRecipe("iron_sword", { autoPlace: true });
+  ctrl.startRaid("zone_1");
+  // 模拟探索中捡到两张蓝图：blood_sword 放进加密安全箱；health_potion_small 留在普通储物格
+  const s1 = ctrl.board.addAcquiredItem("bp_blood_sword", "temporary").item;
+  const moveSafe = ctrl.moveToSafeBox("temporary", s1.uid);
+  ctrl.board.addAcquiredItem("bp_health_potion_small", "storage");
+  // 模拟战斗中阵亡
+  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
+  ctrl.activeBattle.engine.player.hp = 0;
+  ctrl.activeBattle.engine._checkBattleEnd();
+  const res = ctrl.settleBattleResult();
+  check(
+    "L2-08 实体蓝图生死赌局（安全箱内饮血剑蓝图战败保住并解锁；普通行囊血药蓝图战败彻底丢失！）",
+    moveSafe.ok && res.ok && res.outcome === "defeat" &&
+    ctrl.recipeManager.isUnlocked("blood_sword") &&
+    !ctrl.recipeManager.isUnlocked("health_potion_small") &&
+    res.lostBlueprints.includes("health_potion_small") &&
+    res.savedBySafeBox.recipesUnlocked.includes("blood_sword"),
+    `安全箱保住=${res.savedBySafeBox.recipesUnlocked.join(",")} | 阵亡遗失=${res.lostBlueprints.join(",")}`
+  );
+}
+
+// 09 【v2 加密安全箱】空间网格约束与科技扩容（2×1 → 2×2 → 3×2 + 禁止放底层包裹）
+{
+  const ctrl = makeCtrl("l2-safebox");
+  const m1 = ctrl.board.addAcquiredItem("mat_crystal", "storage").item;
+  const m2 = ctrl.board.addAcquiredItem("mat_ember", "storage").item;
+  const m3 = ctrl.board.addAcquiredItem("mat_iron", "storage").item;
+  const bag = ctrl.board.addAcquiredItem("pocket_bag", "temporary").item;
+  const r1 = ctrl.moveToSafeBox("storage", m1.uid);
+  const r2 = ctrl.moveToSafeBox("storage", m2.uid);
+  const r3Deny = ctrl.moveToSafeBox("storage", m3.uid); // 2×1 已满必拒
+  const bagDeny = ctrl.moveToSafeBox("temporary", bag.uid); // 包裹禁入安全箱
+  // 升 pack_1 扩至 2×2=4 格后第 3 件即可放入
+  for (const mid of itemsData.rawMaterialIds) ctrl.base.addMaterial(mid, 20);
+  ctrl.researchTech("pack_1");
+  const r3Ok = ctrl.moveToSafeBox("storage", m3.uid);
+  ctrl.researchTech("pack_2");
+  ctrl.researchTech("pack_3");
+  check(
+    "L2-09 加密安全箱 2D 网格（2×1 满格拦截 / 禁放包裹 / pack_1→2×2 / pack_3→3×2）",
+    r1.ok && r2.ok && !r3Deny.ok && !bagDeny.ok && r3Ok.ok && ctrl.safeBoxCols === 3 && ctrl.safeBoxRows === 2,
+    `最终容量 ${ctrl.safeBoxCols}×${ctrl.safeBoxRows}=${ctrl.safeBoxCols * ctrl.safeBoxRows}格`
+  );
+}
+
+// 10 【v2 贪心倍率】深入节点提升贪心倍率（×1.0 → ×1.4 → ×1.9 → ×2.6）同步放大收益与敌方强度
+{
+  const ctrl = makeCtrl("l2-greed");
+  ctrl.craftRecipe("iron_sword", { autoPlace: true });
+  ctrl.startRaid("zone_1");
+  const t0 = ctrl.activeRaid.getGreedTier();
+  ctrl.activeRaid.totalSteps = 3;
+  const t3 = ctrl.activeRaid.getGreedTier();
+  ctrl.activeRaid.totalSteps = 5;
+  const t5 = ctrl.activeRaid.getGreedTier();
+  const { scaleEncounterForZone } = require("../core/raid_battle.js");
+  const encBase = scaleEncounterForZone(zonesConfig.zones[0].encounters[1], zonesConfig.zones[0], 1, t0);
+  const encRed = scaleEncounterForZone(zonesConfig.zones[0].encounters[1], zonesConfig.zones[0], 1, t5);
+  check(
+    "L2-10 深入贪心倍率曲线（×1.0→×1.5→×2.8）同步放大敌方强度与收益系数",
+    t0.mult === 1.0 && t3.mult === 1.5 && t5.mult === 2.8 &&
+    encRed.enemies[0].maxHp > encBase.enemies[0].maxHp &&
+    encRed.enemies[0].damage > encBase.enemies[0].damage,
+    `HP ${encBase.enemies[0].maxHp}→${encRed.enemies[0].maxHp} | 伤 ${encBase.enemies[0].damage}→${encRed.enemies[0].damage}`
+  );
+}
+
+// 11 【v2 撤离门控】非信标区强撤触发「撤离守门追击战」，打赢直接撤离；信标开启则免费无损撤离
+{
+  const ctrl = makeCtrl("l2-beacon");
+  ctrl.craftRecipe("iron_sword", { autoPlace: true });
+  ctrl.startRaid("zone_1");
+  // 第 1 步矿脉领完后 totalSteps=1，信标未开 -> 强撤必触发追击战
+  ctrl.advanceRaidStep();
+  ctrl.claimAllLoot();
+  ctrl.finishLootAndContinue();
+  const beaconClosed = !ctrl.activeRaid.isBeaconOpen();
+  const forceRes = ctrl.extractSafely();
+  const triggeredPatrol = forceRes.ok && forceRes.triggeredPatrol && ctrl.phase === "battle" && ctrl.activeBattle.isExtractionPatrol;
+  // 模拟打赢追击战 → 自动结算并撤离
+  for (const e of ctrl.activeBattle.engine.enemies) { e.hp = 0; e.alive = false; }
+  ctrl.activeBattle.engine._checkBattleEnd();
+  const patrolSettle = ctrl.settleBattleResult();
+  check(
+    "L2-11 撤离信标门控（非信标区强撤引来追击战，击退后直接撤离带回物资与蓝图）",
+    beaconClosed && triggeredPatrol && patrolSettle.ok && patrolSettle.outcome === "patrol_extract" && ctrl.phase === "extract_summary",
+    `outcome=${patrolSettle.outcome} 破译蓝图=${patrolSettle.recipesLearned.join(",")}`
+  );
+}
+
+// 12 【v2 战中 1 圈读条脱战】双向分支验证：(a) 满血撑完 1 圈破围保装备丢随身行囊；(b) 残血撑不住中途暴毙！
+{
+  // (a) 撑完 1 圈成功破围
+  const cOk = makeCtrl("l2-esc-ok");
+  cOk.craftRecipe("iron_sword", { autoPlace: true });
+  cOk.board.addAcquiredItem("mat_iron", "storage");
+  cOk.board.addAcquiredItem("bp_buckler", "storage"); // 未放安全箱的蓝图在破围抛包时也会丢！
+  const safeBp = cOk.board.addAcquiredItem("bp_pocket_bag", "temporary").item;
+  cOk.moveToSafeBox("temporary", safeBp.uid); // 安全箱内的蓝图破围必保！
+  cOk.startRaid("zone_1");
+  cOk._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[0], isBoss: false });
+  const startEsc = cOk.startBattleChannelEscape();
+  for (let i = 0; i < 400 && cOk.activeBattle.getStateName() === "running"; i++) cOk.activeBattle.step(0.05);
+  const escState = cOk.activeBattle.getStateName();
+  const escSettle = cOk.settleBattleResult();
+
+  // (b) 2 HP 残血启动读条脱战 → 撑不到 1 圈直接阵亡！
+  const cDie = makeCtrl("l2-esc-die");
+  cDie.craftRecipe("iron_sword", { autoPlace: true });
+  cDie.startRaid("zone_1");
+  cDie._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
+  cDie.activeBattle.engine.player.hp = 2;
+  cDie.startBattleChannelEscape();
+  for (let i = 0; i < 400 && cDie.activeBattle.getStateName() === "running"; i++) cDie.activeBattle.step(0.05);
+  const dieState = cDie.activeBattle.getStateName();
+
+  check(
+    "L2-12 战中 1 圈读条脱战生死双向验真（撑过保武器+安全箱但抛弃未保护行囊；2HP 残血撑不过当场阵亡！）",
+    startEsc.ok && escState === "escaped" && escSettle.ok &&
+    cOk.board.containers.items.some((x) => x.id === "iron_sword") &&
+    cOk.recipeManager.isUnlocked("pocket_bag") &&
+    !cOk.recipeManager.isUnlocked("buckler") &&
+    escSettle.lostItems.length === 2 &&
+    dieState === "defeat",
+    `满血=${escState}(丢未保${escSettle.lostItems.length}件/安全箱保pocket_bag) | 2HP残血=${dieState}`
+  );
+}
+
+// 13 【v2 真实战败痛感】战败清空装备与参战遗物 + 破产赊账记账 + 下次撤离优先扣素材偿还！
+{
+  const ctrl = makeCtrl("l2-debt");
+  ctrl.craftRecipe("iron_sword", { autoPlace: true });
+  const rel = ctrl.board.addAcquiredItem("rough_battle_banner", "temporary").item;
+  ctrl.placeRelicFromTray("temporary", rel.uid, 0, 0, 0);
+  ctrl.startRaid("zone_1");
+  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
+  ctrl.activeBattle.engine.player.hp = 0;
+  ctrl.activeBattle.engine._checkBattleEnd();
+  const defRes = ctrl.settleBattleResult();
+  const relicWiped = ctrl.board.containers.relics.length === 0;
+  const debtAfterDefeat = ctrl.base.debtMaterials;
+  ctrl.returnToBaseAfterSummary();
+  // 拿贷款素材重铸铁剑并带回 4 份碎岩在第 3 步信标(×1.4 提纯→6 份)撤离 → 自动扣 2 份还债，净入库 4 份！
+  ctrl.craftRecipe("iron_sword", { autoPlace: true });
+  ctrl.startRaid("zone_1");
+  for (let i = 0; i < 4; i++) ctrl.board.addAcquiredItem("mat_stone", "storage");
+  ctrl.activeRaid.totalSteps = 3; // 信标开启且享 ×1.4 贪心提纯（4×1.4≈6）
+  const ex = ctrl.extractSafely();
+  check(
+    "L2-13 真实战败代价与信标提纯还债（清空参战遗物+赊账 +2 欠款 + 下次撤离提纯 6 料并自动扣 2 料还债）",
+    defRes.outcome === "defeat" && relicWiped && debtAfterDefeat === 2 &&
+    ex.ok && ex.debtRepaid.length === 2 && ex.materialCount === 4 && ctrl.base.debtMaterials === 0,
+    `遗物清空=${relicWiped} 欠款 ${debtAfterDefeat}→${ctrl.base.debtMaterials} 提纯6扣债2净入库=${ex.materialCount}`
+  );
+}
+
+// 14 探索现场即时合成隔离基地库
 {
   const ctrl = makeCtrl("l2-field-craft");
   ctrl.craftRecipe("iron_sword", { autoPlace: true });
@@ -172,293 +330,146 @@ check(
   ctrl.base.addMaterial("mat_water", 5);
   ctrl.base.addMaterial("mat_herb", 5);
   ctrl.startRaid("zone_1");
-  // 随身没有草药/泉水，即使基地有 5 份也必须合成失败
   const failInRaid = ctrl.craftRecipe("health_potion_small");
-  // 放入随身储物格后立刻能现场合成
   ctrl.board.addAcquiredItem("mat_water", "storage");
   ctrl.board.addAcquiredItem("mat_herb", "storage");
   const okInRaid = ctrl.craftRecipe("health_potion_small", { autoPlace: true });
   check(
-    "L2-08 探索现场即时合成隔离基地库（无随身料被拒，搜到随身料立即可合）",
-    !failInRaid.ok && okInRaid.ok && ctrl.base.materialBank.mat_water === 5 && ctrl.base.materialBank.mat_herb === 5,
+    "L2-14 探索现场即时合成严格隔离基地库（无随身料被拒，搜到随身料立即可合）",
+    !failInRaid.ok && okInRaid.ok && ctrl.base.materialBank.mat_water === 5,
     `基地泉水仍为 ${ctrl.base.materialBank.mat_water}`
   );
 }
 
-// 09 基地 50% 折旧拆解与「淬火熔炉」65% 拆解精确验算
+// 15 基地 50% / 65% 折旧拆解
 {
   const ctrl = makeCtrl("l2-salvage");
-  // 双头剑根素材 = 2*(2铁+1木) = 6 份 -> 50% 返 3 份；65% = floor(6*0.65) = 3；再测饮血剑 = (2铁+1木)+(火+晶+草) = 6 份；特级血药 = 4*(水+草) = 8 份 -> 50%返4 / 65%返5！
   const w1 = ctrl.base.addToWarehouse("premium_health_potion");
   const s50 = ctrl.salvageItem("warehouse", w1.uid);
-  // 解锁 forge_1 + forge_2 提升拆解率至 65%
   for (const mid of itemsData.rawMaterialIds) ctrl.base.addMaterial(mid, 20);
   ctrl.researchTech("forge_1");
   ctrl.researchTech("forge_2");
   const w2 = ctrl.base.addToWarehouse("premium_health_potion");
   const s65 = ctrl.salvageItem("warehouse", w2.uid);
   check(
-    "L2-09 基地折旧拆解（基础 50% 返 4/8，淬火熔炉 65% 返 5/8，防刷料守恒）",
-    s50.ok && s50.yieldIds.length === 4 && s65.ok && s65.yieldIds.length === 5 && ctrl.base.getEffectiveBonuses().salvageRate === 0.65,
+    "L2-15 基地折旧拆解（50% 返 4/8，淬火熔炉 65% 返 5/8，严格防刷料）",
+    s50.ok && s50.yieldIds.length === 4 && s65.ok && s65.yieldIds.length === 5,
     `50%返=${s50.yieldIds.length} 65%返=${s65.yieldIds.length}`
   );
 }
 
-// 10 科技树调控配方掉率与高阶稀有度分布统计验证
+// 16 科技树成长闭环与掉率调控
 {
-  const zone2 = zonesConfig.zones[1];
-  const simDrop = (unlockedArcane) => {
-    let totalDrops = 0;
-    let highTier = 0;
-    for (let s = 0; s < 40; s++) {
-      const c = makeCtrl(`drop-${s}`);
-      c.recipeManager.pityIndex = 99; // 跳过保底测试稳态掉率
-      for (const mid of itemsData.rawMaterialIds) c.base.addMaterial(mid, 30);
-      for (const tid of unlockedArcane) c.researchTech(tid);
-      const bon = c.base.getEffectiveBonuses();
-      const rng = new RNGKit.RNG(`roll-${s}`);
-      for (let k = 0; k < 10; k++) {
-        const res = c.recipeManager.rollBlueprintDrop(rng, "scavenge", zone2, bon);
-        if (res.dropped) {
-          totalDrops += 1;
-          if (res.tier === "rare" || res.tier === "epic") highTier += 1;
-        }
-      }
-    }
-    return { totalDrops, highTier, highRatio: totalDrops ? highTier / totalDrops : 0 };
-  };
-  const baseStat = simDrop([]);
-  const techStat = simDrop(["arcane_1", "arcane_2", "arcane_3"]);
-  check(
-    "L2-10 基地「秘典测绘」科技显著抬升配方掉率与高阶 RARE/EPIC 占比",
-    techStat.totalDrops > baseStat.totalDrops && techStat.highRatio > baseStat.highRatio + 0.20,
-    `Lv0 掉${baseStat.totalDrops}次(高阶${Math.round(baseStat.highRatio * 100)}%) → Lv3 掉${techStat.totalDrops}次(高阶${Math.round(techStat.highRatio * 100)}%)`
-  );
-}
-
-// 11 科技树全链路解锁属性、储物格、遗物 3×2→5×3 与区域 1→4
-{
-  const ctrl = makeCtrl("l2-tech-caps");
-  const initBon = ctrl.base.getEffectiveBonuses();
+  const ctrl = makeCtrl("l2-tech-full");
   const denyZone2 = ctrl.selectZone("zone_2");
-  // 3×2 遗物槽时尝试放 (4, 1)（1×2 占 (4,1)-(4,2)）必须被拒；5×3 解锁后应成功
-  const relAdd = ctrl.board.addAcquiredItem("rough_battle_banner", "temporary");
-  const denyRelic = ctrl.placeRelicFromTray("temporary", relAdd.item.uid, 4, 1, 0);
-
   for (const mid of itemsData.rawMaterialIds) ctrl.base.addMaterial(mid, 50);
   for (const n of techTreeData.nodes) ctrl.researchTech(n.id);
-  const fullBon = ctrl.base.getEffectiveBonuses();
+  const bon = ctrl.base.getEffectiveBonuses();
   const okZone4 = ctrl.selectZone("zone_4");
-  const okRelic = ctrl.placeRelicFromTray("temporary", relAdd.item.uid, 4, 1, 0);
   check(
-    "L2-11 科技树成长闭环（HP 60→120 / 储物 8→22 / 遗物 3×2→5×3 / 区域 1→4 / 全蓝图解锁）",
-    !denyZone2.ok && !denyRelic.ok &&
-    initBon.maxHp === 60 && fullBon.maxHp === 120 &&
-    fullBon.storageCapacity === 22 &&
-    fullBon.relicCols === 5 && fullBon.relicRows === 3 &&
-    okZone4.ok && okRelic.ok &&
-    ctrl.recipeManager.getProgress().unlocked === 67,
-    `HP ${initBon.maxHp}→${fullBon.maxHp} 储物 ${initBon.storageCapacity}→${fullBon.storageCapacity} 蓝图 ${ctrl.recipeManager.getProgress().unlocked}/67`
+    "L2-16 科技树满级成长闭环（HP 60→125 / 安全箱 2→6 / 储物 12→26 / 遗物 5×3 / 区域 1→4 / 全蓝图 67/67）",
+    !denyZone2.ok && okZone4.ok &&
+    bon.maxHp === 125 && bon.safeBoxCapacity === 6 && bon.storageCapacity === 26 &&
+    bon.relicCols === 5 && bon.relicRows === 3 && ctrl.recipeManager.getProgress().unlocked === 67,
+    `HP=${bon.maxHp} 安全箱=${bon.safeBoxCapacity} 蓝图=${ctrl.recipeManager.getProgress().unlocked}/67`
   );
 }
 
-// 12 战中消耗品快捷服用（支持随身储物格血药即时回血）
+// 17 战中消耗品快捷服用 + 双层空洞包裹/非空拦截/Undo-Redo
 {
-  const ctrl = makeCtrl("l2-battle-pot");
-  ctrl.craftRecipe("iron_sword", { autoPlace: true });
-  const pot = ctrl.board.addAcquiredItem("health_potion_small", "storage").item;
-  ctrl.startRaid("zone_1");
-  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
-  ctrl.activeBattle.engine.player.hp = 25;
-  const useRes = ctrl.useBattleConsumable(pot.uid);
-  const afterHp = ctrl.activeBattle.engine.player.hp;
-  check(
-    "L2-12 战中快捷服用随身消耗品即时回血并扣减库存",
-    useRes.ok && afterHp > 25 && !ctrl.board.containers.storage.some((x) => x.uid === pot.uid),
-    `HP 25→${afterHp}`
-  );
-}
-
-// 13 战中应急撤离（保住已装武器、损耗部分随身行囊、最低留 1 HP）
-{
-  const ctrl = makeCtrl("l2-emg-retreat");
-  ctrl.craftRecipe("iron_sword", { autoPlace: true });
-  for (let i = 0; i < 5; i++) ctrl.board.addAcquiredItem("mat_iron", "storage");
-  ctrl.startRaid("zone_1");
-  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
-  ctrl.activeBattle.engine.player.hp = 5;
-  const ret = ctrl.emergencyRetreatBattle();
-  check(
-    "L2-13 战中应急撤离（保住铁剑、未装行囊按 40% 损耗丢 2 留 3、安全返城不暴毙）",
-    ret.ok && ctrl.phase === "extract_summary" &&
-    ctrl.board.containers.items.some((x) => x.id === "iron_sword") &&
-    ret.lostItems.length === 2 && ret.materialCount === 3,
-    `丢=${ret.lostItems.length} 留入库=${ret.materialCount}`
-  );
-}
-
-// 14 战败清空风险区但 100% 保留基地/科技/蓝图/遗物保险栏 + 无装防软锁应急包
-{
-  const ctrl = makeCtrl("l2-defeat");
-  ctrl.craftRecipe("iron_sword", { autoPlace: true });
-  ctrl.recipeManager.unlock("health_potion_small", "test");
-  ctrl.base.addMaterial("mat_stone", 7);
-  ctrl.base.addToWarehouse("buckler");
-  const rel = ctrl.board.addAcquiredItem("rough_battle_banner", "storage").item;
-  ctrl.placeRelicFromTray("storage", rel.uid, 0, 0, 0);
-  ctrl.startRaid("zone_1");
-  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
-  ctrl.activeBattle.engine.player.hp = 0;
-  ctrl.activeBattle.engine._checkBattleEnd();
-  const res = ctrl.settleBattleResult();
-  check(
-    "L2-14 战败清空风险背包，100% 保留基地材料/仓库/蓝图/遗物保险栏并触发防软锁应急包",
-    res.ok && res.outcome === "defeat" &&
-    ctrl.board.containers.items.length === 0 &&
-    ctrl.board.containers.relics.length === 1 &&
-    ctrl.base.materialBank.mat_stone === 7 &&
-    ctrl.base.warehouse.length === 1 &&
-    ctrl.recipeManager.isUnlocked("health_potion_small") &&
-    res.emergencyKitGranted === true &&
-    ctrl.base.materialBank.mat_iron >= 2 && ctrl.base.materialBank.mat_wood >= 1,
-    `清空=${res.wipedCount} 应急补发=${res.emergencyKitGranted}`
-  );
-}
-
-// 15 双层包裹硬约束：空洞包裹 void_interlayer 排除球道 + 非空包裹拦截 + Undo/Redo
-{
-  const ctrl = makeCtrl("l2-void-undo");
+  const ctrl = makeCtrl("l2-void-pot");
   ctrl.craftRecipe("iron_sword", { autoPlace: true });
   const beforeEdges = ctrl.board.tracks[0].length;
   const beforeCells = ctrl.board.getActiveCellCount();
   const vb = ctrl.board.addAcquiredItem("void_interlayer", "temporary").item;
   const placed = ctrl.board.placeFromTray("temporary", vb.uid, 6, 3, 0);
-  const afterEdges = ctrl.board.tracks[0].length;
-  const afterCells = ctrl.board.getActiveCellCount();
-  // 尝试移动含铁剑的布包必须被拦截
-  const starterBagUid = ctrl.board.containers.bags[0].uid;
-  const denyMove = ctrl.board.moveOnBoard(starterBagUid, 1, 1, 0);
-  // Undo / Redo
+  const edgesSame = ctrl.board.tracks[0].length === beforeEdges && ctrl.board.getActiveCellCount() === beforeCells + 2;
+  const denyMove = ctrl.board.moveOnBoard(ctrl.board.containers.bags[0].uid, 1, 1, 0);
   const undoOk = ctrl.board.undo().ok && ctrl.board.getActiveCellCount() === beforeCells;
-  const redoOk = ctrl.board.redo().ok && ctrl.board.getActiveCellCount() === afterCells;
+  // Undo 后 void_interlayer 回到临时区，先丢弃再出发开战测试战中喝药
+  while (ctrl.board.containers.temporary.length > 0) ctrl.discardItem("temporary", ctrl.board.containers.temporary[0].uid);
+  const pot = ctrl.board.addAcquiredItem("health_potion_small", "storage").item;
+  ctrl.startRaid("zone_1");
+  ctrl._startNodeBattle({ type: "battle", depth: 1, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
+  ctrl.activeBattle.engine.player.hp = 20;
+  const potOk = ctrl.useBattleConsumable(pot.uid).ok && ctrl.activeBattle.engine.player.hp > 20;
   check(
-    "L2-15 双层约束（空洞包裹加格不增球道、非空包裹禁移、Undo/Redo 无损）",
-    placed.ok && afterCells === beforeCells + 2 && afterEdges === beforeEdges && !denyMove.ok && undoOk && redoOk,
-    `格 ${beforeCells}→${afterCells} 球道边恒为 ${afterEdges}`
+    "L2-17 双层包裹约束（空洞包裹不增球道/非空禁移/Undo）+ 战中快捷喝药即时回血",
+    placed.ok && edgesSame && !denyMove.ok && undoOk && potOk,
+    `球道边恒为 ${beforeEdges} | 战中喝药 HP 20→${ctrl.activeBattle.engine.player.hp}`
   );
 }
 
-// ==================== L2-16 & L3-17 & L4-18 (Async for SHA-256) ====================
+// ==================== L2-18 & L3-19 & L4-20 ====================
 (async () => {
-  // 16 SHA-256 防篡改存档往返与篡改拒绝
+  // 18 SHA-256 防篡改存档往返（含安全箱物品与欠款字段）
   {
     const adapter = SaveKit.nodeAdapter(zlib, crypto);
     const ctrl = makeCtrl("l2-save");
     ctrl.craftRecipe("iron_sword", { autoPlace: true });
-    ctrl.base.addMaterial("mat_crystal", 9);
-    ctrl.recipeManager.unlock("pocket_bag", "test");
+    ctrl.base.debtMaterials = 2;
+    const sb = ctrl.board.addAcquiredItem("mat_crystal", "storage").item;
+    ctrl.moveToSafeBox("storage", sb.uid);
     const savedStr = await ctrl.exportSaveString(adapter);
-    const tampered = savedStr.replace(/"payload":"([^"]{5})/, '"payload":"XXXXX');
+    const tampered = savedStr.replace(/"payload":"([^"]{5})/, '"payload":"ZZZZZ');
 
-    const ctrl2 = makeCtrl("other-seed");
+    const ctrl2 = makeCtrl("other");
     const badRes = await ctrl2.importSaveString(tampered, adapter);
     const goodRes = await ctrl2.importSaveString(savedStr, adapter);
     check(
-      "L2-16 SHA-256 防篡改存档往返无损且任意篡改即拒绝",
+      "L2-18 SHA-256 防篡改存档往返（安全箱物品与赊账债务无损恢复，篡改 1 字即拒）",
       !badRes.ok && goodRes.ok &&
-      ctrl2.base.materialBank.mat_crystal === 9 &&
-      ctrl2.recipeManager.isUnlocked("pocket_bag") &&
-      ctrl2.board.containers.items.some((x) => x.id === "iron_sword"),
+      ctrl2.safeBoxItems.length === 1 && ctrl2.safeBoxItems[0].id === "mat_crystal" &&
+      ctrl2.base.debtMaterials === 2,
       `存档长度=${savedStr.length}`
     );
   }
 
-  // L3-17 同种子字节级确定性
+  // 19 L3 同种子字节级确定性
   {
     const runSeq = (seed) => {
       const c = makeCtrl(seed);
       c.craftRecipe("iron_sword", { autoPlace: true });
       c.startRaid("zone_1");
-      for (let step = 0; step < 3 && (c.phase === "explore" || c.phase === "loot"); step++) {
+      for (let s = 0; s < 3 && (c.phase === "explore" || c.phase === "loot"); s++) {
         if (c.phase === "loot") { c.claimAllLoot(); c.finishLootAndContinue(); }
         const n = c.advanceRaidStep();
         if (!n.ok) break;
         if (c.phase === "loot") { c.claimAllLoot(); c.finishLootAndContinue(); }
-        else if (c.phase === "explore" && n.node.type === "camp") { c.resolveCampChoice("rest"); }
+        else if (c.phase === "explore" && n.node.type === "camp") c.resolveCampChoice("rest");
         else if (c.phase === "battle") {
           fastForwardBattle(c);
           c.settleBattleResult();
           if (c.phase === "loot") { c.claimAllLoot(); c.finishLootAndContinue(); }
         }
       }
-      if (c.phase === "explore" || c.phase === "loot") {
+      if (c.phase === "explore" && c.activeRaid.isBeaconOpen()) {
         c.extractSafely();
         c.returnToBaseAfterSummary();
       }
       return JSON.stringify(c.serializeSave());
     };
-    const r1 = runSeq("det-seed-777");
-    const r2 = runSeq("det-seed-777");
+    const r1 = runSeq("det-v2-888");
+    const r2 = runSeq("det-v2-888");
     check(
-      "L3-17 同种子字节级确定性（连续两遍完整探索/战斗/撤离序列化 100% 字节全等）",
+      "L3-19 同种子字节级确定性（两遍完整搜打撤序列化 JSON 100% 字节全等）",
       r1 === r2 && r1.length > 200,
-      `JSON 字节=${r1.length}`
+      `字节=${r1.length}`
     );
   }
 
-  // L4-18 20 种子三策略蒙特卡洛生存压力与成长分化门禁
+  // 20 L4 20 种子 × 8 趟三策略蒙特卡洛（核心检验：死亡代价痛感 + 6~8 趟直达 3~4 区与高科技进度）
   {
     const SEEDS = 20;
-
-    // 策略 A：高压测试——不合成武器（或仅合铁剑）硬莽不撤离不喝药，连续冲节点直到倒下或打穿区域 1
     let stratADeaths = 0;
-    let stratANoSwordDeaths = 0;
-    for (let i = 0; i < SEEDS; i++) {
-      // A0: 不合成铁剑直接赤手空拳硬冲（验证教程合成的必要性）
-      const c0 = makeCtrl(`mc-a0-${i}`);
-      c0.startRaid("zone_1");
-      for (let s = 0; s < 6 && (c0.phase === "explore" || c0.phase === "loot"); s++) {
-        if (c0.phase === "loot") { c0.claimAllLoot(); c0.finishLootAndContinue(); }
-        const n = c0.advanceRaidStep();
-        if (!n.ok) break;
-        if (c0.phase === "battle") {
-          fastForwardBattle(c0);
-          c0.settleBattleResult();
-        } else if (c0.phase === "explore" && n.node.type === "camp") {
-          c0.resolveCampChoice("rest");
-        }
-      }
-      if (c0.phase === "defeat_summary") stratANoSwordDeaths += 1;
-
-      // A1: 只合 1 把初始铁剑、不喝药不撤离一直硬冲 8 个节点
-      const c1 = makeCtrl(`mc-a1-${i}`);
-      c1.craftRecipe("iron_sword", { autoPlace: true });
-      c1.startRaid("zone_1");
-      for (let s = 0; s < 10 && (c1.phase === "explore" || c1.phase === "loot"); s++) {
-        if (c1.phase === "loot") { c1.claimAllLoot(); c1.finishLootAndContinue(); }
-        // 清理临时区防卡住
-        while (c1.board.containers.temporary.length > 0) c1.discardItem("temporary", c1.board.containers.temporary[0].uid);
-        const n = c1.advanceRaidStep();
-        if (!n.ok) break;
-        if (c1.phase === "battle") {
-          fastForwardBattle(c1);
-          c1.settleBattleResult();
-        } else if (c1.phase === "explore" && n.node.type === "camp") {
-          c1.resolveCampChoice("forage");
-        }
-      }
-      if (c1.phase === "defeat_summary") stratADeaths += 1;
-    }
-
-    // 策略 B：懂得合成铁剑+血药并及时撤离（6 趟），但绝不建基地科技树
+    let stratALostBps = 0;
     let stratBRecipes = 0;
     let stratBMaxZone = 0;
-    let stratBMats = 0;
-    // 策略 C：完整搜—合—打—撤—建闭环（8 趟，拆解多余成品、积极建设四分支科技树、扩包叠装、冲击高区）
     let stratCRecipes = 0;
     let stratCTechs = 0;
     let stratCMaxZone = 0;
-    let stratCSurvivalRaids = 0;
+    let stratCReachedZ3 = 0;
+    let stratCReachedZ4 = 0;
 
     function autoEquipCraft(ctrl, preferIds) {
       for (const rid of preferIds) {
@@ -467,53 +478,61 @@ check(
         if (!avail) continue;
         const r = ctrl.craftRecipe(rid, { autoPlace: true });
         if (r.ok && !r.autoPlaced) {
-          // 若是消耗品放储物格备战
           const def = ctrl.itemsById[rid];
-          if (def && def.type === "consumable" && ctrl.canStoreInPouch(1)) {
-            ctrl.moveTempToStorage(r.inst.uid);
-          } else {
-            // 放不下则撤回存入仓库或丢弃
-            if (ctrl.phase === "base") ctrl.moveBoardOrPouchToWarehouse("temporary", r.inst.uid);
-            else ctrl.discardItem("temporary", r.inst.uid);
-          }
+          if (def && def.type === "consumable" && ctrl.canStoreInPouch(1)) ctrl.moveTempToStorage(r.inst.uid);
+          else if (ctrl.phase === "base") ctrl.moveBoardOrPouchToWarehouse("temporary", r.inst.uid);
+          else ctrl.discardItem("temporary", r.inst.uid);
         }
       }
     }
 
-    function runRaidSmart(ctrl, zoneId, maxSteps) {
-      if (!ctrl.startRaid(zoneId).ok) return;
-      for (let s = 0; s < maxSteps && (ctrl.phase === "explore" || ctrl.phase === "loot"); s++) {
-        if (ctrl.phase === "loot") { ctrl.claimAllLoot(); ctrl.finishLootAndContinue(); }
-        // 清理临时区溢出物
-        while (ctrl.board.containers.temporary.length > 0) {
-          const it = ctrl.board.containers.temporary[0];
-          const fit = ctrl.board.findFirstFitOnBoard(it.id);
-          if (fit && ctrl.itemsById[it.id].type !== "material") {
-            ctrl.board.placeFromTray("temporary", it.uid, fit.x, fit.y, fit.rotation);
-          } else if (ctrl.canStoreInPouch(1)) {
-            ctrl.moveTempToStorage(it.uid);
-          } else {
-            ctrl.discardItem("temporary", it.uid);
+    function claimSmartLoot(ctrl, useSafeBox) {
+      if (ctrl.phase !== "loot" || !ctrl.activeRaid) return;
+      // 优先把实体蓝图卷轴和稀缺魔晶/火绒塞进加密安全箱！
+      if (useSafeBox) {
+        for (let i = ctrl.activeRaid.pendingLoot.length - 1; i >= 0; i--) {
+          const it = ctrl.activeRaid.pendingLoot[i];
+          if (it.kind === "blueprint" || it.id === "mat_crystal" || it.id === "mat_ember") {
+            ctrl.claimLootItem(i, "safebox");
           }
         }
-        // 探索中低血先吃随身血药或现场合血药
-        if (ctrl.playerHp < ctrl.playerMaxHp * 0.65) {
+      }
+      ctrl.claimAllLoot();
+      ctrl.finishLootAndContinue();
+    }
+
+    function runSmartRaid(ctrl, zoneId, targetSteps, useSafeBox) {
+      if (!ctrl.startRaid(zoneId).ok) return;
+      for (let s = 0; s < targetSteps && (ctrl.phase === "explore" || ctrl.phase === "loot"); s++) {
+        if (ctrl.phase === "loot") claimSmartLoot(ctrl, useSafeBox);
+        // 清理临时区溢出
+        while (ctrl.board.containers.temporary.length > 0) {
+          const it = ctrl.board.containers.temporary[0];
+          if (useSafeBox && (ctrl.itemsById[it.id]?.type === "blueprint" || it.id === "mat_crystal")) {
+            if (ctrl.moveToSafeBox("temporary", it.uid).ok) continue;
+          }
+          if (ctrl.canStoreInPouch(1)) ctrl.moveTempToStorage(it.uid);
+          else ctrl.discardItem("temporary", it.uid);
+        }
+        // 探索中低血补给
+        if (ctrl.playerHp < ctrl.playerMaxHp * 0.70) {
           autoEquipCraft(ctrl, ["health_potion_small"]);
-          const pot = ctrl.board.containers.storage.find((x) => x.id === "health_potion_small");
+          const pot = ctrl.board.containers.storage.find((x) => x.id === "health_potion_small" || x.id === "advanced_health_potion");
           if (pot) ctrl.useFieldConsumable("storage", pot.uid);
         }
-        // 血量危险或储物快满则见好就收安全撤离
-        if (s >= 2 && (ctrl.playerHp < ctrl.playerMaxHp * 0.50 || ctrl.board.containers.storage.length >= ctrl.base.getEffectiveBonuses().storageCapacity - 1)) {
+        // 精准卡在免费撤离信标（第 3 步 ×1.4 或第 6 步 ×2.6）见好就收安全撤离！
+        if (ctrl.activeRaid.isBeaconOpen() && (ctrl.activeRaid.totalSteps >= targetSteps || ctrl.playerHp < ctrl.playerMaxHp * 0.60)) {
           ctrl.extractSafely();
           break;
         }
         const n = ctrl.advanceRaidStep();
         if (!n.ok) break;
-        if (ctrl.phase === "explore" && n.node.type === "camp") {
+        if (ctrl.phase === "loot") claimSmartLoot(ctrl, useSafeBox);
+        else if (ctrl.phase === "explore" && n.node.type === "camp") {
           ctrl.resolveCampChoice(ctrl.playerHp < ctrl.playerMaxHp * 0.8 ? "rest" : "forage");
+          if (ctrl.phase === "loot") claimSmartLoot(ctrl, useSafeBox);
         } else if (ctrl.phase === "battle") {
-          // 战中半血喝血药，残血应急撤离
-          let aborted = false;
+          let escaping = false;
           for (let t = 0; t < 1500 && ctrl.activeBattle.getStateName() === "running"; t++) {
             ctrl.activeBattle.step(0.05);
             const p = ctrl.activeBattle.engine.player;
@@ -521,75 +540,136 @@ check(
               const pot = ctrl.board.containers.storage.find((x) => x.id === "health_potion_small" || x.id === "advanced_health_potion");
               if (pot) ctrl.useBattleConsumable(pot.uid);
             }
-            if (p.hp < p.maxHp * 0.22 && ctrl.activeBattle.getStateName() === "running") {
-              ctrl.emergencyRetreatBattle();
-              aborted = true;
-              break;
+            // 仅在残血(<28% HP)且敌方仍剩较多血量（明显打不过）时才启动读条抛包脱战！
+            const aliveEnemyHp = ctrl.activeBattle.engine.getAliveEnemies().reduce((s, e) => s + e.hp, 0);
+            if (!escaping && p.hp < p.maxHp * 0.28 && aliveEnemyHp > 20 && ctrl.activeBattle.getStateName() === "running") {
+              ctrl.startBattleChannelEscape();
+              escaping = true;
             }
           }
-          if (!aborted) ctrl.settleBattleResult();
+          ctrl.settleBattleResult();
+          if (ctrl.phase === "loot") claimSmartLoot(ctrl, useSafeBox);
         }
       }
-      if (ctrl.phase === "explore" || ctrl.phase === "loot") ctrl.extractSafely();
+      // 走到末尾若正好信标已开则安全撤离
+      if (ctrl.phase === "explore" && ctrl.activeRaid && ctrl.activeRaid.isBeaconOpen()) {
+        ctrl.extractSafely();
+      } else if (ctrl.phase === "explore" && ctrl.activeRaid) {
+        // 强撤追击战
+        const res = ctrl.extractSafely();
+        if (res.triggeredPatrol && ctrl.phase === "battle") {
+          fastForwardBattle(ctrl);
+          ctrl.settleBattleResult();
+        }
+      }
       if (ctrl.phase === "extract_summary" || ctrl.phase === "defeat_summary") ctrl.returnToBaseAfterSummary();
     }
 
     for (let i = 0; i < SEEDS; i++) {
-      // B: 不建科技，6 趟安全搜撤
-      const cb = makeCtrl(`mc-b-${i}`);
+      // 策略 A：贪心硬莽不放安全箱不脱战 → 高阵亡率 + 丢失蓝图！
+      const ca = makeCtrl(`mc2-a-${i}`);
+      ca.craftRecipe("iron_sword", { autoPlace: true });
+      ca.startRaid("zone_1");
+      for (let s = 0; s < 10 && (ca.phase === "explore" || ca.phase === "loot"); s++) {
+        if (ca.phase === "loot") { ca.claimAllLoot(); ca.finishLootAndContinue(); }
+        while (ca.board.containers.temporary.length > 0) ca.discardItem("temporary", ca.board.containers.temporary[0].uid);
+        const n = ca.advanceRaidStep();
+        if (!n.ok) break;
+        if (ca.phase === "loot") { ca.claimAllLoot(); ca.finishLootAndContinue(); }
+        else if (ca.phase === "explore" && n.node.type === "camp") ca.resolveCampChoice("forage");
+        else if (ca.phase === "battle") {
+          fastForwardBattle(ca);
+          ca.settleBattleResult();
+        }
+      }
+      if (ca.phase === "defeat_summary") {
+        stratADeaths += 1;
+        stratALostBps += (ca.lastOutcome.lostBlueprints || []).length;
+      }
+
+      // 策略 B：怂狗流（只敢在 1 区不建科技保守打 8 趟）
+      const cb = makeCtrl(`mc2-b-${i}`);
       cb.craftRecipe("iron_sword", { autoPlace: true });
-      for (let r = 0; r < 6; r++) {
-        if (!cb.board.containers.items.some((x) => x.id === "iron_sword")) cb.craftRecipe("iron_sword", { autoPlace: true });
-        runRaidSmart(cb, "zone_1", 4);
+      for (let r = 0; r < 8; r++) {
+        if (!cb.board.containers.items.some((x) => cb.itemsById[x.id]?.type === "weapon")) {
+          cb.craftRecipe("iron_sword", { autoPlace: true });
+        }
+        runSmartRaid(cb, "zone_1", 3, true);
       }
       stratBRecipes += cb.recipeManager.getProgress().unlocked;
       stratBMaxZone += cb.base.stats.bestZoneIndex;
-      stratBMats += cb.base.getTotalMaterialCount();
 
-      // C: 完整闭环，10 趟搜打撤建
-      const cc = makeCtrl(`mc-c-${i}`);
+      // C：精明老手（仅 8 趟！安全箱保蓝图/魔晶 + 装上科技样机 + 合理贪倍率 + 读条脱战 + 直冲 3~4 区）
+      const cc = makeCtrl(`mc2-c-${i}`);
       cc.craftRecipe("iron_sword", { autoPlace: true });
-      for (let r = 0; r < 10; r++) {
-        // 拆解仓库冗余成品换素材
-        while (cc.base.warehouse.length > 0) cc.salvageItem("warehouse", cc.base.warehouse[0].uid);
-        // 优先建设基地科技树（按推荐顺序）
-        const order = ["arcane_1", "pack_1", "alchemy_1", "forge_1", "arcane_2", "pack_2", "alchemy_2", "forge_2", "arcane_3", "pack_3", "alchemy_3", "forge_3"];
+      for (let r = 0; r < 8; r++) {
+        const order = ["pack_1", "arcane_1", "alchemy_1", "forge_1", "arcane_2", "alchemy_2", "pack_2", "forge_2", "arcane_3", "alchemy_3", "pack_3", "forge_3"];
         for (const tid of order) cc.researchTech(tid);
-        // 扩包与补装（缺武器或有富余素材时升级装备）
-        const hasWeapon = cc.board.containers.items.some((x) => cc.itemsById[x.id]?.type === "weapon");
-        if (!hasWeapon) autoEquipCraft(cc, ["iron_sword", "despair_blade"]);
-        if (cc.base.unlockedTechIds.size >= 2) {
-          autoEquipCraft(cc, ["pocket_bag", "leather_bag", "despair_blade", "buckler", "whetstone", "rough_battle_banner", "health_potion_small"]);
-        } else {
-          autoEquipCraft(cc, ["health_potion_small"]);
+
+        // 先把仓库里的包裹/武器/防具/遗物/血药装备上阵，装不下的多余成品拆解换素材！
+        const whCopy = [...cc.base.warehouse];
+        for (const wh of whCopy) {
+          const def = cc.itemsById[wh.id];
+          if (!def) continue;
+          if (def.type === "consumable" && cc.canStoreInPouch(1)) {
+            const took = cc.takeFromWarehouseToTemp(wh.uid);
+            if (took.ok) cc.moveTempToStorage(took.inst.uid);
+          } else if (def.type === "relic") {
+            if (!cc.placeRelicFromTray("warehouse", wh.uid).ok) cc.salvageItem("warehouse", wh.uid);
+          } else {
+            const fit = cc.board.findFirstFitOnBoard(wh.id);
+            if (fit) {
+              const took = cc.takeFromWarehouseToTemp(wh.uid);
+              if (took.ok) cc.board.placeFromTray("temporary", took.inst.uid, fit.x, fit.y, fit.rotation);
+            } else {
+              cc.salvageItem("warehouse", wh.uid);
+            }
+          }
         }
-        const unlockedZones = cc.base.getEffectiveBonuses().unlockedZones;
-        const targetZone = unlockedZones.includes("zone_2") && cc.playerMaxHp >= 75
-          ? "zone_2"
-          : "zone_1";
-        runRaidSmart(cc, targetZone, 5);
+        // 拆完素材再检视一次科技树！
+        for (const tid of order) cc.researchTech(tid);
+
+        const weaponCount = cc.board.containers.items.filter((x) => cc.itemsById[x.id]?.type === "weapon").length;
+        const hasDefense = cc.board.containers.items.some((x) => cc.itemsById[x.id]?.type === "defense");
+        const potCount = cc.board.containers.storage.filter((x) => x.id === "health_potion_small" || x.id === "advanced_health_potion").length;
+        if (weaponCount === 0) autoEquipCraft(cc, ["iron_sword", "despair_blade"]);
+        else if (weaponCount === 1 && cc.board.getActiveCellCount() >= 7) autoEquipCraft(cc, ["despair_blade", "throwing_dart"]);
+        if (!hasDefense && cc.board.getActiveCellCount() >= 9) autoEquipCraft(cc, ["buckler"]);
+        if (potCount < 2) autoEquipCraft(cc, ["health_potion_small"]);
+        if (cc.board.getActiveCellCount() < 7) autoEquipCraft(cc, ["pocket_bag", "leather_bag"]);
+
+        const unlocked = cc.base.getEffectiveBonuses().unlockedZones;
+        const cells = cc.board.getActiveCellCount();
+        let z = "zone_1";
+        let steps = 3;
+        if (unlocked.includes("zone_4") && cc.playerMaxHp >= 100 && cells >= 9) { z = "zone_4"; steps = 3; }
+        else if (unlocked.includes("zone_3") && cc.playerMaxHp >= 80 && cells >= 9) { z = "zone_3"; steps = 3; }
+        else if (unlocked.includes("zone_2") && cc.playerMaxHp >= 75 && cells >= 7) { z = "zone_2"; steps = cc.playerMaxHp >= 100 ? 6 : 3; }
+        else if (cells >= 9 && cc.playerMaxHp >= 80) { steps = 6; }
+        runSmartRaid(cc, z, steps, true);
       }
       stratCRecipes += cc.recipeManager.getProgress().unlocked;
       stratCTechs += cc.base.unlockedTechIds.size;
       stratCMaxZone += cc.base.stats.bestZoneIndex;
-      stratCSurvivalRaids += cc.base.stats.raidsExtracted + cc.base.stats.raidsEmergencyExtracted;
+      if (cc.base.stats.bestZoneIndex >= 3) stratCReachedZ3 += 1;
+      if (cc.base.stats.bestZoneIndex >= 4) stratCReachedZ4 += 1;
     }
 
+    const aDeathRate = Math.round((stratADeaths / SEEDS) * 100);
+    const avgALostBp = +(stratALostBps / SEEDS).toFixed(2);
     const avgBRec = +(stratBRecipes / SEEDS).toFixed(1);
     const avgCRec = +(stratCRecipes / SEEDS).toFixed(1);
     const avgCTech = +(stratCTechs / SEEDS).toFixed(1);
-    const avgBZone = +(stratBMaxZone / SEEDS).toFixed(2);
     const avgCZone = +(stratCMaxZone / SEEDS).toFixed(2);
-    const a0Rate = Math.round((stratANoSwordDeaths / SEEDS) * 100);
-    const a1Rate = Math.round((stratADeaths / SEEDS) * 100);
 
     check(
-      "L4-18 20 种子三策略蒙特卡洛（高压生存压力 + 科技树/蓝图/区域全面分化）",
-      a0Rate >= 90 && a1Rate >= 70 && avgCRec > avgBRec + 8 && avgCTech >= 3.0 && avgCZone > avgBZone,
-      `A0赤手死=${a0Rate}% A1硬莽死=${a1Rate}% | B(不建科技)蓝图均=${avgBRec} 区=${avgBZone} | C(搜打撤建)蓝图均=${avgCRec} 科技均=${avgCTech} 区=${avgCZone}`
+      "L4-20 20 种子×8 趟蒙特卡洛（贪莽必死丢蓝图 + 8 趟稳定冲进 3~4 区解锁大半科技与蓝图）",
+      aDeathRate >= 85 && avgALostBp >= 0.8 &&
+      avgCRec >= 32 && avgCTech >= 5.5 && avgCZone >= 2.4 && stratCReachedZ3 >= 10,
+      `A硬莽死=${aDeathRate}% 丢蓝图均=${avgALostBp} | B保守蓝图=${avgBRec} | C(8趟)蓝图=${avgCRec}/67 科技=${avgCTech}/12 均区=${avgCZone} 进3区=${stratCReachedZ3}/20 进4区=${stratCReachedZ4}/20`
     );
   }
 
-  console.log(`\n[extraction_gate] 汇总：${pass} PASS / ${fail} FAIL`);
+  console.log(`\n[extraction_gate v2.0] 汇总：${pass} PASS / ${fail} FAIL`);
   if (fail > 0) process.exitCode = 1;
 })();

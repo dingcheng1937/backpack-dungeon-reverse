@@ -45,15 +45,40 @@
       const b = state.battle;
       if (!b) return;
 
-      this.els.battleTitle.textContent = `⚔ ${b.zoneName} · 深度 ${b.depth} · ${b.isBoss ? "[BOSS] " : ""}${b.encounterName}（${b.time}s）`;
+      const tag = b.isBoss ? "[BOSS] " : (b.isExtractionPatrol ? "[🚨撤离追击] " : "");
+      this.els.battleTitle.textContent = `⚔ ${b.zoneName} · 深度 ${b.depth} · ${tag}${b.encounterName}（×${b.greedTier?.mult || 1} · ${b.time}s）`;
       this.els.btnBattlePause.textContent = b.state === "paused" ? "▶ 继续" : "⏸ 暂停";
 
-      const finished = b.state === "victory" || b.state === "defeat";
+      const finished = b.state === "victory" || b.state === "defeat" || b.state === "escaped";
       this.els.btnSettleBattle.classList.toggle("hidden", !finished);
-      this.els.btnSettleBattle.textContent = b.state === "victory" ? "🎉 战斗胜利 · 领取战利品 →" : "💀 战斗失联 · 查看结算 →";
-      this.els.btnEmergencyRetreat.disabled = finished;
-      const keepPct = Math.round((state.bonuses.retreatKeepRatio || 0.6) * 100);
-      this.els.btnEmergencyRetreat.title = `紧急脱战：保住已装武器与基地进度，保留 ${keepPct}% 未装行囊，承受轻度逃生擦伤`;
+      if (b.state === "victory") {
+        this.els.btnSettleBattle.textContent = b.isExtractionPatrol ? "🎉 击退追击队 · 安全撤离回基地 →" : "🎉 战斗胜利 · 领取战利品 →";
+      } else if (b.state === "escaped") {
+        this.els.btnSettleBattle.textContent = "💨 破围脱战成功 · 结算返城（保装备/丢未保护行囊）→";
+      } else {
+        this.els.btnSettleBattle.textContent = "💀 战斗失联 · 查看损失结算 →";
+      }
+
+      const ce = b.channelEscape || { active: false, ratio: 0, progressEdges: 0, requiredEdges: 0 };
+      this.els.btnChannelEscape.disabled = finished;
+      this.els.btnChannelEscape.textContent = ce.active ? "✖ 取消读条继续打" : "💨 读条脱战 (撑1.5圈)";
+      this.els.btnChannelEscape.className = ce.active ? "bad" : "warn";
+
+      this.els.escapeChannelBar.classList.toggle("hidden", !ce.active);
+      if (ce.active) {
+        const pct = Math.round((ce.ratio || 0) * 100);
+        const drText = state.bonuses.escapeDamageReducePct > 0
+          ? ` · 蒸馏工坊减伤 -${Math.round(state.bonuses.escapeDamageReducePct * 100)}%`
+          : "";
+        this.els.escapeChannelBar.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fef3c7">
+            <span>🚨 正在强行读条脱战！武器已停火，防具与快捷血药仍可保命${drText}</span>
+            <span>${pct}%（${ce.progressEdges}/${ce.requiredEdges} 边）</span>
+          </div>
+          <div class="bar-track" style="height:10px;margin-top:6px"><div class="bar-fill escape" style="width:${pct}%"></div></div>
+          <div class="hint" style="color:#fecaca;margin-top:3px">撑满 100% 即可保住武器与安全箱脱身（将抛弃未保护随身储物格）；期间 HP 归零则直接阵亡！</div>
+        `;
+      }
 
       // 玩家状态条
       const p = b.player;

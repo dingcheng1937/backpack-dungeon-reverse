@@ -25,8 +25,8 @@
 
     _thumbHtml(def) {
       if (!def) return `<span class="tray-thumb">?</span>`;
-      if (def.type === "material") {
-        return `<span class="tray-thumb" style="background:${def.color || "#334155"}">${def.icon || "◆"}</span>`;
+      if (def.type === "material" || def.type === "blueprint") {
+        return `<span class="tray-thumb" style="background:${def.color || "#334155"}">${def.icon || (def.type === "blueprint" ? "📜" : "◆")}</span>`;
       }
       const url = this.assetManifest.items && this.assetManifest.items[def.id];
       if (url) {
@@ -56,18 +56,20 @@
           if (!def) return "";
           const canHealField = (state.phase === "explore" || state.phase === "loot") && def.type === "consumable"
             && (def.consumableEffects || []).some((e) => e.type === "heal" || e.type === "max_hp");
-          const salvPrev = state.phase === "base" && def.type !== "material" ? this.controller.previewSalvage(def.id) : null;
+          const salvPrev = state.phase === "base" && def.type !== "material" && def.type !== "blueprint" ? this.controller.previewSalvage(def.id) : null;
+          const canSafeBox = def.type !== "bag" && state.phase !== "battle";
           return `
-            <div class="tray-item rarity-${def.rarity || "common"}" data-tray-src="${source}" data-tray-uid="${inst.uid}" data-tray-id="${def.id}">
+            <div class="tray-item rarity-${def.rarity || "common"} ${def.type === "blueprint" ? "type-blueprint" : ""}" data-tray-src="${source}" data-tray-uid="${inst.uid}" data-tray-id="${def.id}">
               <div class="tray-head">${this._thumbHtml(def)}<span>${def.name}</span></div>
-              <div class="tray-meta">${def.type === "material" ? "原素材(1×1)" : `${def.type} · ${def.rarity}`}</div>
+              <div class="tray-meta">${def.type === "blueprint" ? "📜 蓝图卷轴（带出才解锁）" : (def.type === "material" ? "原素材(1×1)" : `${def.type} · ${def.rarity}`)}</div>
               <div class="tray-actions">
+                ${canSafeBox ? `<button class="mini-btn good" data-act="to_safebox" title="放入加密安全箱（战败100%保留）">🔐 安全箱</button>` : ""}
                 ${def.type === "relic"
                   ? `<button class="mini-btn primary" data-act="equip_relic">装备遗物</button>`
-                  : `<button class="mini-btn primary" data-act="pick">放到画布</button>`}
-                ${source === "temporary" ? `<button class="mini-btn" data-act="to_storage">收进储物</button>` : ""}
+                  : `<button class="mini-btn primary" data-act="pick">放画布</button>`}
+                ${source === "temporary" ? `<button class="mini-btn" data-act="to_storage">收储物</button>` : ""}
                 ${canHealField ? `<button class="mini-btn good" data-act="use_field">服用</button>` : ""}
-                ${state.phase === "base" ? `<button class="mini-btn" data-act="to_warehouse">入库</button>` : ""}
+                ${state.phase === "base" && def.type !== "blueprint" ? `<button class="mini-btn" data-act="to_warehouse">入库</button>` : ""}
                 ${salvPrev && salvPrev.ok ? `<button class="mini-btn warn" data-act="salvage" title="返还：${this._formatCounts(salvPrev.yieldCounts)}">拆解</button>` : ""}
                 ${state.phase !== "battle" ? `<button class="mini-btn bad" data-act="discard">丢弃</button>` : ""}
               </div>
@@ -87,7 +89,11 @@
             }
             ev.stopPropagation();
             const act = btn.dataset.act;
-            if (act === "pick") {
+            if (act === "to_safebox") {
+              const res = this.controller.moveToSafeBox(src, uid);
+              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+              else { this.onSound("place"); this.onToast(`已将【${this.controller.itemsById[id]?.name}】锁入加密安全箱（战败 100% 保留）！`, "good"); this.onChange(); }
+            } else if (act === "pick") {
               this.boardCanvas.startPickFromTray(src, uid, id);
             } else if (act === "equip_relic") {
               const res = this.controller.placeRelicFromTray(src, uid);
@@ -184,7 +190,7 @@
       const b = state.base;
       const bon = state.bonuses;
       this.els.baseStatsText.textContent =
-        `出征 ${b.stats.raidsStarted} · 撤离 ${b.stats.raidsExtracted + b.stats.raidsEmergencyExtracted} · 拆解率 ${Math.round(bon.salvageRate * 100)}% · 科技 ${bon.unlockedTechCount}/${bon.totalTechCount}`;
+        `出征 ${b.stats.raidsStarted} · 撤离 ${(b.stats.raidsExtracted || 0) + (b.stats.raidsEscapedInBattle || 0)} · 拆解率 ${Math.round(bon.salvageRate * 100)}% · 科技 ${bon.unlockedTechCount}/${bon.totalTechCount}`;
 
       // Tabs visibility
       this.els.baseTabs.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -342,42 +348,77 @@
     renderRaid(state) {
       const r = state.raid;
       if (!r) return;
-      this.els.raidTitle.textContent = `🧭 ${r.zoneName} · 深度 ${r.depth}/${r.maxDepth}（第 ${r.totalSteps} 节点）`;
+      const gt = r.greedTier || { label: "稳健层", mult: 1.0 };
+      this.els.raidTitle.textContent = `🧭 ${r.zoneName} · 深度 ${r.depth}/${r.maxDepth}（第 ${r.totalSteps} 步 · ${gt.label} ×${gt.mult}）`;
       this.els.teleDepth.textContent = `深度 ${r.depth}/${r.maxDepth}`;
       this.els.teleHp.textContent = `${state.playerHp}/${state.playerMaxHp}`;
       this.els.teleHp.style.color = state.playerHp / state.playerMaxHp < 0.45 ? "#fca5a5" : "#86efac";
       this.els.telePouch.textContent = `${state.board.containers.storage.length}/${state.bonuses.storageCapacity}`;
-      this.els.teleFound.textContent = `${r.summary.battlesWon}胜 / ${r.summary.recipesLearned.length}图`;
+      this.els.teleFound.textContent = `${r.summary.battlesWon}胜 / ${r.summary.scrollsFound.length}卷`;
+
+      // 撤离信标 vs 强行发射撤离信号区分
+      if (r.beaconOpen) {
+        this.els.btnExtractSafely.className = "good";
+        this.els.btnExtractSafely.textContent = "🟢 撤离信标已开 · 无损安全撤离";
+      } else {
+        this.els.btnExtractSafely.className = "warn";
+        this.els.btnExtractSafely.textContent = `🚨 强行撤离（引追击战 · 距信标 ${r.stepsUntilNextBeacon} 步）`;
+      }
+
+      // 贪心倍率阶梯条
+      this.els.greedBar.innerHTML = (state.greedTiers || []).map((t, idx) => {
+        const isActive = t.mult === gt.mult;
+        const isDanger = idx >= 2;
+        return `
+          <div class="greed-step ${isActive ? "active" : ""} ${isDanger ? "danger" : ""}">
+            <div>🔥 ${t.label} <b>×${t.mult}</b></div>
+            <div style="font-size:10px;opacity:0.85">${t.minSteps === 0 ? "1~2步" : `第${t.minSteps}+步`} · 敌+${Math.round(t.enemyHpBonus * 100)}%血</div>
+          </div>
+        `;
+      }).join("");
 
       const inLoot = state.phase === "loot";
       const inUnresolvedCamp = state.phase === "explore" && r.currentNode && r.currentNode.type === "camp" && !r.currentNode.resolved;
       this.els.btnAdvanceNode.disabled = inLoot || inUnresolvedCamp;
 
       if (inLoot) {
-        const bpHtml = (r.pendingRecipes || []).map((bp) =>
-          `<div class="recipe-banner">📜 破译全新蓝图：【${bp.name}】${bp.isPity ? "（前期刚需保底）" : ""}！已永久加入配方库，现在即可现场合成！</div>`
-        ).join("");
+        const bpItems = r.pendingLoot.filter((it) => it.kind === "blueprint");
+        const bpHtml = bpItems.map((bp) => {
+          const def = this.controller.itemsById[bp.id];
+          return `<div class="recipe-banner">📜 发现实体蓝图卷轴：【${def ? def.name : bp.id}】${bp.isPity ? "（前期刚需保底）" : ""}！必须带回基地或立刻「🔐 塞进安全箱」，战败未保护将彻底丢失！</div>`;
+        }).join("");
         const lootHtml = r.pendingLoot.length
           ? `<div class="loot-grid">${r.pendingLoot.map((it, idx) => {
               const def = this.controller.itemsById[it.id];
+              const isBp = def?.type === "blueprint";
               return `
-                <div class="tray-item rarity-${def?.rarity || "raw"}">
+                <div class="tray-item rarity-${def?.rarity || "raw"} ${isBp ? "type-blueprint" : ""}">
                   <div class="tray-head">${this._thumbHtml(def)}<span>${def?.name || it.id}</span></div>
-                  <div class="tray-meta">${def?.type === "material" ? "原素材" : "成品装备"}</div>
-                  <button class="mini-btn primary" data-claim-idx="${idx}">收入行囊</button>
+                  <div class="tray-meta">${isBp ? "📜 实体蓝图(需带出)" : (def?.type === "material" ? "原素材" : "成品装备")}</div>
+                  <div class="tray-actions">
+                    ${def?.type !== "bag" ? `<button class="mini-btn good" data-claim-safe="${idx}">🔐 入安全箱</button>` : ""}
+                    <button class="mini-btn primary" data-claim-idx="${idx}">收入行囊</button>
+                  </div>
                 </div>
               `;
             }).join("")}</div>`
-          : `<div class="hint" style="margin:8px 0">战利品已全部收入随身行囊。</div>`;
+          : `<div class="hint" style="margin:8px 0">战利品已全部收妥。</div>`;
         this.els.nodeStage.innerHTML = `
           ${bpHtml}
-          <div style="font-weight:700;margin-bottom:4px">🎁 节点收获（可全部收入随身储物格，或直接点击下方配方现场合成）</div>
+          <div style="font-weight:700;margin-bottom:4px">🎁 节点收获（当前贪心倍率 <b>×${gt.mult}</b>）</div>
           ${lootHtml}
           <div class="btn-row" style="margin-top:8px">
             ${r.pendingLoot.length ? `<button class="good" id="btnClaimAllLoot">✨ 一键全部收入行囊</button>` : ""}
             <button class="primary" id="btnFinishLoot">确认并继续探索 →</button>
           </div>
         `;
+        this.els.nodeStage.querySelectorAll("[data-claim-safe]").forEach((btn) => {
+          btn.onclick = () => {
+            const res = this.controller.claimLootItem(Number(btn.dataset.claimSafe), "safebox");
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("recipe"); this.onToast("已锁入加密安全箱！即使战败也会 100% 带回基地！", "good"); this.onChange(); }
+          };
+        });
         this.els.nodeStage.querySelectorAll("[data-claim-idx]").forEach((btn) => {
           btn.onclick = () => {
             this.controller.claimLootItem(Number(btn.dataset.claimIdx), "auto");
@@ -393,7 +434,7 @@
         const healPct = Math.round((state.bonuses.campHealPct || 0.25) * 100);
         this.els.nodeStage.innerHTML = `
           <div style="font-weight:700;font-size:14px;margin-bottom:6px">🏕 ${r.currentNode.title}</div>
-          <div class="hint" style="margin-bottom:10px">在安全石窟中喘息片刻，也可借机整理背包或现场合成装备：</div>
+          <div class="hint" style="margin-bottom:10px">在安全石窟中喘息片刻，也可借机整理安全箱或现场合成装备：</div>
           <div class="btn-row">
             <button class="good" id="btnCampRest">🔥 休整恢复 ${healPct}% HP</button>
             <button class="primary" id="btnCampForage">🌿 采集草药+泉水（并回 10% HP）</button>
@@ -410,15 +451,16 @@
       } else {
         const lowHp = state.playerHp / state.playerMaxHp < 0.45;
         const fullPouch = state.board.containers.storage.length >= state.bonuses.storageCapacity;
+        const beaconHint = r.beaconOpen
+          ? "🟢 <b>撤离信标已激活！</b>现在可以无损安全撤离，或赌一把继续深入冲更高贪心倍率！"
+          : `⚠️ 距下一个免费撤离信标还需推进 <b>${r.stepsUntilNextBeacon}</b> 步；此时强撤将触发撤离守门追击战！`;
         this.els.nodeStage.innerHTML = `
           <div style="font-weight:700;font-size:14px;margin-bottom:4px">
-            ${r.totalSteps === 0 ? `已踏入【${r.zoneName}】，点击「前进下一节点」开始搜刮！` : `已安全清理 ${r.totalSteps} 个节点，抉择：继续深入或见好就收？`}
+            ${r.totalSteps === 0 ? `已踏入【${r.zoneName}】，点击「前进下一节点」开始搜刮！` : `已清理 ${r.totalSteps} 个节点 · 当前贪心倍率 <b>×${gt.mult}</b>`}
           </div>
-          <div class="hint">
-            ${lowHp ? "⚠️ 生命值偏低！建议现场合成/服用生命药水，或立即「安全撤离」保住本趟素材！" : ""}
-            ${fullPouch ? " ⚠️ 随身储物格已满，建议现场合成消耗原素材腾格，或立刻撤离入库！" : ""}
-            ${!lowHp && !fullPouch ? "提示：探索间隙可自由整理背包、服用血药、用随身原素材现场合成，或随时安全撤离。" : ""}
-          </div>
+          <div class="hint">${beaconHint}</div>
+          ${lowHp ? `<div class="hint" style="color:#fca5a5;margin-top:4px">⚠️ 生命值偏低！请把珍贵蓝图/魔晶塞进加密安全箱，或现场喝药！</div>` : ""}
+          ${fullPouch ? `<div class="hint" style="color:#fde68a;margin-top:4px">⚠️ 随身储物格已满，可现场合成消耗素材腾格！</div>` : ""}
         `;
       }
 

@@ -16,6 +16,7 @@
       <span class="pill stamina" id="staminaPill">耐力 40 · 球速 4.4</span>
       <span class="pill" id="cellsPill">包裹 5格 · 储物 0/8</span>
       <span class="pill recipe" id="recipePill">蓝图 1/67</span>
+      <span class="pill debt hidden" id="debtPill">赊账 0</span>
     </div>
     <div class="btn-row">
       <button id="btnUndo" title="撤销上一步布局整理">↶ 撤销</button>
@@ -77,17 +78,29 @@
         <div class="tray-grid" id="storageTray"></div>
       </div>
 
-      <!-- 遗物空间网格（初始 3×2 → 秘典 Lv2 解锁 5×3） -->
+      <!-- 加密安全箱（战败 100% 保留）+ 遗物栏（参战生效·战败掉落） -->
       <div class="card">
-        <div class="card-head">
-          <h3 class="card-title">💎 遗物保险栏（战败保留 · 全局被动）<span class="hint" id="relicCount">0/6格</span></h3>
-          <div class="btn-row">
-            <button id="btnRelicRotate" class="mini-btn">↻ 旋转</button>
-            <button id="btnRelicToStorage" class="mini-btn">卸下</button>
+        <div class="secure-row">
+          <div>
+            <div class="card-head" style="margin-bottom:5px">
+              <h3 class="card-title" style="color:#6ee7b7">🔐 加密安全箱 <span class="hint" id="safeBoxCount">0/2</span></h3>
+              <button id="btnSafeBoxTake" class="mini-btn">取出</button>
+            </div>
+            <canvas id="safeBoxCanvas"></canvas>
+            <div class="hint" style="margin-top:4px" id="safeBoxHint">不参战 · 战败 100% 保留！优先放实体蓝图与魔晶。</div>
+          </div>
+          <div>
+            <div class="card-head" style="margin-bottom:5px">
+              <h3 class="card-title">💎 参战遗物栏（战败掉落！）<span class="hint" id="relicCount">0/6格</span></h3>
+              <div class="btn-row">
+                <button id="btnRelicRotate" class="mini-btn">↻ 旋转</button>
+                <button id="btnRelicToStorage" class="mini-btn">卸下</button>
+              </div>
+            </div>
+            <canvas id="relicCanvas"></canvas>
+            <div class="hint" style="margin-top:4px" id="relicHint">出征生效但战败掉落；不愿冒险可留基地仓库。</div>
           </div>
         </div>
-        <canvas id="relicCanvas"></canvas>
-        <div class="hint" style="margin-top:4px" id="relicHint">初始开放 3×2 格；建成「秘典研习室」后开放完整 5×3（15格）遗物空间。</div>
       </div>
     </section>
 
@@ -160,6 +173,7 @@
           <div class="tele-box"><div class="tele-label">本趟胜场 / 新蓝图</div><div class="tele-val" id="teleFound">0胜 / 0图</div></div>
         </div>
 
+        <div class="greed-bar" id="greedBar"></div>
         <div class="node-stage" id="nodeStage"></div>
 
         <div style="margin-bottom:8px">
@@ -184,11 +198,12 @@
             <button class="speed-btn active" data-speed="1">1x</button>
             <button class="speed-btn" data-speed="2">2x</button>
             <button class="speed-btn" data-speed="3">3x</button>
-            <button id="btnEmergencyRetreat" class="warn" title="紧急脱战：保住已装装备，损耗部分随身行囊">💨 应急撤离</button>
+            <button id="btnChannelEscape" class="warn" title="启动 1.5 圈读条脱战：武器停火，敌方提速追击，防具/药水保命，撑过即可保装备丢未保护行囊！">💨 读条脱战 (撑1.5圈)</button>
             <button id="btnSettleBattle" class="primary hidden">领取战利品 / 结算 →</button>
           </div>
         </div>
 
+        <div class="escape-channel-bar hidden" id="escapeChannelBar"></div>
         <div class="inspector" style="margin-bottom:8px" id="playerBattleBar"></div>
         <div class="potion-bar" id="battlePotionBar"></div>
         <div class="enemy-grid" id="enemyGrid"></div>
@@ -252,6 +267,7 @@
   <!-- Layer 4: 薄表现层与 WebAudio 合成音效 -->
   <script src="./ui/sound_fx.js"></script>
   <script src="./ui/board_canvas.js"></script>
+  <script src="./ui/safebox_grid.js"></script>
   <script src="./ui/relic_grid.js"></script>
   <script src="./ui/battle_panel.js"></script>
   <script src="./ui/base_and_raid_ui.js"></script>

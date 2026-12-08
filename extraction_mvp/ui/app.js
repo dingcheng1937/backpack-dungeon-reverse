@@ -31,6 +31,7 @@
       staminaPill: document.getElementById("staminaPill"),
       cellsPill: document.getElementById("cellsPill"),
       recipePill: document.getElementById("recipePill"),
+      debtPill: document.getElementById("debtPill"),
       btnUndo: document.getElementById("btnUndo"),
       btnRedo: document.getElementById("btnRedo"),
       btnBagsOnly: document.getElementById("btnBagsOnly"),
@@ -55,6 +56,9 @@
       tempTray: document.getElementById("tempTray"),
       storageCount: document.getElementById("storageCount"),
       storageTray: document.getElementById("storageTray"),
+      safeBoxCount: document.getElementById("safeBoxCount"),
+      safeBoxHint: document.getElementById("safeBoxHint"),
+      btnSafeBoxTake: document.getElementById("btnSafeBoxTake"),
       relicCount: document.getElementById("relicCount"),
       relicHint: document.getElementById("relicHint"),
       btnRelicRotate: document.getElementById("btnRelicRotate"),
@@ -87,6 +91,7 @@
       teleHp: document.getElementById("teleHp"),
       telePouch: document.getElementById("telePouch"),
       teleFound: document.getElementById("teleFound"),
+      greedBar: document.getElementById("greedBar"),
       nodeStage: document.getElementById("nodeStage"),
       raidRecipeList: document.getElementById("raidRecipeList"),
       raidLogBox: document.getElementById("raidLogBox"),
@@ -94,7 +99,8 @@
       battlePanel: document.getElementById("battlePanel"),
       battleTitle: document.getElementById("battleTitle"),
       btnBattlePause: document.getElementById("btnBattlePause"),
-      btnEmergencyRetreat: document.getElementById("btnEmergencyRetreat"),
+      btnChannelEscape: document.getElementById("btnChannelEscape"),
+      escapeChannelBar: document.getElementById("escapeChannelBar"),
       btnSettleBattle: document.getElementById("btnSettleBattle"),
       playerBattleBar: document.getElementById("playerBattleBar"),
       battlePotionBar: document.getElementById("battlePotionBar"),
@@ -137,6 +143,15 @@
     }
 
     const boardCanvas = new root.ExtractionUI.BoardCanvas(document.getElementById("boardCanvas"), {
+      controller,
+      assetManifest,
+      onInspect: showInspector,
+      onToast: showToast,
+      onSound: (k) => sfx.play(k),
+      onChange: () => syncAll(),
+    });
+
+    const safeBoxCanvas = new root.ExtractionUI.SafeBoxCanvas(document.getElementById("safeBoxCanvas"), {
       controller,
       assetManifest,
       onInspect: showInspector,
@@ -230,24 +245,37 @@
       if (!show || !state.lastOutcome) return;
       const o = state.lastOutcome;
       if (o.type === "defeat") {
-        els.summaryTitle.textContent = "💀 探索失联 · 风险行囊损失";
+        els.summaryTitle.textContent = "💀 探索阵亡 · 风险区全损结算";
+        const lostBpStr = (o.lostBlueprints || []).map((id) => `【${controller.itemsById[id]?.name || id}蓝图】`).join("、");
+        const sb = o.savedBySafeBox || { materials: [], recipesUnlocked: [], gear: [] };
+        const savedBpStr = (sb.recipesUnlocked || []).map((id) => `【${controller.itemsById[id]?.name || id}】`).join("、");
+        const savedMatCount = (sb.materials || []).length;
+        const savedGearStr = (sb.gear || []).map((id) => controller.itemsById[id]?.name || id).join("、");
         els.summaryBody.innerHTML = `
-          <p>你在 <b>${o.zoneName}（深度 ${o.maxDepth}）</b> 倒下了，随身风险背包共损失 <b>${o.wipedCount}</b> 件物品。</p>
-          <p style="color:#86efac">✅ <b>基地安全区（原素材库、安全仓库、科技树、已学会的全部 ${state.recipeProgress.unlocked} 张蓝图与遗物保险栏）100% 完好保留！</b></p>
-          ${o.emergencyKitGranted ? `<p style="color:#fde68a">📦 据点已免费补发应急教程素材（铁矿×2 + 原木×1），可立刻重新锻造铁剑！</p>` : ""}
+          <p>你在 <b>${o.zoneName}（深度 ${o.maxDepth}）</b> 阵亡，未放入安全箱的随身装备、参战遗物与行囊共损失 <b>${o.wipedCount}</b> 件！</p>
+          ${lostBpStr ? `<p style="color:#fca5a5">💔 未放进安全箱而永久遗失的蓝图：<b>${lostBpStr}</b></p>` : ""}
+          <p style="color:#6ee7b7">🔐 <b>加密安全箱保底带回</b>：素材 ${savedMatCount} 份${savedBpStr ? ` · 破译蓝图 ${savedBpStr}` : ""}${savedGearStr ? ` · 装备 ${savedGearStr}` : ""}${!savedMatCount && !savedBpStr && !savedGearStr ? "（安全箱为空）" : ""}</p>
+          ${o.emergencyLoanGranted ? `<p style="color:#fde68a">📜 据点赊账：免费补发铁剑素材（铁×2+木×1），记账欠款 <b>+${o.emergencyLoanDebtAdded}</b> 份原素材（总欠款 ${o.totalDebt}，下次撤离自动扣除偿还）！</p>` : ""}
         `;
       } else {
-        const isEmg = o.type === "emergency_extract";
-        els.summaryTitle.textContent = isEmg ? "💨 应急脱战成功 · 已返回基地" : "🏠 安全撤离成功 · 满载而归！";
+        const isEsc = o.type === "battle_escape";
+        const isPat = o.type === "patrol_extract";
+        els.summaryTitle.textContent = isEsc
+          ? "💨 读条撑过 1 圈破围脱战！"
+          : (isPat ? "🎉 击退撤离追击队 · 成功撤离！" : "🟢 撤离信标激活 · 满载而归！");
         const matStr = Object.entries(o.depositedMaterials || {}).map(([id, n]) => `${controller.itemsById[id]?.name || id}×${n}`).join("、") || "无";
         const bpStr = (o.recipesLearned || []).map((id) => `【${controller.itemsById[id]?.name || id}】`).join("、") || "无";
         const lostStr = (o.lostItems || []).map((x) => x.name).join("、");
+        const debtLine = o.debtRepaid && o.debtRepaid.length
+          ? `<p style="color:#fde68a">💸 已从本趟带回素材中自动扣除 <b>${o.debtRepaid.length}</b> 份偿还据点赊账（剩余欠款 ${o.remainingDebt}）</p>`
+          : "";
         els.summaryBody.innerHTML = `
-          <p>区域：<b>${o.zoneName}</b> · 到达深度 <b>${o.maxDepth}</b> · 胜场 <b>${o.battlesWon}</b>${o.bossDefeated ? " · 👑 <b>已击败区域守关 Boss！</b>" : ""}</p>
-          <p>📦 自动入库原素材（<b>${o.materialCount}</b> 份）：<b>${matStr}</b></p>
-          <p style="color:#d8b4fe">📜 本趟新破译蓝图：<b>${bpStr}</b></p>
-          ${isEmg ? `<p style="color:#fca5a5">💨 应急脱战代价：承受 ${o.hpPenalty} 点逃生擦伤，遗落未装备行囊：${lostStr || "0 件"}（已装武器与基地完好）</p>` : ""}
-          <p style="color:#86efac">❤️ 返回基地已免费回满生命，并自动写入 SHA-256 本地存档！</p>
+          <p>区域：<b>${o.zoneName}</b> · 到达深度 <b>${o.maxDepth}</b> · 贪心倍率 <b>×${o.greedMult || 1}</b> · 胜场 <b>${o.battlesWon}</b>${o.bossDefeated ? " · 👑 <b>已击败区域 Boss！</b>" : ""}</p>
+          <p>📦 净入库原素材（<b>${o.materialCount}</b> 份）：<b>${matStr}</b></p>
+          ${debtLine}
+          <p style="color:#d8b4fe">📜 带回并永久破译蓝图：<b>${bpStr}</b></p>
+          ${isEsc ? `<p style="color:#fca5a5">💨 读条脱战代价：保住了已装武器与加密安全箱，但抛弃了全部未保护随身行囊：${lostStr || "0 件"}</p>` : ""}
+          <p style="color:#86efac">❤️ 返回基地已回满生命，并自动写入 SHA-256 本地存档！</p>
         `;
       }
     }
@@ -277,6 +305,13 @@
       els.staminaPill.textContent = `耐力 ${state.bonuses.maxStamina} · 球速 ${state.bonuses.baseBallSpeed}`;
       els.cellsPill.textContent = `包裹 ${state.board.activeCells}格 · 储物 ${state.board.containers.storage.length}/${state.bonuses.storageCapacity}`;
       els.recipePill.textContent = `蓝图 ${state.recipeProgress.unlocked}/${state.recipeProgress.total}`;
+      els.debtPill.classList.toggle("hidden", !(state.base.debtMaterials > 0));
+      els.debtPill.textContent = `💸 赊账 ${state.base.debtMaterials} 料`;
+
+      els.safeBoxCount.textContent = `${state.safeBox.usedCells}/${state.safeBox.maxCells}格 (${state.safeBox.cols}×${state.safeBox.rows})`;
+      els.safeBoxHint.textContent = state.safeBox.maxCells >= 6
+        ? "已扩满 3×2 加密安全箱（战败 100% 保留）！"
+        : `不参战·战败100%保留！建「补丁缝纫台/虚空织机」可扩至 4/6 格。`;
 
       els.btnUndo.disabled = !state.board.canUndo || state.phase === "battle";
       els.btnRedo.disabled = !state.board.canRedo || state.phase === "battle";
@@ -377,6 +412,12 @@
         syncAll();
       }
     };
+    els.btnSafeBoxTake.onclick = () => {
+      if (!safeBoxCanvas.selectedUid) return showToast("请先点击安全箱中要取出的物品", "warn");
+      const res = controller.removeFromSafeBox(safeBoxCanvas.selectedUid);
+      if (!res.ok) showToast(res.reason, "warn");
+      else { safeBoxCanvas.selectedUid = null; sfx.play("place"); syncAll(); }
+    };
     els.btnRelicRotate.onclick = () => relicCanvas.rotateSelected();
     els.btnRelicToStorage.onclick = () => {
       if (!relicCanvas.selectedUid) return showToast("请先点击要卸下的遗物", "warn");
@@ -405,8 +446,14 @@
 
     els.btnExtractSafely.onclick = () => {
       const res = controller.extractSafely();
-      if (!res.ok) showToast(res.reason, "warn");
-      else syncAll();
+      if (!res.ok) { showToast(res.reason, "warn"); sfx.play("error"); }
+      else {
+        if (res.triggeredPatrol) {
+          battlePanel.clearLogs();
+          showToast("🚨 非信标区发射撤离信号，引来追击巡逻队！击退或读条撑完 1 圈即可脱身！", "bad");
+        }
+        syncAll();
+      }
     };
 
     els.btnBattlePause.onclick = () => {
@@ -424,10 +471,18 @@
       };
     });
 
-    els.btnEmergencyRetreat.onclick = () => {
-      const res = controller.emergencyRetreatBattle();
+    els.btnChannelEscape.onclick = () => {
+      if (!controller.activeBattle) return;
+      const ce = controller.activeBattle.channelEscape;
+      const res = ce && ce.active
+        ? controller.cancelBattleChannelEscape()
+        : controller.startBattleChannelEscape();
       if (!res.ok) showToast(res.reason, "warn");
-      else { sfx.play("retreat"); syncAll(); }
+      else {
+        sfx.play("retreat");
+        showToast(ce && ce.active ? "已取消脱战，武器恢复触发！" : "🚨 已启动 1.5 圈读条脱战！武器停火，靠防具与血药撑满进度条即可破围！", "warn");
+        syncAll();
+      }
     };
 
     els.btnSettleBattle.onclick = () => {
@@ -511,6 +566,7 @@
         }
       }
       boardCanvas.render();
+      safeBoxCanvas.render();
       relicCanvas.render();
       requestAnimationFrame(frame);
     }

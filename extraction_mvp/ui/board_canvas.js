@@ -396,17 +396,17 @@
             ctx.strokeRect(px + 4, py + 4, s - 8, s - 8);
           }
 
-          if (def.type === "material") {
+          if (def.type === "material" || def.type === "blueprint") {
             const c0 = g.cells[0];
             if (c0) {
               const px = this.pad + c0.x * s;
               const py = this.pad + c0.y * s;
               ctx.font = "18px sans-serif";
               ctx.textAlign = "center";
-              ctx.fillText(def.icon || "◆", px + s / 2, py + s / 2 + 2);
+              ctx.fillText(def.icon || (def.type === "blueprint" ? "📜" : "◆"), px + s / 2, py + s / 2 + 2);
               ctx.fillStyle = "#f8fafc";
-              ctx.font = "bold 10px sans-serif";
-              ctx.fillText(def.name, px + s / 2, py + s - 8);
+              ctx.font = "bold 9.5px sans-serif";
+              ctx.fillText(def.name.slice(0, 4), px + s / 2, py + s - 8);
               ctx.textAlign = "left";
             }
           } else {
