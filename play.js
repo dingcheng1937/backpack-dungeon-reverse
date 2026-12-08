@@ -25,11 +25,11 @@ const ROOT = __dirname;
 const ENTRIES = [
   {
     key: 'extraction',
-    name: '荒原搜打撤 MVP（新版）',
+    name: '荒原搜打撤 MVP（v2.0）',
     tag: '最新',
     file: 'extraction_mvp/index.html',
-    desc: '8 原素材 + 67 零白板原版物品 + 隐藏蓝图解锁 + 基地 50% 折旧拆解 + 四分支 12 节点科技树 + 60 HP 高压搜打撤建闭环。',
-    start: '60 HP · 5 格起步 · 铁剑教程',
+    desc: '加密安全箱(2→6格) + 实体蓝图需带出 + 四档深入贪心倍率 + 撤离信标追击 + 战中 1.5 圈读条脱战 + 6~8 趟直达 4 区 Boss。',
+    start: '60 HP · 5 格包 · 2×1 安全箱',
   },
   {
     key: 'restore',

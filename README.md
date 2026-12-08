@@ -11,7 +11,7 @@
 
 | 你想做什么 | 去哪里 |
 |---|---|
-| **玩荒原搜打撤 MVP（最新主线）** | [`extraction_mvp/index.html`](extraction_mvp/index.html) & [`extraction_mvp/README.md`](extraction_mvp/README.md)（8 原素材 / 67 零白板物品 / 四分支 12 节点科技树 / 18 项门禁） |
+| **玩荒原搜打撤 MVP（v2.0 赌局版）** | [`extraction_mvp/index.html`](extraction_mvp/index.html) & [`extraction_mvp/README.md`](extraction_mvp/README.md)（加密安全箱 / 实体蓝图 / 贪心倍率 / 战中读条脱战 / 20 项门禁） |
 | **玩冒险家 1~10 层原版核心还原** | [`original_restore/index.html`](original_restore/index.html) & [`original_restore/README.md`](original_restore/README.md)（201 件零白板物品 / 17 项门禁） |
 | **读正式 9 模块框架规范与研发工作流（阶段 2 沉淀）** | [`docs/FRAMEWORK_ARCHITECTURE.md`](docs/FRAMEWORK_ARCHITECTURE.md) & [`docs/DEV_WORKFLOW_GUIDE.md`](docs/DEV_WORKFLOW_GUIDE.md) |
 | **先看这游戏到底怎么实现的** | [`reverse_docs/00_逆向总览与学习路线.md`](reverse_docs/00_逆向总览与学习路线.md) |
@@ -20,7 +20,7 @@
 | **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（**9 个零耦合模块**） |
 | **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
 | **玩 3 层完整可玩切片（早期验证）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
-| **跑全部自动化自测与平衡门禁** | `npm test`（**131 项全绿**：`reusable 48` + `portable_kit 9` + `learn_projects 14` + `vertical_slice 10` + `mvp_prototype 15` + `original_restore 17` + `extraction_mvp 18`） |
+| **跑全部自动化自测与平衡门禁** | `npm test`（**133 项全绿**：`reusable 48` + `portable_kit 9` + `learn_projects 14` + `vertical_slice 10` + `mvp_prototype 15` + `original_restore 17` + `extraction_mvp 20`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -146,8 +146,8 @@ backpack-dungeon-reverse/
 
 | 命令 | 结果 |
 |---|---|
-| `npm test` | **131 / 131 PASS**（reusable 48 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 17 + extraction 18） |
-| `node play.js --gate` | 同上 131 项，通过后才启动本地服务 |
+| `npm test` | **133 / 133 PASS**（reusable 48 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 17 + extraction 20） |
+| `node play.js --gate` | 同上 133 项，通过后才启动本地服务 |
 | `node extract_real_data.js` | 536 条物品，相对路径正常 |
 | `node make_portable.js` | 便携包重新生成成功 |
 
