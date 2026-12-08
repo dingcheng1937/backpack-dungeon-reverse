@@ -18,14 +18,12 @@
   const Shape = root.MvpCore.Shape;
   const CAT_COLORS = {
     combat: "#f97316",
-    survival: "#22c55e",
-    economy: "#eab308",
+    supply: "#22c55e",
     material: "#94a3b8",
   };
   const CAT_SHORT = {
     combat: "战",
-    survival: "生",
-    economy: "经",
+    supply: "补",
     material: "材",
   };
 
@@ -163,6 +161,20 @@
             startX: e.clientX,
             startY: e.clientY,
           };
+          return;
+        }
+
+        // 探索期：允许查看背包物品，直接点击急救绷带/饮剂/修补包续航
+        if (this.controller.phase === "explore") {
+          if (!hit) return;
+          this.selectedUid = hit.uid;
+          this.onInspect(hit);
+          const def = this.itemsById[hit.itemId];
+          if (def && def.type === "consumable" && def.usableInExplore) {
+            this.onInstantUse(hit.uid);
+          } else if (def) {
+            this.onToast(`探索中已锁定布局；可点击绷带/饮剂/修补包续航，或随时回城整备`, "info");
+          }
           return;
         }
 

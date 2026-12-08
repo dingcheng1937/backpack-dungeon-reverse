@@ -253,12 +253,12 @@
       ctx.lineTo(W - 20, 245);
       ctx.stroke();
 
-      // 顶部波次信息与节拍水印
+      // 顶部深度与遇敌信息及节拍水印
       ctx.textAlign = "left";
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "bold 12px 'Microsoft YaHei', sans-serif";
       const encName = battle ? battle.encounterName : state.encounterPreview.name;
-      ctx.fillText(`波次 ${state.wave} · ${encName}`, 16, 22);
+      ctx.fillText(encName, 16, 22);
 
       if (battle) {
         ctx.textAlign = "right";
@@ -280,7 +280,7 @@
       } else {
         ctx.textAlign = "right";
         ctx.fillStyle = "#86efac";
-        ctx.fillText("整备预览 · 整理背包与改造后点击「进入战斗」", W - 16, 22);
+        ctx.fillText("据点整备 · 整理背包与改造后点击「出发探索」", W - 16, 22);
       }
 
       // 绘制左侧玩家
@@ -303,21 +303,6 @@
         ctx.fillStyle = f.color;
         ctx.fillText(f.text, f.x, f.y);
         ctx.restore();
-      }
-
-      // 感知压力低理智暗角提示（仅当开启感知钩子且 SAN 偏低时）
-      if (battle && battle.perceptionEnabled && battle.player.perceptionBand !== "clear") {
-        ctx.fillStyle =
-          battle.player.perceptionBand === "blurred" ? "rgba(88, 28, 135, 0.22)" : "rgba(88, 28, 135, 0.10)";
-        ctx.fillRect(0, 0, W, H);
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#e9d5ff";
-        ctx.font = "bold 11px 'Microsoft YaHei', sans-serif";
-        ctx.fillText(
-          `[感知压力钩子激活 · ${battle.player.perceptionBand.toUpperCase()} · SAN ${battle.player.sanity}]`,
-          W / 2,
-          H - 10
-        );
       }
 
       ctx.restore();

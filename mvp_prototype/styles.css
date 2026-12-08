@@ -637,8 +637,7 @@ button.bad { border-color: #dc2626; color: #fca5a5; }
 }
 
 .leg-combat { color: #fb923c; }
-.leg-survival { color: #4ade80; }
-.leg-economy { color: #facc15; }
+.leg-supply { color: #4ade80; }
 .leg-material { color: #94a3b8; }
 .leg-syn { color: #c084fc; }
 
@@ -790,8 +789,7 @@ button.bad { border-color: #dc2626; color: #fca5a5; }
 }
 
 .cat-combat { background: #431407; color: #fdba74; border: 1px solid #f97316; }
-.cat-survival { background: #052e16; color: #86efac; border: 1px solid #22c55e; }
-.cat-economy { background: #422006; color: #fde047; border: 1px solid #eab308; }
+.cat-supply { background: #052e16; color: #86efac; border: 1px solid #22c55e; }
 .cat-material { background: #1e293b; color: #cbd5e1; border: 1px solid #64748b; }
 
 /* 跨区拖拽跟随幽灵卡 */
@@ -874,3 +872,154 @@ button.bad { border-color: #dc2626; color: #fca5a5; }
   overflow-y: auto;
   line-height: 1.55;
 }
+
+/* ============================================================
+ * 自动探索舞台（搜打撤主循环）：走路 → 遇敌 → 判断回城
+ * ============================================================ */
+.explore-stage {
+  background: radial-gradient(120% 140% at 50% 0%, #101c2e 0%, #060a12 70%);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px 16px 12px;
+  margin-bottom: 10px;
+}
+.explore-stage.hidden { display: none; }
+.explore-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.explore-depth {
+  font-size: 17px;
+  color: var(--dim);
+}
+.explore-depth b {
+  color: var(--gold);
+  font-size: 24px;
+  margin: 0 2px;
+}
+.explore-loot {
+  font-size: 12.5px;
+  color: var(--dim);
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 3px 12px;
+}
+.explore-loot b { color: var(--ok); font-size: 15px; margin: 0 2px; }
+.explore-track {
+  position: relative;
+  height: 46px;
+  background: #0a1320;
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  overflow: hidden;
+}
+.explore-road {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 26px, rgba(56,189,248,0.16) 26px 28px);
+  opacity: 0.55;
+}
+.explore-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(56,189,248,0.05), rgba(56,189,248,0.22));
+  border-right: 2px solid var(--acc);
+  transition: width 0.06s linear;
+}
+.explore-traveler {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+  transition: left 0.06s linear;
+}
+.explore-log {
+  margin-top: 10px;
+  max-height: 148px;
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--dim);
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.explore-log .ex-line { white-space: pre-wrap; }
+.explore-log .ex-line.depth-mark { color: var(--gold); }
+.explore-log .ex-line.battle { color: #fca5a5; }
+.explore-log .ex-line.supply { color: #86efac; }
+
+/* 手槽标题防溢出：标题可收缩省略，操作按钮不被挤出 */
+.explore-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pill.risk {
+  background: #2b1808;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+.pill.risk.hidden { display: none; }
+.explore-risk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.risk-chip {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  color: #cbd5e1;
+}
+.risk-chip.ok { border-color: #16a34a; color: #86efac; }
+.risk-chip.warn { border-color: #f59e0b; color: #fde68a; background: #261808; }
+.risk-chip.bad { border-color: #dc2626; color: #fca5a5; background: #2b1014; }
+.risk-warn-banner {
+  background: linear-gradient(90deg, #3b1318, #2b1a07);
+  border: 1px solid #f59e0b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  margin-bottom: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.risk-warn-banner.hidden { display: none; }
+.explore-bag-preview {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.bag-tag {
+  background: #132238;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: #e2e8f0;
+}
+.hand-head { flex-wrap: wrap; }
+.hand-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hand-actions { flex: 0 0 auto; }
