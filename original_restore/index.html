@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《背包地牢》原版核心还原 · 双层包裹与球道多敌闭环</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-title">🎒 背包地牢 · 原版核心还原 (1~10 层)</span>
+      <span class="pill phase" id="phasePill">选角开局</span>
+      <span class="pill" id="floorPill">第 1 / 10 层</span>
+      <span class="pill hp" id="hpPill">HP 120/120</span>
+      <span class="pill stamina" id="staminaPill">耐力 50</span>
+      <span class="pill gold" id="goldPill">💰 30G</span>
+      <span class="pill" id="cellsPill">包裹可用 0 格</span>
+    </div>
+    <div class="btn-row">
+      <button id="btnUndo" title="撤销上一步布局整理">↶ 撤销</button>
+      <button id="btnRedo" title="重做布局整理">↷ 重做</button>
+      <button id="btnBagsOnly" title="切换只看底层包裹（便于查看包裹被动与扩格）">👁 只看包裹：关</button>
+      <button id="btnSaveModal">💾 存档导入/导出</button>
+      <button id="btnRestart" class="bad">重开选角</button>
+    </div>
+  </header>
+
+  <main class="main-layout">
+    <!-- 左列：10×8 双层画布 + 物品详情 + 临时区 / 储物格 / 遗物栏 -->
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">10×8 双层背包画布 <span class="hint" id="trackInfoText">轨道 0 条</span></h2>
+          <div class="btn-row">
+            <button id="btnRotate" class="mini-btn" title="按 R 或右键旋转 90°">↻ 旋转 (R)</button>
+            <button id="btnSwitchTrack" class="mini-btn" title="存在多个独立包裹岛时切换球道">切换轨道</button>
+            <button id="btnToStorage" class="mini-btn">收进储物格</button>
+            <button id="btnSellSelected" class="mini-btn warn">出售选中</button>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <canvas id="boardCanvas"></canvas>
+          <div class="toast" id="toastBar">选择角色后开始：仅包裹覆盖的格子可放物品，球沿包裹外轮廓跑圈撞击 ◉/◆ 触发孔！</div>
+          <div class="inspector" id="inspectorBox">
+            <div class="hint">点击任意包裹、装备、商品或遗物查看原版属性、形状与 Buff 接线。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 临时区（未整理禁止开战） -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">📦 临时区（temporaryItems）<span id="tempCount">0</span></h3>
+          <span class="hint">原版规则：有未整理物品时禁止开战；点击拿起摆到画布，或一键移入储物格</span>
+        </div>
+        <div class="tray-grid" id="tempTray"></div>
+      </div>
+
+      <!-- 12×4 储物格（不参战） + 5×3 遗物栏 -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">🗄 物品栏 / 储物格（12×4 · 战斗不生效）<span id="storageCount">0</span></h3>
+          <span class="hint">点击拿起放入画布，或作为合成原料自动消耗</span>
+        </div>
+        <div class="tray-grid" id="storageTray"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">💎 遗物栏（5×3 · 全局被动）<span id="relicCount">0</span></h3>
+          <span class="hint">不占画布格位，开战自动生效</span>
+        </div>
+        <div class="tray-grid" id="relicTray"></div>
+      </div>
+    </section>
+
+    <!-- 右列：商店备战 / 多敌实时球道战斗 + 发现式合成总表 + 日志与数据总览 -->
+    <section>
+      <!-- 商店与下场预览（shop 阶段显示） -->
+      <div class="card" id="shopCard">
+        <div class="card-head">
+          <h2 class="card-title" id="shopTitle">🛒 商店备战（5 常规 + 3 消耗）</h2>
+          <div class="btn-row">
+            <button id="btnRefreshShop">🔄 刷新 (<span id="refreshCostText">1</span>G)</button>
+            <button id="btnSkipBattle" class="warn" title="本层未刷新未购买时直接开战，战斗金币 +30%">⚡ 跳过商店 (+30%金)</button>
+            <button id="btnStartBattle" class="primary">⚔ 开始本层战斗</button>
+          </div>
+        </div>
+        <div class="hint" id="nextEncounterBanner" style="margin-bottom:8px">下场敌情：读取中…</div>
+
+        <div style="font-size:12px;font-weight:600;margin-bottom:4px">常规货架（5 槽 · 可锁定保留至下层）</div>
+        <div class="shop-grid" id="standardShopGrid"></div>
+
+        <div style="font-size:12px;font-weight:600;margin:10px 0 4px">消耗品货架（3 槽）</div>
+        <div class="shop-grid" id="consumableShopGrid"></div>
+      </div>
+
+      <!-- 多敌实时球道战斗面板（battle 阶段显示） -->
+      <div class="card hidden" id="battleCard">
+        <div class="card-head">
+          <h2 class="card-title" id="battleTitle">⚔ 实时球道战斗</h2>
+          <div class="btn-row">
+            <button id="btnBattlePause">⏸ 暂停</button>
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="3">3x</button>
+            <button id="btnSettleBattle" class="primary hidden">结算进入下一阶段 →</button>
+          </div>
+        </div>
+        <div id="battleArenaMount"></div>
+      </div>
+
+      <!-- 发现式合成总表 -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">🔨 发现式合成总表 <span class="hint" id="craftHintText">持有任一原料即浮现，可合成置顶</span></h3>
+          <button id="btnRollbackCraft" class="mini-btn bad hidden">取消合成并回滚扣料</button>
+        </div>
+        <div class="recipe-list" id="recipeList"></div>
+      </div>
+
+      <!-- 战斗日志与单场数据总览 -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">📊 战斗日志与单场数据总览</h3>
+          <button id="btnClearLog" class="mini-btn">清空日志</button>
+        </div>
+        <div class="log-box" id="logBox"></div>
+        <div id="overviewMount"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 角色选择弹窗 -->
+  <div class="modal-backdrop" id="charModal">
+    <div class="modal-card">
+      <h2 style="margin:0 0 6px">选择角色 · 进入原版《背包地牢》首章（1~10 层）</h2>
+      <div class="hint">完全按原版 CharacterDatabase 开局：仅初始包裹覆盖的 8~9 格可放装备，通过商店买异形包裹扩格、旋转拼接触发孔与 Buff 接线。</div>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+        <label class="hint">随机种子：</label>
+        <input id="seedInput" value="bbdl-restore-001" style="background:#080c14;color:#e6edf3;border:1px solid #334155;border-radius:4px;padding:4px 8px;width:200px">
+      </div>
+      <div class="char-grid" id="charGrid"></div>
+    </div>
+  </div>
+
+  <!-- 战利品 / 休整 / 事件 / 结算 通用阶段弹窗 -->
+  <div class="modal-backdrop hidden" id="stageModal">
+    <div class="modal-card" id="stageModalBody"></div>
+  </div>
+
+  <!-- 存档导入/导出弹窗 -->
+  <div class="modal-backdrop hidden" id="saveModal">
+    <div class="modal-card">
+      <h2 style="margin:0 0 6px">💾 原版同构存档（SHA-256 防篡改）</h2>
+      <div class="hint" style="margin-bottom:8px">支持一键导出加密存档包（含 seed / bags / items / storage / relics / 球道位置），粘贴可无损复原。</div>
+      <textarea class="save-box" id="saveTextarea" placeholder="点击下方导出生成存档 JSON，或粘贴已有存档 JSON 后点击导入"></textarea>
+      <div class="btn-row" style="margin-top:10px;justify-content:flex-end">
+        <button id="btnExportSave" class="ok">导出当前存档</button>
+        <button id="btnImportSave" class="primary">导入存档恢复</button>
+        <button id="btnCloseSave">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. 通用框架层（portable_kit/lib/ 全部 9 个零耦合模块） -->
+  <script src="../portable_kit/lib/shape.js"></script>
+  <script src="../portable_kit/lib/grid.js"></script>
+  <script src="../portable_kit/lib/track_runner.js"></script>
+  <script src="../portable_kit/lib/craft.js"></script>
+  <script src="../portable_kit/lib/rng.js"></script>
+  <script src="../portable_kit/lib/events.js"></script>
+  <script src="../portable_kit/lib/damage.js"></script>
+  <script src="../portable_kit/lib/effect_registry.js"></script>
+  <script src="../portable_kit/lib/save.js"></script>
+
+  <!-- 2. 原版真实纯数据层 -->
+  <script src="./data/items_data.js"></script>
+  <script src="./data/characters_data.js"></script>
+  <script src="./data/floors_and_monsters_data.js"></script>
+  <script src="./data/events_data.js"></script>
+  <script src="./data/asset_manifest.js"></script>
+
+  <!-- 3. 无头核心内核层（零 DOM） -->
+  <script src="./core/inventory_board.js"></script>
+  <script src="./core/shop_engine.js"></script>
+  <script src="./core/event_and_rest.js"></script>
+  <script src="./core/battle_engine.js"></script>
+  <script src="./core/run_controller.js"></script>
+
+  <!-- 4. 薄表现层（原版素材渲染 + 事件驱动） -->
+  <script src="./ui/board_canvas.js"></script>
+  <script src="./ui/battle_panel.js"></script>
+  <script src="./ui/app.js"></script>
+</body>
+</html>
