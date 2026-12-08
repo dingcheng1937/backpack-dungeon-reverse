@@ -562,8 +562,10 @@
     const unsupportedPeriodicKeys = new Map();
     const unsupportedConsumableEffects = new Map();
     const unsupportedCounterKeys = new Map();
+    let materialCount = 0;
 
     for (const [id, def] of Object.entries(itemsById || {})) {
+      if (def && def.type === "material") materialCount += 1;
       let coreMissing = 0;
       let extraMissing = 0;
 
@@ -658,6 +660,7 @@
 
     return {
       total,
+      materialCount,
       fullSupportedCount: primaryFull.length,
       partialSupportedCount: primaryPartial.length,
       fullCoverageRate: total > 0 ? +(primaryFull.length / total).toFixed(4) : 1,
