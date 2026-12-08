@@ -319,13 +319,16 @@
 
       const syn = bp.computeSynergies(this.controller.metaState);
       const handMap = this._getHandSlottedMap();
+      const hasInterruptWindow = Boolean(
+        this.controller.battle && this.controller.battle.getInterruptibleEnemies().length > 0
+      );
 
       // 2) 绘制物品
       for (const entry of bp.entries) {
         if (this.drag && this.drag.source === "backpack" && this.drag.isDragging && this.drag.uid === entry.uid) {
           continue;
         }
-        this._drawItem(entry, syn.byTargetUid[entry.uid], handMap[entry.uid]);
+        this._drawItem(entry, syn.byTargetUid[entry.uid], handMap[entry.uid], hasInterruptWindow);
       }
 
       // 3) 4 邻接联动连线
@@ -380,7 +383,7 @@
       }
     }
 
-    _drawItem(entry, synBonus, handLetter) {
+    _drawItem(entry, synBonus, handLetter, hasInterruptWindow) {
       const ctx = this.ctx;
       const bp = this.controller.backpack;
       const def = this.itemsById[entry.itemId];
@@ -394,6 +397,10 @@
       const isSelected = this.selectedUid === entry.uid;
       const isHovered = this.hoveredUid === entry.uid;
       const catColor = CAT_COLORS[def.category] || "#64748b";
+      const canInterruptNow =
+        hasInterruptWindow &&
+        !entry.broken &&
+        ((def.combat && def.combat.interrupt) || (def.effects && def.effects.interrupt));
 
       // 填充每格
       for (const c of cells) {
@@ -404,14 +411,16 @@
         ctx.fillRect(px + 3, py + 3, cs - 6, cs - 6);
         ctx.globalAlpha = 1;
 
-        ctx.strokeStyle = isSelected
-          ? "#38bdf8"
-          : isHovered
-            ? "#e2e8f0"
-            : synBonus
-              ? "#d8b4fe"
-              : catColor;
-        ctx.lineWidth = isSelected ? 2.4 : synBonus ? 1.8 : 1.2;
+        ctx.strokeStyle = canInterruptNow
+          ? "#fde047"
+          : isSelected
+            ? "#38bdf8"
+            : isHovered
+              ? "#e2e8f0"
+              : synBonus
+                ? "#d8b4fe"
+                : catColor;
+        ctx.lineWidth = canInterruptNow ? 2.8 : isSelected ? 2.4 : synBonus ? 1.8 : 1.2;
         ctx.strokeRect(px + 3, py + 3, cs - 6, cs - 6);
       }
 

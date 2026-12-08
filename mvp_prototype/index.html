@@ -26,6 +26,8 @@
         <button data-speed="normal" id="btnSpeedNormal" class="active">标准 1x</button>
         <button data-speed="fast" id="btnSpeedFast">加速 1.5x</button>
       </div>
+      <button id="btnAutoSlow" class="ok" title="敌方进入可打断蓄力时自动切 0.35x 战术慢放，窗口结束后自动恢复">🐢 蓄力慢放：开</button>
+      <button id="btnMuteSfx" title="切换 WebAudio 战术提示音效">🔊 音效：开</button>
       <button id="btnRestartRun" class="bad">重开循环</button>
     </div>
   </header>
@@ -39,7 +41,13 @@
           <span class="hint">点选敌军切目标 (1/2/3) · Space 暂停 / S 慢放 · 拖右侧物品或技能入左右手槽</span>
         </div>
 
-        <div class="battle-stage">
+        <!-- 可打断蓄力窗口动态战术警报条（有可打断敌军时自动展开） -->
+        <div class="interrupt-banner hidden" id="interruptBanner" role="button" tabindex="0">
+          <span id="interruptBannerText">⚠ 敌方正在蓄力！按 [Q] 破甲重击立即打断！</span>
+          <button class="mini-btn primary" id="btnQuickInterrupt">⚡ 一键打断 [Q]</button>
+        </div>
+
+        <div class="battle-stage" id="battleStage">
           <canvas id="battleCanvas" width="720" height="330"></canvas>
         </div>
 
@@ -93,7 +101,7 @@
           <div class="sub-box">
             <div class="sub-label">
               <span>瞬发应急补给 <span class="instant-badge">瞬发·无视后摇</span></span>
-              <span class="hint">非瞬发道具请从右侧拖入左手/右手槽</span>
+              <span class="hint">非瞬发件拖入手槽</span>
             </div>
             <div class="quick-items" id="quickInstantBar"></div>
           </div>
@@ -136,6 +144,8 @@
             <div class="debug-row">
               <span class="debug-label">战斗与钩子：</span>
               <button id="btnDbgRepair" class="warn">一键全修</button>
+              <button id="btnDbgForceCharge" class="warn" title="令敌方立即进入可打断蓄力窗口以测试自动慢放与打断">⚡ 敌立即蓄力</button>
+              <button id="btnDbgLowHp" class="bad" title="战斗中一键压血至 15% 以测试急救与战败结算">💔 压血 15%</button>
               <button id="btnDbgResetBattle" class="warn">重置本场战斗</button>
               <button id="btnDbgPerception">感知压力钩子：关</button>
               <select id="selDbgEncounter" title="切换当前波次敌群预设"></select>
@@ -237,7 +247,7 @@
       <h2 id="runEndTitle" style="color:#f87171">探索失败 · 触发回溯重开</h2>
       <div class="hint" id="runEndSubtitle">随身物品按 carryPolicy 与回收保险箱结算；据点设施等级与跨局统计永久保留。</div>
       <div class="stats-grid" id="runEndStatsGrid"></div>
-      <div class="sub-box" id="runEndCarryBox" style="margin-bottom:10px;font-size:12px"></div>
+      <div class="sub-box carry-scroll" id="runEndCarryBox" style="margin-bottom:10px;font-size:12px"></div>
       <div class="sub-box" id="runEndFacilityBox" style="margin-bottom:12px;font-size:12px"></div>
       <div class="btn-row" style="justify-content:flex-end">
         <button id="btnDefeatResetBattle" class="warn">回退重打本场（调试）</button>
@@ -265,6 +275,7 @@
   <script src="./core/run_loop.js"></script>
 
   <!-- 轻量表现层 -->
+  <script src="./ui/sfx.js"></script>
   <script src="./ui/backpack_canvas.js"></script>
   <script src="./ui/battle_canvas.js"></script>
   <script src="./ui/app.js"></script>

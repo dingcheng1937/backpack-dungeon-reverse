@@ -48,7 +48,7 @@
       this.canvas.width = Math.round(this.logicalWidth * dpr);
       this.canvas.height = Math.round(this.logicalHeight * dpr);
       this.canvas.style.width = "100%";
-      this.canvas.style.maxWidth = `${this.logicalWidth}px`;
+      this.canvas.style.maxWidth = "100%";
       this.canvas.style.aspectRatio = `${this.logicalWidth} / ${this.logicalHeight}`;
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -264,10 +264,18 @@
         ctx.textAlign = "right";
         const modeText = battle.paused
           ? "⏸ 决策暂停 (可切目标 / 拖入手槽 / 瞬发)"
-          : battle.timeScale < 0.9
-            ? `🐢 战术慢放 ${battle.timeScale}x`
-            : `⏱ ${battle.elapsed.toFixed(1)}s · ${battle.timeScale}x`;
-        ctx.fillStyle = battle.paused ? "#fde047" : battle.timeScale < 0.9 ? "#d8b4fe" : "#94a3b8";
+          : battle.autoSlowActive
+            ? `🐢 自动慢放 ${battle.timeScale}x（敌蓄力可打断！）`
+            : battle.timeScale < 0.9
+              ? `🐢 战术慢放 ${battle.timeScale}x`
+              : `⏱ ${battle.elapsed.toFixed(1)}s · ${battle.timeScale}x`;
+        ctx.fillStyle = battle.paused
+          ? "#fde047"
+          : battle.autoSlowActive
+            ? "#fbbf24"
+            : battle.timeScale < 0.9
+              ? "#d8b4fe"
+              : "#94a3b8";
         ctx.fillText(modeText, W - 16, 22);
       } else {
         ctx.textAlign = "right";
@@ -445,16 +453,16 @@
           });
 
       const n = list.length;
-      const startX = n === 1 ? 520 : n === 2 ? 465 : 410;
-      const gapX = n === 1 ? 0 : n === 2 ? 155 : 132;
+      const startX = n === 1 ? 520 : n === 2 ? 450 : 386;
+      const gapX = n === 1 ? 0 : n === 2 ? 170 : 140;
 
       list.forEach((e, idx) => {
         const lunge = this.lungeMap[e.uid] ? -14 : 0;
         const flash = Boolean(this.flashMap[e.uid]);
         const cx = startX + idx * gapX + lunge;
-        const cy = 166 + (n === 3 && idx === 1 ? -16 : 0);
-        const w = 96;
-        const h = 92;
+        const cy = 166 + (n === 3 && idx === 1 ? -14 : 0);
+        const w = 118;
+        const h = 98;
 
         if (e.alive) {
           this.enemyHitboxes.push({ uid: e.uid, x: cx - w / 2, y: cy - h / 2, w, h });
@@ -476,11 +484,21 @@
           ctx.setLineDash([]);
         }
 
-        // 可打断重击脉冲外框
+        // 可打断重击脉冲外框与顶置警报角标
         if (isCharging) {
-          ctx.strokeStyle = "#f97316";
-          ctx.lineWidth = 3;
-          ctx.strokeRect(cx - w / 2 - 2, cy - h / 2 - 2, w + 4, h + 4);
+          const pulse = 0.65 + 0.35 * Math.sin(performance.now() / 140);
+          ctx.save();
+          ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+          ctx.lineWidth = 3.5;
+          ctx.strokeRect(cx - w / 2 - 4, cy - h / 2 - 4, w + 8, h + 8);
+          const rem = Math.max(0, (e.phaseDuration || 0) - (e.phaseTimer || 0)).toFixed(1);
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect(cx - 46, cy - h / 2 - 21, 92, 16);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 10px 'Microsoft YaHei', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`⚡ 可打断 ${rem}s`, cx, cy - h / 2 - 10);
+          ctx.restore();
         }
 
         // 敌方主体卡片
@@ -496,14 +514,14 @@
         ctx.textAlign = "center";
         ctx.fillStyle = flash ? "#0f172a" : "#f8fafc";
         ctx.font = "bold 12px 'Microsoft YaHei', sans-serif";
-        ctx.fillText(`[${idx + 1}] ${e.short}`, cx, cy - 22);
+        ctx.fillText(`[${idx + 1}] ${e.short}`, cx, cy - 28);
 
         // 护甲与弱点小字
         ctx.fillStyle = flash ? "#334155" : "#94a3b8";
-        ctx.font = "10px sans-serif";
-        ctx.fillText(`甲${e.armor} · 弱:${(e.weaknessTags || []).join("/") || "无"}`, cx, cy - 7);
+        ctx.font = "9.5px sans-serif";
+        ctx.fillText(`甲${e.armor} · 弱:${(e.weaknessTags || []).join("/") || "无"}`, cx, cy - 13);
 
-        // 敌方三阶段意图文本
+        // 敌方三阶段意图文本（双行紧凑排版，杜绝溢出卡片）
         const intent = e.intent;
         if (e.alive && intent) {
           const pLabel =
@@ -524,9 +542,17 @@
               : e.phase === "recovery"
                 ? "#94a3b8"
                 : "#cbd5e1";
-          ctx.font = "bold 10.5px 'Microsoft YaHei', sans-serif";
-          const valStr = intent.damage ? ` ${intent.damage}伤` : intent.shield ? ` +${intent.shield}盾` : "";
-          ctx.fillText(`${pLabel}·${intent.label.slice(0, 6)}${valStr}`, cx, cy + 12);
+          ctx.font = "bold 10px 'Microsoft YaHei', sans-serif";
+          ctx.fillText(`${pLabel}·${intent.label.slice(0, 6)}`, cx, cy + 4);
+
+          const valStr = intent.damage
+            ? `${intent.damage}伤${intent.disruptPlayerWindup ? "·断读条" : ""}`
+            : intent.shield
+              ? `+${intent.shield}护盾`
+              : "";
+          ctx.fillStyle = isCharging ? "#fca5a5" : "#94a3b8";
+          ctx.font = "9.5px 'Microsoft YaHei', sans-serif";
+          ctx.fillText(valStr, cx, cy + 17);
 
           // 三阶段进度条
           const barColor =
@@ -537,18 +563,18 @@
               : e.phase === "active"
                 ? "#ef4444"
                 : "#64748b";
-          this._drawBar(cx - 38, cy + 24, 76, 7, e.progress, barColor, "#0a101c");
+          this._drawBar(cx - 46, cy + 25, 92, 7, e.progress, barColor, "#0a101c");
         }
 
         // 血条与护盾
-        this._drawBar(cx - 42, cy + 52, 84, 9, e.hp / Math.max(1, e.maxHp), "#ef4444", "#2a1218");
+        this._drawBar(cx - 48, cy + 56, 96, 9, e.hp / Math.max(1, e.maxHp), "#ef4444", "#2a1218");
         ctx.fillStyle = "#f1f5f9";
         ctx.font = "bold 10px monospace";
-        ctx.fillText(`${e.hp}/${e.maxHp}${e.shield > 0 ? ` 🛡${e.shield}` : ""}`, cx, cy + 74);
+        ctx.fillText(`${e.hp}/${e.maxHp}${e.shield > 0 ? ` 🛡${e.shield}` : ""}`, cx, cy + 78);
 
-        // 状态徽章
+        // 状态徽章（蓄力角标存在时再上移避免重叠）
         if (e.alive && e.statuses && e.statuses.length) {
-          this._drawStatusRow(cx, cy - h / 2 - 14, e.statuses);
+          this._drawStatusRow(cx, cy - h / 2 - (isCharging ? 32 : 14), e.statuses);
         }
 
         ctx.restore();

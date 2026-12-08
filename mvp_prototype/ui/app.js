@@ -18,7 +18,8 @@
     ENCOUNTER_SCALING,
   } = root.MvpData;
   const { GameController } = root.MvpCore;
-  const { BackpackCanvas, BattleCanvas } = root.MvpUI;
+  const { BackpackCanvas, BattleCanvas, Sfx } = root.MvpUI;
+  const sfx = Sfx ? new Sfx.SoundSynth() : null;
 
   const controller = new GameController({
     config: CONFIG,
@@ -47,7 +48,13 @@
     metaBadge: $("metaBadge"),
     btnStartBattle: $("btnStartBattle"),
     speedGroup: $("speedGroup"),
+    btnAutoSlow: $("btnAutoSlow"),
+    btnMuteSfx: $("btnMuteSfx"),
     btnRestartRun: $("btnRestartRun"),
+    interruptBanner: $("interruptBanner"),
+    interruptBannerText: $("interruptBannerText"),
+    btnQuickInterrupt: $("btnQuickInterrupt"),
+    battleStage: $("battleStage"),
     battleCanvas: $("battleCanvas"),
     backpackCanvas: $("backpackCanvas"),
     handSlotLeft: $("handSlotLeft"),
@@ -90,6 +97,8 @@
     btnDbgMaterial: $("btnDbgMaterial"),
     btnDbgCredits: $("btnDbgCredits"),
     btnDbgRepair: $("btnDbgRepair"),
+    btnDbgForceCharge: $("btnDbgForceCharge"),
+    btnDbgLowHp: $("btnDbgLowHp"),
     btnDbgResetBattle: $("btnDbgResetBattle"),
     btnDbgPerception: $("btnDbgPerception"),
     selDbgEncounter: $("selDbgEncounter"),
@@ -307,7 +316,26 @@
     const sideZh = payload.handSide === "left" ? "左手" : "右手";
     appendLog(`${sideZh}取消读条【${payload.actionName}】${payload.energyRefunded ? `（退能 +${payload.energyRefunded}）` : ""}`, "warn");
   });
+  controller.bus.on("enemy_windup", ({ payload }) => {
+    if (payload.interruptible) {
+      if (sfx) sfx.playChargeAlert();
+      appendLog(
+        `⚠ 可打断蓄力！【${payload.enemyName}】正在读条「${payload.label}」(${payload.duration}s) → 按 Q 或拖震撼弹打断！`,
+        "warn"
+      );
+      setToast(`⚠ 【${payload.enemyName}】正在蓄力「${payload.label}」，按 [Q] 破甲重击一键打断！`, "warn");
+    }
+  });
+  controller.bus.on("auto_slow_changed", ({ payload }) => {
+    if (payload.active) {
+      appendLog(`🐢 蓄力窗口自动慢放已触发（${payload.scale}x，蓄力结束后恢复）`, "sys");
+    }
+  });
+  controller.bus.on("target_auto_switched", ({ payload }) => {
+    appendLog(`🎯 智能打断自动切换锁定 → 【${payload.name}】`, "sys");
+  });
   controller.bus.on("hand_interrupted", ({ payload }) => {
+    if (sfx) sfx.playPlayerInterrupted();
     const sideZh = payload.handSide === "left" ? "左手" : "右手";
     appendLog(
       `⚠ ${sideZh}【${payload.actionName}】被 ${payload.enemyName} 打断！（进度 ${payload.progressLostPct}% 清零，顿挫 ${payload.staggerRecovery}s）`,
@@ -315,6 +343,7 @@
     );
   });
   controller.bus.on("damage", ({ payload }) => {
+    if (sfx && payload.sourceSide === "player") sfx.playHit(payload.crit);
     const side = payload.handSide === "left" ? "[左手]" : payload.handSide === "right" ? "[右手]" : "";
     const detail = `基${payload.baseDamage}${payload.flatBonus ? `+${payload.flatBonus}` : ""}×${payload.multiplier}-甲${payload.armorBlocked}`;
     const note = payload.notes && payload.notes.length ? ` (${payload.notes.join(",")})` : "";
@@ -323,7 +352,11 @@
       payload.sourceSide === "enemy" ? "enemy" : payload.crit ? "crit" : "dmg"
     );
   });
+  controller.bus.on("shield_broken", () => {
+    if (sfx) sfx.playShieldBreak();
+  });
   controller.bus.on("enemy_interrupted", ({ payload }) => {
+    if (sfx) sfx.playInterruptSuccess();
     appendLog(`★ ${payload.sourceName} 成功打断【${payload.enemyName}】蓄力！目标眩晕 ${payload.stunDuration}s + 破绽！`, "ok");
   });
   controller.bus.on("weapon_broken", ({ payload }) => {
@@ -333,12 +366,15 @@
     appendLog(`释放技能【${payload.name}】→ ${payload.notes.join(" / ")}${payload.costNote ? ` ｜ ${payload.costNote}` : ""}`, "ok");
   });
   controller.bus.on("item_used", ({ payload }) => {
+    if (sfx && payload.instant) sfx.playInstantUse();
     appendLog(`${payload.instant ? "⚡[瞬发]" : "[手槽]"}使用【${payload.name}】→ ${payload.notes.join(" / ")}`, "ok");
   });
   controller.bus.on("item_crafted", ({ payload }) => {
+    if (sfx) sfx.playCraftUpgrade();
     appendLog(`${payload.group === "upgrade" ? "★高阶改造" : "拼装合成"}【${payload.productName}】${payload.highlight ? `（${payload.highlight}）` : ""}`, "ok");
   });
   controller.bus.on("facility_upgraded", ({ payload }) => {
+    if (sfx) sfx.playCraftUpgrade();
     appendLog(`🏗 局外据点升级：【${payload.name}】Lv.${payload.level} → ${payload.effectLabel}`, "ok");
   });
   controller.bus.on("economy_liquidated", ({ payload }) => {
@@ -370,6 +406,32 @@
     if (!btn || !controller.battle) return;
     controller.battle.setSpeedMode(btn.dataset.speed);
     syncDom(true);
+  });
+
+  el.btnAutoSlow.addEventListener("click", () => {
+    const r = controller.setAutoSlowEnabled();
+    setToast(`敌方蓄力自动慢放已${r.enabled ? "开启（蓄力自动 0.35x）" : "关闭（完全手动控速）"}`, "info");
+    syncDom(true);
+  });
+
+  el.btnMuteSfx.addEventListener("click", () => {
+    if (!sfx) return;
+    const muted = sfx.toggleMute();
+    el.btnMuteSfx.textContent = muted ? "🔇 音效：关" : "🔊 音效：开";
+    setToast(muted ? "战术提示音效已静音" : "战术提示音效已开启", "info");
+  });
+
+  const triggerQuickInterrupt = () => {
+    if (!controller.battle) return;
+    const res = controller.battle.queueSkillAuto("break_strike");
+    if (!res.ok) setToast(`无法一键打断：${res.reason}（可尝试拖入震撼弹）`, "err");
+    else setToast(res.buffered ? res.note : `⚡ 已立即起手【破甲重击】打断蓄力！`, "ok");
+    syncDom(true);
+  };
+  el.interruptBanner.addEventListener("click", triggerQuickInterrupt);
+  el.btnQuickInterrupt.addEventListener("click", (e) => {
+    e.stopPropagation();
+    triggerQuickInterrupt();
   });
 
   el.btnRestartRun.addEventListener("click", () => {
@@ -499,6 +561,18 @@
   el.btnDbgRepair.addEventListener("click", () => {
     const r = controller.debugRepairAll();
     setToast(`已修满 ${r.count} 件武器/防身盾`, "ok");
+    syncDom(true);
+  });
+  el.btnDbgForceCharge.addEventListener("click", () => {
+    const r = controller.debugForceEnemyCharge();
+    if (!r.ok) setToast(r.reason, "warn");
+    else setToast(`⚡ 已令【${r.enemyName}】进入可打断蓄力「${r.label}」`, "warn");
+    syncDom(true);
+  });
+  el.btnDbgLowHp.addEventListener("click", () => {
+    const r = controller.debugSetPlayerLowHp(0.15);
+    if (!r.ok) setToast(r.reason, "warn");
+    else setToast(`💔 玩家血量已压至 ${r.hp} HP（护盾清零），可测试急救与战败结算`, "warn");
     syncDom(true);
   });
   el.btnDbgResetBattle.addEventListener("click", () => {
@@ -645,8 +719,22 @@
     el.metaBadge.textContent = `局 ${state.metaStats.runsStarted} · 胜 ${state.metaStats.totalWins} · 撤 ${state.metaStats.totalExtracts} · 设施 ${state.metaStats.totalFacilityUpgrades}`;
 
     el.btnStartBattle.disabled = state.phase !== "prep";
+    el.btnAutoSlow.textContent = `🐢 蓄力慢放：${state.autoSlowEnabled ? "开" : "关"}`;
+    el.btnAutoSlow.className = state.autoSlowEnabled ? "ok" : "";
     el.btnDbgPerception.textContent = `感知压力钩子：${state.perceptionEnabled ? "开" : "关"}`;
     el.gridSizeText.textContent = `(${state.backpackCols}×${state.backpackRows})`;
+
+    // 动态可打断窗口警报条与战场脉冲外框
+    const chargingList = battle && battle.interruptibleTargets ? battle.interruptibleTargets : [];
+    if (battle && !battle.finished && chargingList.length > 0) {
+      const top = chargingList[0];
+      el.interruptBanner.classList.remove("hidden");
+      el.battleStage.classList.add("alert-interrupt");
+      el.interruptBannerText.textContent = `⚠ [${top.slotIndex + 1}] ${top.name} 正在蓄力「${top.label}」（剩 ${top.remaining}s · ${top.damage}伤）→ 按 [Q] 破甲重击 或 拖入震撼弹打断！`;
+    } else {
+      el.interruptBanner.classList.add("hidden");
+      el.battleStage.classList.remove("alert-interrupt");
+    }
 
     // 速度按钮组状态
     el.speedGroup.querySelectorAll("button").forEach((b) => {
@@ -767,14 +855,21 @@
           desc: s.desc,
         }));
 
+    const hasInterruptWindow = Boolean(
+      battle && !battle.finished && battle.interruptibleTargets && battle.interruptibleTargets.length > 0
+    );
+
     for (const s of list) {
+      const def = SKILLS_BY_ID[s.id];
+      const isInterruptReady = Boolean(hasInterruptWindow && battle && s.ready && def && def.effects && def.effects.interrupt);
       const btn = document.createElement("button");
-      btn.className = "skill-btn " + (battle && s.ready ? "ready" : "blocked");
+      btn.className =
+        "skill-btn " + (battle && s.ready ? "ready" : "blocked") + (isInterruptReady ? " interrupt-pulse" : "");
       btn.title = s.desc;
       const useTxt = s.maxUses != null ? ` · 剩${s.usesLeft}/${s.maxUses}` : "";
       const cdTxt = s.remainingCooldown > 0 ? `CD ${s.remainingCooldown.toFixed(1)}s` : `能${s.energyCost} · 抬${s.timing.windup}s`;
       btn.innerHTML = `
-        <div class="skill-top"><span>${s.icon} ${s.name}</span><span>[${s.hotkey}]</span></div>
+        <div class="skill-top"><span>${s.icon} ${s.name}${isInterruptReady ? `<span class="interrupt-chip">⚡可打断!</span>` : ""}</span><span>[${s.hotkey}]</span></div>
         <div class="skill-meta">${cdTxt}${useTxt}</div>
         ${!s.ready && battle ? `<div class="skill-reason">${s.blockReason}</div>` : ""}
       `;
@@ -1108,13 +1203,24 @@
         <div class="stat-box"><div class="sv">${sum.runStats.damageDealt}</div><div class="sk">本局总伤害</div></div>
         <div class="stat-box"><div class="sv">+${sum.salvagedCredits || 0}</div><div class="sk">带出折现信用</div></div>
       `;
-      const keptTxt = sum.kept.length
-        ? sum.kept.map((k) => `${k.name}(${k.reason})`).join("、")
-        : "无";
-      const wipedTxt = sum.wiped.length ? sum.wiped.map((w) => w.name).join("、") : "无";
+      const groupList = (arr, withReason) => {
+        if (!arr.length) return "无";
+        const map = new Map();
+        for (const it of arr) {
+          const key = withReason ? `${it.name}__${it.reason}` : it.name;
+          const prev = map.get(key) || { name: it.name, reason: it.reason, count: 0 };
+          prev.count += 1;
+          map.set(key, prev);
+        }
+        return Array.from(map.values())
+          .map((g) => `${g.name}${g.count > 1 ? ` ×${g.count}` : ""}${withReason && g.reason ? `(${g.reason})` : ""}`)
+          .join("、");
+      };
+      const keptTxt = groupList(sum.kept, true);
+      const wipedTxt = groupList(sum.wiped, false);
       el.runEndCarryBox.innerHTML = `
         <div style="color:#86efac"><strong>保留/带出 (${sum.kept.length})：</strong>${keptTxt}</div>
-        <div style="color:#fca5a5;margin-top:4px"><strong>清零随身物品 (${sum.wiped.length})：</strong>${wipedTxt}</div>
+        <div style="color:#fca5a5;margin-top:6px"><strong>清零随身物品 (${sum.wiped.length})：</strong>${wipedTxt}</div>
       `;
       const facTxt = FACILITIES.map((f) => `${f.name} Lv.${sum.facilityLevels[f.id] || 0}`).join(" ｜ ");
       el.runEndFacilityBox.innerHTML = `<strong style="color:#93c5fd">局外永久保留设施：</strong>${facTxt}（当前总信用：${state.credits}）`;

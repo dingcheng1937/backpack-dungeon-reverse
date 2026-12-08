@@ -56,7 +56,7 @@ function makeController(opts) {
   );
 }
 
-console.log("\n=== MVP v2 Headless Selftest (10 Suites) ===");
+console.log("\n=== MVP v2 Headless Selftest (12 Suites) ===");
 
 // 1. 形状旋转、冲突拦截与背包动态扩容
 test("1. 异形旋转、越界/冲突拦截、满格检测与动态扩容(6×6)", () => {
@@ -273,8 +273,10 @@ test("7. 读条打断双向验证（敌断玩家抬手 + 玩家断敌蓄力）�
 
   // 7b) 敌方干扰脉冲命中正在抬手的玩家 → 打断玩家读条
   const drone = b.enemies[0];
-  drone.intentIndex = 1; // disrupt_attack
-  drone.currentIntent = drone.intents[1];
+  const disruptIdx = drone.intents.findIndex((it) => it.disruptPlayerWindup);
+  assert.ok(disruptIdx >= 0, "电弧干扰机应含干扰脉冲意图");
+  drone.intentIndex = disruptIdx;
+  drone.currentIntent = drone.intents[disruptIdx];
   drone.phase = "windup";
   drone.phaseDuration = 0.2;
   drone.phaseTimer = 0.15;
@@ -291,9 +293,11 @@ test("7. 读条打断双向验证（敌断玩家抬手 + 玩家断敌蓄力）�
   ctrl2.debugSetEncounter("enc_debug_single");
   ctrl2.startBattle();
   const b2 = ctrl2.battle;
+  b2.setAutoSlowEnabled(false); // 保持 1x 推进
   const crusher = b2.enemies[0];
-  crusher.intentIndex = 1; // charge_attack (interruptible)
-  crusher.currentIntent = crusher.intents[1];
+  const chargeIdx = crusher.intents.findIndex((it) => it.interruptible);
+  crusher.intentIndex = chargeIdx;
+  crusher.currentIntent = crusher.intents[chargeIdx];
   crusher.phase = "windup";
   crusher.phaseDuration = 3.3;
   crusher.phaseTimer = 1.0;
@@ -414,6 +418,7 @@ test("10. 同 Seed 战斗确定性一致 + 感知/理智压制钩子实时验证
   // 验证感知压力钩子开关
   const cSan = makeController({ seed: "san-check" });
   cSan.debugTogglePerception(true);
+  cSan.setAutoSlowEnabled(false); // 保持恒定 1x 测理智衰减速率
   cSan.debugSetEncounter("enc_debug_single");
   cSan.startBattle();
   assert.strictEqual(cSan.battle.perceptionEnabled, true);
@@ -424,6 +429,86 @@ test("10. 同 Seed 战斗确定性一致 + 感知/理智压制钩子实时验证
   }
   assert.ok(cSan.battle.player.sanity < 60, `开启感知压力后理智应随时间衰减，实际 ${cSan.battle.player.sanity}`);
   assert.notStrictEqual(cSan.battle.player.perceptionBand, "clear", "低理智应触发感知带宽收窄");
+});
+
+// 11. 蓄力自动慢放闭环（自动切 0.35x → 打断/结束后恢复 1x，且不干扰开关/手动暂停）
+test("11. 敌方进入可打断蓄力自动切 0.35x 慢放，窗口结束后自动恢复 1x，且开关可控", () => {
+  const ctrl = makeController();
+  ctrl.startBattle(); // 第 1 波含电弧干扰机（首意图为可打断干扰脉冲）
+  const b = ctrl.battle;
+  assert.strictEqual(b.autoSlowEnabled, true);
+  assert.strictEqual(b.timeScale, 1.0);
+
+  // 自然推进至干扰机进入可打断蓄力（无需任何调试注入）
+  let sawAutoSlow = false;
+  for (let i = 0; i < 60 && !b.finished; i++) {
+    b.step(0.1);
+    if (b.autoSlowActive) {
+      sawAutoSlow = true;
+      break;
+    }
+  }
+  assert.strictEqual(sawAutoSlow, true, "第 1 波自然推进应触发蓄力自动慢放");
+  assert.ok(Math.abs(b.timeScale - 0.35) < 0.01, `自动慢放应为 0.35x，实际 ${b.timeScale}`);
+
+  // 调试辅助：验证打断后自动恢复 1.0x
+  b.player.energy = 3.0;
+  const qRes = b.queueSkillAuto("break_strike");
+  assert.strictEqual(qRes.ok, true);
+  for (let i = 0; i < 60 && b.metrics.interrupts === 0 && !b.finished; i++) {
+    b.step(0.1);
+  }
+  assert.strictEqual(b.metrics.interrupts, 1, "应成功打断干扰机蓄力");
+  assert.strictEqual(b.autoSlowActive, false, "打断后自动慢放状态应解除");
+  assert.ok(Math.abs(b.timeScale - 1.0) < 0.01, `打断后应自动恢复 1.0x，实际 ${b.timeScale}`);
+
+  // 关闭自动慢放开关后，强制蓄力不应自动降速
+  ctrl.setAutoSlowEnabled(false);
+  const fc = ctrl.debugForceEnemyCharge();
+  assert.strictEqual(fc.ok, true);
+  assert.strictEqual(b.autoSlowActive, false);
+  assert.ok(Math.abs(b.timeScale - 1.0) < 0.01);
+});
+
+// 12. 智能一键打断排程（5步→1步）+ 压血调试辅助
+test("12. 双手普攻抬手且锁敌未蓄力时，按破甲自动锁蓄力目标并即时覆盖普攻成功打断", () => {
+  const ctrl = makeController();
+  ctrl.startBattle(); // 第 1 波：[0]清道夫(默认锁敌) + [1]电弧干扰机(可打断)
+  const b = ctrl.battle;
+  b.setAutoSlowEnabled(false); // 便于快速 1x 步进
+
+  // 推进直至干扰机进入可打断 windup，同时保证玩家默认仍锁定清道夫且双手处于自动抬手
+  for (let i = 0; i < 40 && b.getInterruptibleEnemies().length === 0; i++) {
+    b.step(0.1);
+  }
+  const charging = b.getInterruptibleEnemies();
+  assert.strictEqual(charging.length, 1, "第 1 波应自然出现可打断蓄力目标");
+  assert.strictEqual(b.selectedTargetUid, b.enemies[0].uid, "初始锁定目标应仍为第 1 个清道夫");
+
+  // 确保双手均处于自动装备 windup 态
+  b.hands.left.phase = "windup";
+  b.hands.left.phaseTimer = 0.2;
+  b.hands.left.phaseDuration = 1.2;
+  b.hands.right.phase = "windup";
+  b.hands.right.phaseTimer = 0.2;
+  b.hands.right.phaseDuration = 1.1;
+  b.player.energy = 3.0;
+
+  // 仅一步调用 queueSkillAuto("break_strike")：应自动切目标 + 直接覆盖自动普攻起手（非缓冲！）
+  const res = b.queueSkillAuto("break_strike");
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.buffered, false, "蓄力窗口按打断技应直接覆盖自动普攻而非苦等缓冲");
+  assert.strictEqual(res.smartOverride, true);
+  assert.strictEqual(b.selectedTargetUid, charging[0].uid, "应自动切换锁定到蓄力目标");
+
+  // 推进 0.8s 应成功打断干扰机蓄力
+  for (let i = 0; i < 20 && !b.finished; i++) b.step(0.05);
+  assert.strictEqual(b.metrics.interrupts, 1, "一键智能打断应成功打断蓄力");
+
+  // 验证压血 15% 调试辅助
+  const low = ctrl.debugSetPlayerLowHp(0.15);
+  assert.strictEqual(low.ok, true);
+  assert.ok(b.player.hp <= Math.ceil(b.player.maxHp * 0.16) && b.player.shield === 0);
 });
 
 console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===\n`);
