@@ -1665,7 +1665,8 @@
               "description": "封印一件武器，使其无法触发，持续${3}秒。",
               "effects": [
                 {
-                  "type": "seal_weapon"
+                  "type": "seal_weapon",
+                  "duration": 3
                 }
               ]
             },
@@ -2343,6 +2344,8 @@
               "effects": [
                 {
                   "type": "summon",
+                  "summonTag": "poison_bug",
+                  "summonLimit": 2,
                   "summonEnemy": {
                     "name": "毒爆虫",
                     "image": "毒爆虫",
@@ -2517,6 +2520,8 @@
               "effects": [
                 {
                   "type": "summon",
+                  "summonTag": "magma_slime",
+                  "summonLimit": 1,
                   "summonEnemy": {
                     "name": "岩浆怪",
                     "image": "岩浆怪",
@@ -2672,7 +2677,8 @@
                           "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
                           "effects": [
                             {
-                              "type": "corrode_weapon"
+                              "type": "corrode_weapon",
+                              "duration": 10
                             }
                           ]
                         },
@@ -2709,7 +2715,8 @@
                     "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
                     "effects": [
                       {
-                        "type": "corrode_weapon"
+                        "type": "corrode_weapon",
+                        "duration": 10
                       }
                     ]
                   },
@@ -2739,7 +2746,8 @@
               "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
               "effects": [
                 {
-                  "type": "corrode_weapon"
+                  "type": "corrode_weapon",
+                  "duration": 10
                 }
               ]
             },

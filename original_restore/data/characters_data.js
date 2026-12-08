@@ -117,7 +117,7 @@
     "id": "assassin",
     "name": "刺客",
     "description": "身手矫健的刺客，擅长暗器，以敏捷制敌。",
-    "enabled": true,
+    "enabled": false,
     "avatarAsset": "刺客_立绘-gEaDDCKX.png",
     "fullBodyAsset": "刺客_全身-rF5bVuMW.png",
     "initialHealth": 110,

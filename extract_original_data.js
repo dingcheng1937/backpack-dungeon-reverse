@@ -151,7 +151,7 @@ for (const [cid, c] of Object.entries(charRaw)) {
     id: c.id || cid,
     name: c.name,
     description: c.description || "",
-    enabled: cid === "adventurer" || cid === "assassin",
+    enabled: cid === "adventurer",
     avatarAsset: typeof c.avatar === "string" ? c.avatar : "",
     fullBodyAsset: typeof c.fullBody === "string" ? c.fullBody : "",
     initialHealth: c.initialHealth || 120,
@@ -256,6 +256,9 @@ function cleanEnemy(e) {
                 healAmount: ef.healAmount,
                 armorAmount: ef.armorAmount,
                 target: ef.target,
+                duration: ef.duration,
+                summonTag: ef.summonTag,
+                summonLimit: ef.summonLimit,
                 summonCount: ef.count,
                 summonEnemy: ef.summonConfig ? cleanEnemy(ef.summonConfig) : undefined,
               }))

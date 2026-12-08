@@ -62,9 +62,13 @@ function findPublicAssetByPrefix(chineseOrKeyName) {
   );
 }
 
-// 筛选本次还原活跃物品池（满足 EffectRegistry 100% 支持，且属于通用或冒险家/刺客池 + 角色起始件 + 相关配方）
-const cov = ER.auditItemCoverage(itemsData.itemsById);
-const supportedSet = new Set(cov.fullSupportedIds);
+// 筛选本次还原活跃物品池（满足 EffectRegistry 9 类全字段 100% 深度支持，且属于通用或冒险家池 + 角色起始件 + 闭环配方）
+const cov = ER.auditItemCoverage(itemsData.itemsById, { deep: true });
+const supportedSet = new Set(cov.deepSupportedIds);
+
+const enabledCharIds = new Set(
+  Object.values(charsData).filter((c) => c.enabled).map((c) => c.id)
+);
 
 const activeItemIds = new Set();
 // 1) 所有启用角色的初始物品必进池
@@ -72,20 +76,20 @@ for (const ch of Object.values(charsData)) {
   if (!ch.enabled) continue;
   for (const it of ch.initialItems || []) activeItemIds.add(it.id);
 }
-// 2) 全部 100% 支持的通用 + 冒险家 + 刺客物品（涵盖 7 大品类），按品类均衡纳入约 110~150 件高频真实物品
+// 2) 全部 9 类深度 100% 支持的通用 + 启用角色专属物品（涵盖 7 大品类），按品类均衡纳入约 140~175 件真实物品
 const CATEGORY_CAPS = {
   bag: 20,
-  weapon: 36,
-  defense: 18,
-  accessory: 24,
-  medium: 14,
-  relic: 22,
-  consumable: 18,
+  weapon: 40,
+  defense: 20,
+  accessory: 40,
+  medium: 16,
+  relic: 26,
+  consumable: 22,
 };
 const catCounts = {};
 for (const [id, def] of Object.entries(itemsData.itemsById)) {
   if (!extractAllItems && !supportedSet.has(id)) continue;
-  if (def.exclusiveCharacterId && def.exclusiveCharacterId !== "adventurer" && def.exclusiveCharacterId !== "assassin") {
+  if (def.exclusiveCharacterId && !enabledCharIds.has(def.exclusiveCharacterId)) {
     continue;
   }
   if (extractAllItems) {
@@ -95,19 +99,25 @@ for (const [id, def] of Object.entries(itemsData.itemsById)) {
   const t = def.type || "weapon";
   const cap = CATEGORY_CAPS[t] || 20;
   catCounts[t] = (catCounts[t] || 0);
-  // 优先纳入有配方/被配方引用/基础常用稀有度物品
   if (catCounts[t] < cap || activeItemIds.has(id)) {
     activeItemIds.add(id);
     catCounts[t]++;
   }
 }
-// 3) 补齐已入池配方的所有原料和产物，保证合成链闭环不断链
+// 3) 仅补齐“原料与产物均 100% 深度受支持”的闭环配方，保证零白板且合成链不断链
 let changed = true;
 while (changed) {
   changed = false;
   for (const r of itemsData.recipes) {
+    const resDef = itemsData.itemsById[r.resultId];
+    if (!resDef || (resDef.exclusiveCharacterId && !enabledCharIds.has(resDef.exclusiveCharacterId))) continue;
+    const allDeepOk = supportedSet.has(r.resultId) && r.ingredients.every((id) => {
+      const ingDef = itemsData.itemsById[id];
+      return supportedSet.has(id) && (!ingDef.exclusiveCharacterId || enabledCharIds.has(ingDef.exclusiveCharacterId));
+    });
+    if (!allDeepOk) continue;
     const allIngsIn = r.ingredients.every((id) => activeItemIds.has(id));
-    if (allIngsIn && !activeItemIds.has(r.resultId) && supportedSet.has(r.resultId)) {
+    if (allIngsIn && !activeItemIds.has(r.resultId)) {
       activeItemIds.add(r.resultId);
       changed = true;
     }
