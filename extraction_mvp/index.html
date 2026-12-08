@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《背包地牢：荒原搜打撤 MVP》· 原素材 / 蓝图解锁 / 基地科技树</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-title">🎒 背包地牢 · 荒原搜打撤 MVP</span>
+      <span class="pill phase" id="phasePill">基地整备</span>
+      <span class="pill" id="zonePill">浅层废墟</span>
+      <span class="pill hp" id="hpPill">HP 60/60</span>
+      <span class="pill stamina" id="staminaPill">耐力 40 · 球速 4.4</span>
+      <span class="pill" id="cellsPill">包裹 5格 · 储物 0/8</span>
+      <span class="pill recipe" id="recipePill">蓝图 1/67</span>
+    </div>
+    <div class="btn-row">
+      <button id="btnUndo" title="撤销上一步布局整理">↶ 撤销</button>
+      <button id="btnRedo" title="重做布局整理">↷ 重做</button>
+      <button id="btnBagsOnly" title="只看底层包裹与球道">👁 只看包裹：关</button>
+      <button id="btnMute" title="开关 WebAudio 音效">🔊 音效：开</button>
+      <button id="btnSaveModal">💾 存档</button>
+      <button id="btnRestart" class="bad">重开新档</button>
+    </div>
+  </header>
+
+  <!-- 新手铁剑教程引导横幅（首趟探索完成后自动隐藏） -->
+  <div class="tutorial-banner hidden" id="tutorialBanner">
+    <div>
+      <div class="tut-title" id="tutHeadline">教程引导</div>
+      <div class="tut-hint" id="tutHint"></div>
+    </div>
+    <button id="btnTutQuickAction" class="warn">⚡ 一键合成铁剑并入包</button>
+  </div>
+
+  <main class="main-layout">
+    <!-- 左列：10×8 双层包裹画布 + 临时区 + 随身储物格 + 动态遗物栏 -->
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">10×8 双层背包画布 <span class="hint" id="trackInfoText">轨道 1 条</span></h2>
+          <div class="btn-row">
+            <button id="btnRotate" class="mini-btn" title="按 R 或右键旋转 90°">↻ 旋转 (R)</button>
+            <button id="btnSwitchTrack" class="mini-btn">切换轨道</button>
+            <button id="btnToStorage" class="mini-btn">移入储物格</button>
+            <button id="btnToWarehouse" class="mini-btn">存入基地仓库</button>
+            <button id="btnSalvageSelected" class="mini-btn warn">🔨 拆解选中</button>
+          </div>
+        </div>
+        <div class="board-wrap">
+          <canvas id="boardCanvas"></canvas>
+          <div class="toast" id="toastBar">开局仅 60 HP、5 格拼装包裹与 3 份教程素材：先合成【铁剑】并放进左侧 3 格纵列吧！</div>
+          <div class="inspector" id="inspectorBox">
+            <div class="hint">点击任意包裹、装备、原素材或遗物查看属性、触发孔与折旧拆解估值；方向键可整体平移。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 临时区 -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">📦 临时区（未整理禁止出发/前进）<span class="hint" id="tempCount">0</span></h3>
+          <span class="hint">点击拿起落到画布，或收进随身储物格 / 存入基地</span>
+        </div>
+        <div class="tray-grid" id="tempTray"></div>
+      </div>
+
+      <!-- 随身探索储物格 -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">🎒 随身储物格（战败掉落 · 战斗不生效）<span class="hint" id="storageCount">0/8</span></h3>
+          <span class="hint">探索原素材与备用补给存放于此，满格时可现场合成腾空间</span>
+        </div>
+        <div class="tray-grid" id="storageTray"></div>
+      </div>
+
+      <!-- 遗物空间网格（初始 3×2 → 秘典 Lv2 解锁 5×3） -->
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">💎 遗物保险栏（战败保留 · 全局被动）<span class="hint" id="relicCount">0/6格</span></h3>
+          <div class="btn-row">
+            <button id="btnRelicRotate" class="mini-btn">↻ 旋转</button>
+            <button id="btnRelicToStorage" class="mini-btn">卸下</button>
+          </div>
+        </div>
+        <canvas id="relicCanvas"></canvas>
+        <div class="hint" style="margin-top:4px" id="relicHint">初始开放 3×2 格；建成「秘典研习室」后开放完整 5×3（15格）遗物空间。</div>
+      </div>
+    </section>
+
+    <!-- 右列：基地四工作区 / 探索撤离看板 / 多敌实时球道战斗 -->
+    <section>
+      <!-- 基地模式面板 -->
+      <div class="card" id="basePanel">
+        <div class="card-head">
+          <h2 class="card-title">🏕 基地安全区（战败 100% 永久保留）</h2>
+          <div class="btn-row">
+            <span class="hint" id="baseStatsText">出征 0 次 · 撤离 0 次 · 拆解率 50%</span>
+            <button id="btnStartRaid" class="primary">⚔ 出发探索</button>
+          </div>
+        </div>
+
+        <div class="tabs" id="baseTabs">
+          <button class="tab-btn active" data-tab="zones">🗺 出征选区</button>
+          <button class="tab-btn" data-tab="tech">🛠 基地科技树</button>
+          <button class="tab-btn" data-tab="bank">📦 材料库与拆解</button>
+          <button class="tab-btn" data-tab="craft">📜 已知配方</button>
+        </div>
+
+        <!-- Tab 1: 出征选区 -->
+        <div id="tabZones">
+          <div class="zone-grid" id="zoneGrid"></div>
+          <div class="inspector" id="dropProfileBox"></div>
+        </div>
+
+        <!-- Tab 2: 四分支 12 节点科技树 -->
+        <div id="tabTech" class="hidden">
+          <div class="hint" style="margin-bottom:8px">消耗带回基地的原素材建设 4 分支科技：逐步掌握全池 67 件物品配方，并永久强化血量、耐力、储物格、拆解率、配方掉率与深层区域！</div>
+          <div class="tech-branches" id="techBranches"></div>
+        </div>
+
+        <!-- Tab 3: 原素材安全库 + 仓库 50% 折旧拆解 -->
+        <div id="tabBank" class="hidden">
+          <div style="font-weight:700;margin-bottom:5px">基地原素材安全库（可点 +1 带入随身储物格）</div>
+          <div class="mat-strip" id="matBankStrip"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 5px">
+            <span style="font-weight:700">安全成品仓库（支持 <span id="salvageRateLabel">50%</span> 折旧拆解返还原素材）</span>
+            <span class="hint" id="warehouseCount">0 件</span>
+          </div>
+          <div class="tray-grid" id="warehouseTray"></div>
+        </div>
+
+        <!-- Tab 4: 已知配方工坊 -->
+        <div id="tabCraft" class="hidden">
+          <div class="card-head" style="margin-bottom:6px">
+            <span class="hint" id="recipeSummaryText">仅展示已掌握蓝图，其余配方隐藏，需探索掉落或基地科技解锁</span>
+            <label class="hint" style="cursor:pointer"><input type="checkbox" id="chkCraftableOnly"> 只看当前可合成</label>
+          </div>
+          <div class="recipe-list" id="baseRecipeList"></div>
+        </div>
+      </div>
+
+      <!-- 探索 / 战利品模式面板 -->
+      <div class="card hidden" id="raidPanel">
+        <div class="card-head">
+          <h2 class="card-title" id="raidTitle">🧭 地牢探索中</h2>
+          <div class="btn-row">
+            <button id="btnAdvanceNode" class="primary">🧭 前进下一节点</button>
+            <button id="btnExtractSafely" class="good">🏠 见好就收 · 安全撤离</button>
+          </div>
+        </div>
+
+        <div class="raid-telemetry">
+          <div class="tele-box"><div class="tele-label">当前区域 / 深度</div><div class="tele-val" id="teleDepth">深度 1/2</div></div>
+          <div class="tele-box"><div class="tele-label">当前生命</div><div class="tele-val" id="teleHp">60/60</div></div>
+          <div class="tele-box"><div class="tele-label">随身储物占用</div><div class="tele-val" id="telePouch">0/8</div></div>
+          <div class="tele-box"><div class="tele-label">本趟胜场 / 新蓝图</div><div class="tele-val" id="teleFound">0胜 / 0图</div></div>
+        </div>
+
+        <div class="node-stage" id="nodeStage"></div>
+
+        <div style="margin-bottom:8px">
+          <div class="card-head" style="margin-bottom:4px">
+            <span style="font-weight:700">📜 随身已知配方 · 现场即时合成（仅消耗随身物资）</span>
+            <span class="hint">搜到草药+泉水？立刻现场合血药续命！</span>
+          </div>
+          <div class="recipe-list" id="raidRecipeList" style="max-height:190px"></div>
+        </div>
+
+        <div style="font-weight:700;margin-bottom:4px">探索行动日志</div>
+        <div class="log-box" id="raidLogBox"></div>
+      </div>
+
+      <!-- 多敌实时球道战斗面板 -->
+      <div class="card hidden" id="battlePanel">
+        <div class="card-head">
+          <h2 class="card-title" id="battleTitle">⚔ 实时球道战斗</h2>
+          <div class="btn-row">
+            <button id="btnBattlePause">⏸ 暂停</button>
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="3">3x</button>
+            <button id="btnEmergencyRetreat" class="warn" title="紧急脱战：保住已装装备，损耗部分随身行囊">💨 应急撤离</button>
+            <button id="btnSettleBattle" class="primary hidden">领取战利品 / 结算 →</button>
+          </div>
+        </div>
+
+        <div class="inspector" style="margin-bottom:8px" id="playerBattleBar"></div>
+        <div class="potion-bar" id="battlePotionBar"></div>
+        <div class="enemy-grid" id="enemyGrid"></div>
+        <div class="log-box" id="battleLogBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 撤离 / 战败结算弹窗 -->
+  <div class="modal-mask hidden" id="summaryModal">
+    <div class="modal-box">
+      <h3 id="summaryTitle">撤离结算</h3>
+      <div id="summaryBody" style="margin-bottom:12px"></div>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button id="btnBackToBase" class="primary">返回基地整备</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHA-256 存档导入/导出弹窗 -->
+  <div class="modal-mask hidden" id="saveModal">
+    <div class="modal-box">
+      <h3>💾 SHA-256 防篡改存档导入 / 导出</h3>
+      <p class="hint">每次安全撤离与科技建设后会自动保存至浏览器本地；也可导出防篡改存档码跨设备备份。</p>
+      <textarea class="save-box" id="saveTextarea" placeholder="点击「导出当前存档」生成，或粘贴已有存档 JSON 后点「导入恢复」"></textarea>
+      <div class="btn-row" style="justify-content:space-between;margin-top:10px">
+        <div class="btn-row">
+          <button id="btnExportSave" class="primary">导出当前存档</button>
+          <button id="btnImportSave" class="good">导入恢复</button>
+        </div>
+        <button id="btnCloseSave">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layer 1: 9 模块零耦合框架（portable_kit/lib/） -->
+  <script src="../portable_kit/lib/shape.js"></script>
+  <script src="../portable_kit/lib/grid.js"></script>
+  <script src="../portable_kit/lib/track_runner.js"></script>
+  <script src="../portable_kit/lib/craft.js"></script>
+  <script src="../portable_kit/lib/rng.js"></script>
+  <script src="../portable_kit/lib/events.js"></script>
+  <script src="../portable_kit/lib/damage.js"></script>
+  <script src="../portable_kit/lib/effect_registry.js"></script>
+  <script src="../portable_kit/lib/save.js"></script>
+
+  <!-- Layer 2: 纯数据配置表（支持 file:// 双击） -->
+  <script src="./data/items_and_recipes.js"></script>
+  <script src="./data/tech_tree.js"></script>
+  <script src="./data/zones_and_config.js"></script>
+
+  <!-- Layer 3: 无头业务内核（组合复用 OriginalCore.InventoryBoard & BattleEngine） -->
+  <script src="../original_restore/core/inventory_board.js"></script>
+  <script src="../original_restore/core/battle_engine.js"></script>
+  <script src="./core/recipe_manager.js"></script>
+  <script src="./core/base_manager.js"></script>
+  <script src="./core/raid_battle.js"></script>
+  <script src="./core/raid_engine.js"></script>
+  <script src="./core/extraction_controller.js"></script>
+
+  <!-- Layer 4: 薄表现层与 WebAudio 合成音效 -->
+  <script src="./ui/sound_fx.js"></script>
+  <script src="./ui/board_canvas.js"></script>
+  <script src="./ui/relic_grid.js"></script>
+  <script src="./ui/battle_panel.js"></script>
+  <script src="./ui/base_and_raid_ui.js"></script>
+  <script src="./ui/app.js"></script>
+</body>
+</html>
