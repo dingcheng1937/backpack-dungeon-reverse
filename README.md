@@ -11,7 +11,8 @@
 
 | 你想做什么 | 去哪里 |
 |---|---|
-| **玩冒险家 1~10 层原版核心还原（主线成品）** | [`original_restore/index.html`](original_restore/index.html) & [`original_restore/README.md`](original_restore/README.md)（201 件零白板物品 / 17 项门禁） |
+| **玩荒原搜打撤 MVP（最新主线）** | [`extraction_mvp/index.html`](extraction_mvp/index.html) & [`extraction_mvp/README.md`](extraction_mvp/README.md)（8 原素材 / 67 零白板物品 / 四分支 12 节点科技树 / 18 项门禁） |
+| **玩冒险家 1~10 层原版核心还原** | [`original_restore/index.html`](original_restore/index.html) & [`original_restore/README.md`](original_restore/README.md)（201 件零白板物品 / 17 项门禁） |
 | **读正式 9 模块框架规范与研发工作流（阶段 2 沉淀）** | [`docs/FRAMEWORK_ARCHITECTURE.md`](docs/FRAMEWORK_ARCHITECTURE.md) & [`docs/DEV_WORKFLOW_GUIDE.md`](docs/DEV_WORKFLOW_GUIDE.md) |
 | **先看这游戏到底怎么实现的** | [`reverse_docs/00_逆向总览与学习路线.md`](reverse_docs/00_逆向总览与学习路线.md) |
 | **玩可交互 DEMO 快速理解** | [`reverse_docs/demos/index.html`](reverse_docs/demos/index.html)（5 个，双击即开） |
@@ -19,7 +20,7 @@
 | **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（**9 个零耦合模块**） |
 | **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
 | **玩 3 层完整可玩切片（早期验证）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
-| **跑全部自动化自测与平衡门禁** | `npm test`（**110 项全绿**：`reusable` + `portable_kit` + `learn_projects` + `vertical_slice` + `mvp_prototype` + `original_restore`） |
+| **跑全部自动化自测与平衡门禁** | `npm test`（**131 项全绿**：`reusable 48` + `portable_kit 9` + `learn_projects 14` + `vertical_slice 10` + `mvp_prototype 15` + `original_restore 17` + `extraction_mvp 18`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -51,6 +52,13 @@ backpack-dungeon-reverse/
 ├── docs/                      ← 【正式框架与工作流规范（阶段 2 沉淀）】
 │   ├── FRAMEWORK_ARCHITECTURE.md ← 9 模块零耦合框架契约、依赖拓扑与跨引擎移植指南
 │   └── DEV_WORKFLOW_GUIDE.md     ← 六阶段研发与四层自动化门禁工作流 v2.0 + 排雷手册
+│
+├── extraction_mvp/            ← 【荒原搜打撤 MVP（基于 9 模块框架与 v2.0 工作流）】
+│   ├── index.html             ← 双击即开：60HP/5格高压开局 + 铁剑教程 + 四分支科技树 + 50%折旧拆解 + 应急撤离
+│   ├── data/                  ← 8 原素材 + 67 零白板原版物品 + 67 闭环配方 + 12 节点科技树 + 4 大区域
+│   ├── core/                  ← 5 个零 DOM 无头内核（蓝图/拆解、基地科技、节点探索、球道战斗包装、主控）
+│   ├── ui/                    ← 6 个薄表现模块（双层画布/动态遗物栏/战斗舞台/基地探索看板/WebAudio音效/胶水）
+│   └── tests/extraction_gate.js ← 18 大项四层门禁 + 20 种子三策略蒙特卡洛生存压力与成长分化
 │
 ├── original_restore/          ← 【原版核心还原（冒险家 1~10 层完整零白板闭环）】
 │   ├── index.html             ← 双击即开：10×8双层背包 + 5×3遗物网格 + 跨区拖放 + 战中用药 + 音效
@@ -138,8 +146,8 @@ backpack-dungeon-reverse/
 
 | 命令 | 结果 |
 |---|---|
-| `npm test` | **105 / 105 PASS**（reusable 45 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 12） |
-| `node play.js --gate` | 同上 105 项，通过后才启动本地服务 |
+| `npm test` | **131 / 131 PASS**（reusable 48 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 17 + extraction 18） |
+| `node play.js --gate` | 同上 131 项，通过后才启动本地服务 |
 | `node extract_real_data.js` | 536 条物品，相对路径正常 |
 | `node make_portable.js` | 便携包重新生成成功 |
 
