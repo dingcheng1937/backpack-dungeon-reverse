@@ -1,0 +1,1921 @@
+{
+  "defaultSeed": "ext-mvp-001",
+  "opening": {
+    "maxHp": 60,
+    "maxStamina": 40,
+    "staminaRegenRate": 0.14,
+    "baseBallSpeed": 4.4,
+    "minLoopTime": 2,
+    "storageCapacity": 8,
+    "relicCols": 3,
+    "relicRows": 2,
+    "boardCols": 10,
+    "boardRows": 8,
+    "starterBagId": "leather_bag",
+    "starterBagPos": {
+      "x": 4,
+      "y": 3,
+      "rotation": 0
+    },
+    "starterBags": [
+      {
+        "id": "leather_bag",
+        "x": 4,
+        "y": 3,
+        "rotation": 0
+      },
+      {
+        "id": "pocket_bag",
+        "x": 4,
+        "y": 5,
+        "rotation": 0
+      }
+    ],
+    "initialUnlockedRecipes": [
+      "iron_sword"
+    ],
+    "tutorialMaterials": [
+      "mat_iron",
+      "mat_iron",
+      "mat_wood"
+    ],
+    "emergencyKitMaterials": [
+      "mat_iron",
+      "mat_iron",
+      "mat_wood"
+    ],
+    "baseSalvageRate": 0.5,
+    "baseRetreatKeepRatio": 0.6,
+    "baseCampHealPct": 0.25
+  },
+  "recipeDrop": {
+    "pityQueue": [
+      "health_potion_small",
+      "pocket_bag",
+      "buckler",
+      "despair_blade"
+    ],
+    "baseScavengeChance": 0.3,
+    "baseBattleChance": 0.45,
+    "baseRarityWeights": {
+      "common": 86,
+      "rare": 12,
+      "epic": 2
+    }
+  },
+  "raidPacing": {
+    "nodeWeights": {
+      "scavenge": 42,
+      "battle": 44,
+      "camp": 14
+    },
+    "battleWeightBonusPerStep": 5,
+    "retreatHpPenaltyPct": 0.12
+  },
+  "zones": [
+    {
+      "id": "zone_1",
+      "index": 1,
+      "name": "浅层废墟",
+      "subtitle": "深度 1~2 · 荒原表层",
+      "icon": "🏚",
+      "unlockTechId": null,
+      "recommendedLabel": "建议：合成铁剑 + 生命药水（60 HP 谨慎推进）",
+      "hpScale": 0.72,
+      "dmgScale": 0.8,
+      "stepsPerDepth": 3,
+      "maxDepth": 2,
+      "encounterIds": [
+        "flower-fairy",
+        "goblin-slime",
+        "tentacle-monster",
+        "giant-bat-scorpion-walking-mushroom"
+      ],
+      "bossEncounterId": null,
+      "materialWeights": {
+        "mat_wood": 22,
+        "mat_stone": 18,
+        "mat_iron": 20,
+        "mat_water": 16,
+        "mat_herb": 16,
+        "mat_cloth": 16,
+        "mat_ember": 3,
+        "mat_crystal": 2
+      },
+      "scavengeMatCount": [
+        3,
+        4
+      ],
+      "battleMatCount": [
+        3,
+        4
+      ],
+      "rarityBonus": {
+        "common": 0,
+        "rare": 0,
+        "epic": 0
+      },
+      "directGearChance": 0.08,
+      "encounters": [
+        {
+          "id": "flower-fairy",
+          "name": "花妖",
+          "category": "normal",
+          "floorRange": [
+            1,
+            2
+          ],
+          "enemies": [
+            {
+              "name": "花妖",
+              "image": "花妖",
+              "maxHp": 32,
+              "damage": 3,
+              "dodge": 15,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "corrosive_pollen",
+                  "name": "腐蚀花粉",
+                  "cost": 1,
+                  "description": "施加给玩家${3}层![腐蚀]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "corrosion",
+                      "statusStacks": 3
+                    }
+                  ]
+                },
+                {
+                  "id": "toxic_spore",
+                  "name": "毒孢子",
+                  "cost": 1,
+                  "description": "施加给玩家${2}层![中毒]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "poison",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "花妖",
+              "image": "花妖",
+              "maxHp": 32,
+              "damage": 3,
+              "dodge": 15,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "corrosive_pollen",
+                  "name": "腐蚀花粉",
+                  "cost": 1,
+                  "description": "施加给玩家${3}层![腐蚀]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "corrosion",
+                      "statusStacks": 3
+                    }
+                  ]
+                },
+                {
+                  "id": "toxic_spore",
+                  "name": "毒孢子",
+                  "cost": 1,
+                  "description": "施加给玩家${2}层![中毒]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "poison",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "goblin-slime",
+          "name": "哥布林-史莱姆",
+          "category": "normal",
+          "floorRange": [
+            1,
+            2
+          ],
+          "enemies": [
+            {
+              "name": "哥布林",
+              "image": "哥布林",
+              "maxHp": 40,
+              "damage": 5,
+              "dodge": 10,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "goblin-slime_armor_on_start_0",
+                  "type": "armor_on_start",
+                  "name": "强壮",
+                  "value": 10,
+                  "description": "战斗开始时：获得#{10}点![护甲]。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "史莱姆",
+              "image": "史莱姆",
+              "maxHp": 30,
+              "damage": 3,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "goblin-slime_melee_resistance_0",
+                  "type": "melee_resistance",
+                  "name": "柔软体质",
+                  "value": 20,
+                  "description": "受到$[近战]攻击伤害减少${20%}。"
+                }
+              ],
+              "skills": []
+            }
+          ]
+        },
+        {
+          "id": "tentacle-monster",
+          "name": "触手怪",
+          "category": "normal",
+          "floorRange": [
+            1,
+            2
+          ],
+          "enemies": [
+            {
+              "name": "触手怪",
+              "image": "触手怪",
+              "maxHp": 70,
+              "damage": 8,
+              "dodge": 5,
+              "cooldown": 3,
+              "size": 200,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "trigger_lock",
+                  "name": "缠绕封锁",
+                  "cost": 1,
+                  "description": "施加给玩家${1}层![触发封锁]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "trigger_block",
+                      "statusStacks": 1
+                    }
+                  ]
+                },
+                {
+                  "id": "purify_player",
+                  "name": "侵蚀净化",
+                  "cost": 1,
+                  "description": "移除玩家全部正面状态。",
+                  "effects": [
+                    {
+                      "type": "purify_player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "giant-bat-scorpion-walking-mushroom",
+          "name": "大蝙蝠-巨蝎-走路菇",
+          "category": "normal",
+          "floorRange": [
+            1,
+            2
+          ],
+          "enemies": [
+            {
+              "name": "大蝙蝠",
+              "image": "大蝙蝠",
+              "maxHp": 30,
+              "damage": 4,
+              "dodge": 25,
+              "cooldown": 2,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "giant-bat-scorpion-walking-mushroom_ranged_resistance_0",
+                  "type": "ranged_resistance",
+                  "name": "飞行",
+                  "value": 20,
+                  "description": "受到$[远程]攻击伤害减少${20%}。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "巨蝎",
+              "image": "巨蝎",
+              "maxHp": 35,
+              "damage": 5,
+              "dodge": 0,
+              "cooldown": 3.5,
+              "size": 140,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "venom_sting",
+                  "name": "毒刺",
+                  "cost": 1,
+                  "description": "施加给玩家%{4}层![中毒]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "poison",
+                      "statusStacks": 4
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "走路菇",
+              "image": "走路菇",
+              "maxHp": 25,
+              "damage": 2,
+              "dodge": 10,
+              "cooldown": 2.5,
+              "size": 120,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "giant-bat-scorpion-walking-mushroom_poison_resistance_0",
+                  "type": "poison_resistance",
+                  "name": "菌类体质",
+                  "value": 50,
+                  "description": "受到$[毒]伤害减少${50%}。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "spore_cloud",
+                  "name": "孢子释放",
+                  "cost": 1,
+                  "description": "施加给玩家%{3}层![禁疗]和#{1}层![霜冻]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "no_heal",
+                      "statusStacks": 3
+                    },
+                    {
+                      "type": "apply_status",
+                      "statusType": "frost",
+                      "statusStacks": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bossEncounter": null
+    },
+    {
+      "id": "zone_2",
+      "index": 2,
+      "name": "矿坑回廊",
+      "subtitle": "深度 3~4 · 炽热矿脉",
+      "icon": "⛏",
+      "unlockTechId": "arcane_1",
+      "recommendedLabel": "建议：HP ≥ 78 · 6+ 格包裹 · 双武器或攻防联动",
+      "hpScale": 0.88,
+      "dmgScale": 0.92,
+      "stepsPerDepth": 3,
+      "maxDepth": 4,
+      "encounterIds": [
+        "porcupine",
+        "troll",
+        "troglodyte",
+        "animated-armor"
+      ],
+      "bossEncounterId": null,
+      "materialWeights": {
+        "mat_wood": 10,
+        "mat_stone": 16,
+        "mat_iron": 22,
+        "mat_water": 12,
+        "mat_herb": 12,
+        "mat_cloth": 16,
+        "mat_ember": 16,
+        "mat_crystal": 10
+      },
+      "scavengeMatCount": [
+        4,
+        5
+      ],
+      "battleMatCount": [
+        4,
+        5
+      ],
+      "rarityBonus": {
+        "common": -10,
+        "rare": 10,
+        "epic": 2
+      },
+      "directGearChance": 0.14,
+      "encounters": [
+        {
+          "id": "porcupine",
+          "name": "豪猪",
+          "category": "normal",
+          "floorRange": [
+            3,
+            4
+          ],
+          "enemies": [
+            {
+              "name": "豪猪",
+              "image": "豪猪",
+              "maxHp": 35,
+              "damage": 3,
+              "dodge": 5,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "porcupine_thorns_on_start_0",
+                  "type": "thorns_on_start",
+                  "name": "尖刺外壳",
+                  "value": 2,
+                  "description": "战斗开始时：获得${2}层![荆棘]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "grow_thorns",
+                  "name": "竖刺",
+                  "cost": 1,
+                  "description": "增加${1}层![荆棘]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "thorns",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "豪猪",
+              "image": "豪猪",
+              "maxHp": 35,
+              "damage": 3,
+              "dodge": 5,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "porcupine_thorns_on_start_0",
+                  "type": "thorns_on_start",
+                  "name": "尖刺外壳",
+                  "value": 2,
+                  "description": "战斗开始时：获得${2}层![荆棘]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "grow_thorns",
+                  "name": "竖刺",
+                  "cost": 1,
+                  "description": "增加${1}层![荆棘]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "thorns",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "豪猪",
+              "image": "豪猪",
+              "maxHp": 35,
+              "damage": 3,
+              "dodge": 5,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "porcupine_thorns_on_start_0",
+                  "type": "thorns_on_start",
+                  "name": "尖刺外壳",
+                  "value": 2,
+                  "description": "战斗开始时：获得${2}层![荆棘]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "grow_thorns",
+                  "name": "竖刺",
+                  "cost": 1,
+                  "description": "增加${1}层![荆棘]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "thorns",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "troll",
+          "name": "巨怪",
+          "category": "normal",
+          "floorRange": [
+            3,
+            4
+          ],
+          "enemies": [
+            {
+              "name": "巨怪",
+              "image": "巨怪",
+              "maxHp": 120,
+              "damage": 12,
+              "dodge": 0,
+              "cooldown": 3,
+              "size": 220,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "troll_physical_resistance_0",
+                  "type": "physical_resistance",
+                  "name": "厚实表皮",
+                  "value": 20,
+                  "description": "受到$[近战]和$[远程]攻击伤害减少${20%}。"
+                }
+              ],
+              "skills": []
+            }
+          ]
+        },
+        {
+          "id": "troglodyte",
+          "name": "穴蜥人",
+          "category": "normal",
+          "floorRange": [
+            3,
+            4
+          ],
+          "enemies": [
+            {
+              "name": "穴蜥人",
+              "image": "穴蜥人",
+              "maxHp": 70,
+              "damage": 6,
+              "dodge": 0,
+              "cooldown": 2.6,
+              "size": 240,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "lizard_weak_spit",
+                  "name": "虚弱毒液",
+                  "cost": 1,
+                  "description": "对玩家施加${1}层![虚弱]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "weak",
+                      "statusStacks": 1,
+                      "target": "player"
+                    }
+                  ]
+                },
+                {
+                  "id": "lizard_war_cry",
+                  "name": "蜥人战吼",
+                  "cost": 1,
+                  "description": "自身获得${2}层![强力]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "strength",
+                      "statusStacks": 2,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "穴蜥人",
+              "image": "穴蜥人",
+              "maxHp": 70,
+              "damage": 6,
+              "dodge": 0,
+              "cooldown": 2.6,
+              "size": 240,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "lizard_weak_spit",
+                  "name": "虚弱毒液",
+                  "cost": 1,
+                  "description": "对玩家施加${1}层![虚弱]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "weak",
+                      "statusStacks": 1,
+                      "target": "player"
+                    }
+                  ]
+                },
+                {
+                  "id": "lizard_war_cry",
+                  "name": "蜥人战吼",
+                  "cost": 1,
+                  "description": "自身获得${2}层![强力]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "strength",
+                      "statusStacks": 2,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "animated-armor",
+          "name": "活体铠甲",
+          "category": "normal",
+          "floorRange": [
+            3,
+            4
+          ],
+          "enemies": [
+            {
+              "name": "活体铠甲",
+              "image": "活体铠甲",
+              "maxHp": 50,
+              "damage": 4,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 200,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "animated-armor_armor_on_start_0",
+                  "type": "armor_on_start",
+                  "name": "铁甲",
+                  "value": 10,
+                  "description": "战斗开始时：获得#{10}点![护甲]。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "活体铠甲",
+              "image": "活体铠甲",
+              "maxHp": 50,
+              "damage": 4,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 200,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "animated-armor_armor_on_start_0",
+                  "type": "armor_on_start",
+                  "name": "铁甲",
+                  "value": 10,
+                  "description": "战斗开始时：获得#{10}点![护甲]。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "活体铠甲",
+              "image": "活体铠甲",
+              "maxHp": 50,
+              "damage": 4,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 200,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "animated-armor_armor_on_start_0",
+                  "type": "armor_on_start",
+                  "name": "铁甲",
+                  "value": 10,
+                  "description": "战斗开始时：获得#{10}点![护甲]。"
+                }
+              ],
+              "skills": []
+            }
+          ]
+        }
+      ],
+      "bossEncounter": null
+    },
+    {
+      "id": "zone_3",
+      "index": 3,
+      "name": "魔晶深窟",
+      "subtitle": "深度 5~6 · 晶簇精英区",
+      "icon": "💎",
+      "unlockTechId": "arcane_2",
+      "recommendedLabel": "建议：HP ≥ 98 · 10+ 格包裹 · 进阶武器与遗物",
+      "hpScale": 0.96,
+      "dmgScale": 1,
+      "stepsPerDepth": 3,
+      "maxDepth": 6,
+      "encounterIds": [
+        "magma-elemental",
+        "shark-lizard",
+        "dwarf-shaman-ettin",
+        "plague-rat-curse-toad"
+      ],
+      "bossEncounterId": "orc-warrior-knight-mage",
+      "materialWeights": {
+        "mat_wood": 6,
+        "mat_stone": 10,
+        "mat_iron": 16,
+        "mat_water": 12,
+        "mat_herb": 12,
+        "mat_cloth": 12,
+        "mat_ember": 20,
+        "mat_crystal": 24
+      },
+      "scavengeMatCount": [
+        4,
+        6
+      ],
+      "battleMatCount": [
+        5,
+        6
+      ],
+      "rarityBonus": {
+        "common": -18,
+        "rare": 14,
+        "epic": 8
+      },
+      "directGearChance": 0.2,
+      "encounters": [
+        {
+          "id": "magma-elemental",
+          "name": "岩浆怪",
+          "category": "elite",
+          "floorRange": [
+            5,
+            5
+          ],
+          "enemies": [
+            {
+              "name": "岩浆怪",
+              "image": "岩浆怪",
+              "maxHp": 180,
+              "damage": 10,
+              "dodge": 0,
+              "cooldown": 3,
+              "size": 220,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "magma-elemental_apply_player_status_on_ball_lap_0",
+                  "type": "apply_player_status_on_ball_lap",
+                  "name": "熔岩灼体",
+                  "value": 2,
+                  "statusType": "burn",
+                  "statusStacks": 2,
+                  "description": "触发球转满一圈时：施加给玩家${2}层![灼烧]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "magma_blast",
+                  "name": "熔岩喷射",
+                  "cost": 2,
+                  "description": "造成${10}点伤害并施加${2}层![灼烧]。",
+                  "effects": [
+                    {
+                      "type": "damage",
+                      "value": 10
+                    },
+                    {
+                      "type": "apply_status",
+                      "statusType": "burn",
+                      "statusStacks": 2
+                    }
+                  ]
+                },
+                {
+                  "id": "magma_armor",
+                  "name": "熔岩护甲",
+                  "cost": 1,
+                  "description": "获得${20}层![护甲]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "armor",
+                      "statusStacks": 20,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shark-lizard",
+          "name": "鲨蜥兽",
+          "category": "elite",
+          "floorRange": [
+            5,
+            5
+          ],
+          "enemies": [
+            {
+              "name": "鲨蜥兽",
+              "image": "鲨蜥兽",
+              "maxHp": 200,
+              "damage": 8,
+              "dodge": 15,
+              "cooldown": 3,
+              "size": 280,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3.3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "shark-lizard_physical_resistance_0",
+                  "type": "physical_resistance",
+                  "name": "硬鳞甲",
+                  "value": 10,
+                  "description": "受到物理伤害减少%{10%}。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "scale_guard",
+                  "name": "瞬鳞护体",
+                  "cost": 2,
+                  "description": "获得!{1}秒![无敌]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "invincible",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                },
+                {
+                  "id": "frenzied_bite",
+                  "name": "狂乱撕咬",
+                  "cost": 2,
+                  "description": "造成${12}点伤害并施加${2}层![混乱]。",
+                  "effects": [
+                    {
+                      "type": "damage",
+                      "value": 12,
+                      "target": "player"
+                    },
+                    {
+                      "type": "apply_status",
+                      "statusType": "confusion",
+                      "statusStacks": 2,
+                      "target": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dwarf-shaman-ettin",
+          "name": "矮人萨满-双头食人魔",
+          "category": "elite",
+          "floorRange": [
+            5,
+            5
+          ],
+          "enemies": [
+            {
+              "name": "矮人萨满",
+              "image": "矮人萨满",
+              "maxHp": 40,
+              "damage": 5,
+              "dodge": 10,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 1,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "shaman_heal",
+                  "name": "治愈之光",
+                  "cost": 1,
+                  "description": "恢复血量最低的友方10点生命值。",
+                  "effects": [
+                    {
+                      "type": "heal_flat",
+                      "value": 10,
+                      "target": "ally_lowest_hp"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "双头食人魔",
+              "image": "双头食人魔",
+              "maxHp": 120,
+              "damage": 10,
+              "dodge": 0,
+              "cooldown": 3,
+              "size": 230,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": []
+            },
+            {
+              "name": "矮人萨满",
+              "image": "矮人萨满",
+              "maxHp": 40,
+              "damage": 5,
+              "dodge": 10,
+              "cooldown": 2.5,
+              "size": 160,
+              "initialSkillPoints": 1,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "shaman_heal",
+                  "name": "治愈之光",
+                  "cost": 1,
+                  "description": "恢复血量最低的友方10点生命值。",
+                  "effects": [
+                    {
+                      "type": "heal_flat",
+                      "value": 10,
+                      "target": "ally_lowest_hp"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "plague-rat-curse-toad",
+          "name": "疫鼠-恶咒蛙",
+          "category": "normal",
+          "floorRange": [
+            6,
+            7
+          ],
+          "enemies": [
+            {
+              "name": "疫鼠",
+              "image": "疫鼠",
+              "maxHp": 80,
+              "damage": 5,
+              "dodge": 20,
+              "cooldown": 2,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "plague-rat-curse-toad_apply_player_status_on_death_0",
+                  "type": "apply_player_status_on_death",
+                  "name": "瘟疫爆发",
+                  "value": 1,
+                  "statusType": "poison",
+                  "statusStacks": 3,
+                  "description": "死亡时：施加给玩家${3}层![中毒]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "plague_bite",
+                  "name": "疫咬",
+                  "cost": 1,
+                  "description": "施加给玩家${2}层![中毒]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "poison",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "恶咒蛙",
+              "image": "恶咒蛙",
+              "maxHp": 100,
+              "damage": 8,
+              "dodge": 5,
+              "cooldown": 3,
+              "size": 180,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "random_curse",
+                  "name": "混沌诅咒",
+                  "cost": 1,
+                  "description": "施加${4}层随机负面状态。",
+                  "effects": [
+                    {
+                      "type": "apply_random_negative_status",
+                      "statusStacks": 4
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "疫鼠",
+              "image": "疫鼠",
+              "maxHp": 80,
+              "damage": 5,
+              "dodge": 20,
+              "cooldown": 2,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "plague-rat-curse-toad_apply_player_status_on_death_0",
+                  "type": "apply_player_status_on_death",
+                  "name": "瘟疫爆发",
+                  "value": 1,
+                  "statusType": "poison",
+                  "statusStacks": 3,
+                  "description": "死亡时：施加给玩家${3}层![中毒]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "plague_bite",
+                  "name": "疫咬",
+                  "cost": 1,
+                  "description": "施加给玩家${2}层![中毒]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "poison",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bossEncounter": {
+        "id": "orc-warrior-knight-mage",
+        "name": "兽人战士-兽人骑士-兽人法师",
+        "category": "normal",
+        "floorRange": [
+          6,
+          7
+        ],
+        "enemies": [
+          {
+            "name": "兽人战士",
+            "image": "兽人战士",
+            "maxHp": 80,
+            "damage": 7,
+            "dodge": 5,
+            "cooldown": 4,
+            "size": 180,
+            "initialSkillPoints": 0,
+            "skillCooldown": 3,
+            "initialStatuses": [],
+            "affixes": [
+              {
+                "id": "orc-warrior-knight-mage_armor_on_start_0",
+                "type": "armor_on_start",
+                "name": "战吼",
+                "value": 30,
+                "description": "战斗开始时：获得#{30}点![护甲]。"
+              }
+            ],
+            "skills": []
+          },
+          {
+            "name": "兽人骑士",
+            "image": "兽人骑士",
+            "maxHp": 150,
+            "damage": 10,
+            "dodge": 10,
+            "cooldown": 3.5,
+            "size": 230,
+            "initialSkillPoints": 0,
+            "skillCooldown": 2,
+            "initialStatuses": [],
+            "affixes": [
+              {
+                "id": "orc-warrior-knight-mage_melee_resistance_0",
+                "type": "melee_resistance",
+                "name": "重甲",
+                "value": 25,
+                "description": "受到$[近战]攻击伤害减少${25%}。"
+              }
+            ],
+            "skills": [
+              {
+                "id": "furious_charge",
+                "name": "狂暴冲锋",
+                "cost": 2,
+                "description": "自身获得${3}层![狂暴]。",
+                "effects": [
+                  {
+                    "type": "apply_status",
+                    "statusType": "berserk",
+                    "statusStacks": 3,
+                    "target": "self"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "兽人法师",
+            "image": "兽人法师",
+            "maxHp": 50,
+            "damage": 5,
+            "dodge": 15,
+            "cooldown": 2.5,
+            "size": 180,
+            "initialSkillPoints": 0,
+            "skillCooldown": 2.5,
+            "initialStatuses": [],
+            "affixes": [
+              {
+                "id": "orc-warrior-knight-mage_ranged_resistance_0",
+                "type": "ranged_resistance",
+                "name": "法力护盾",
+                "value": 30,
+                "description": "受到$[远程]攻击伤害减少${30%}。"
+              }
+            ],
+            "skills": [
+              {
+                "id": "orc_mage_fireball",
+                "name": "火球术",
+                "cost": 1,
+                "description": "对玩家造成![15]点伤害并施加${2}层![灼烧]。",
+                "effects": [
+                  {
+                    "type": "damage",
+                    "value": 15,
+                    "target": "player"
+                  },
+                  {
+                    "type": "apply_status",
+                    "statusType": "burn",
+                    "statusStacks": 2,
+                    "target": "player"
+                  }
+                ]
+              },
+              {
+                "id": "orc_mage_heal",
+                "name": "战地治愈",
+                "cost": 2,
+                "description": "恢复血量最低的友方!{15}点生命值。",
+                "effects": [
+                  {
+                    "type": "heal_flat",
+                    "value": 15,
+                    "target": "ally_lowest_hp"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "zone_4",
+      "index": 4,
+      "name": "王殿深渊",
+      "subtitle": "深度 7~8 · 史莱姆王巢穴",
+      "icon": "👑",
+      "unlockTechId": "arcane_3",
+      "recommendedLabel": "建议：满级三阶科技 · 120 HP · 完整史诗构筑",
+      "hpScale": 1,
+      "dmgScale": 1.05,
+      "stepsPerDepth": 3,
+      "maxDepth": 8,
+      "encounterIds": [
+        "flying-snake",
+        "axe-beak",
+        "flowing-ooze",
+        "carrion-raven"
+      ],
+      "bossEncounterId": "slime-king",
+      "materialWeights": {
+        "mat_wood": 5,
+        "mat_stone": 8,
+        "mat_iron": 14,
+        "mat_water": 10,
+        "mat_herb": 10,
+        "mat_cloth": 10,
+        "mat_ember": 24,
+        "mat_crystal": 30
+      },
+      "scavengeMatCount": [
+        5,
+        7
+      ],
+      "battleMatCount": [
+        6,
+        7
+      ],
+      "rarityBonus": {
+        "common": -24,
+        "rare": 16,
+        "epic": 16
+      },
+      "directGearChance": 0.28,
+      "encounters": [
+        {
+          "id": "flying-snake",
+          "name": "飞蛇",
+          "category": "normal",
+          "floorRange": [
+            6,
+            7
+          ],
+          "enemies": [
+            {
+              "name": "飞蛇",
+              "image": "飞蛇",
+              "maxHp": 100,
+              "damage": 6,
+              "dodge": 20,
+              "cooldown": 2.4,
+              "size": 180,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "flying-snake_ranged_dodge_boost_0",
+                  "type": "ranged_dodge_boost",
+                  "name": "风蛇身法",
+                  "value": 40,
+                  "description": "来自$[远程]攻击的闪避率提升至${40%}。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "飞蛇",
+              "image": "飞蛇",
+              "maxHp": 100,
+              "damage": 6,
+              "dodge": 20,
+              "cooldown": 2.4,
+              "size": 180,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "flying-snake_ranged_dodge_boost_0",
+                  "type": "ranged_dodge_boost",
+                  "name": "风蛇身法",
+                  "value": 40,
+                  "description": "来自$[远程]攻击的闪避率提升至${40%}。"
+                }
+              ],
+              "skills": []
+            },
+            {
+              "name": "飞蛇",
+              "image": "飞蛇",
+              "maxHp": 100,
+              "damage": 6,
+              "dodge": 20,
+              "cooldown": 2.4,
+              "size": 180,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "flying-snake_ranged_dodge_boost_0",
+                  "type": "ranged_dodge_boost",
+                  "name": "风蛇身法",
+                  "value": 40,
+                  "description": "来自$[远程]攻击的闪避率提升至${40%}。"
+                }
+              ],
+              "skills": []
+            }
+          ]
+        },
+        {
+          "id": "axe-beak",
+          "name": "巨斧嘴鸟",
+          "category": "normal",
+          "floorRange": [
+            6,
+            7
+          ],
+          "enemies": [
+            {
+              "name": "巨斧嘴鸟",
+              "image": "巨斧嘴鸟",
+              "maxHp": 300,
+              "damage": 20,
+              "dodge": 5,
+              "cooldown": 3.5,
+              "size": 220,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": []
+            }
+          ]
+        },
+        {
+          "id": "flowing-ooze",
+          "name": "流动泥怪",
+          "category": "normal",
+          "floorRange": [
+            8,
+            9
+          ],
+          "enemies": [
+            {
+              "name": "流动泥怪",
+              "image": "流动泥怪",
+              "maxHp": 180,
+              "damage": 10,
+              "dodge": 0,
+              "cooldown": 3,
+              "size": 220,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "flowing-ooze_regeneration_0",
+                  "type": "regeneration",
+                  "name": "腐殖再生",
+                  "value": 3,
+                  "description": "每秒恢复${3%}最大生命值。"
+                },
+                {
+                  "id": "flowing-ooze_thorns_on_start_0",
+                  "type": "thorns_on_start",
+                  "name": "荆棘外壳",
+                  "value": 5,
+                  "description": "战斗开始时：获得${5}层![荆棘]。"
+                },
+                {
+                  "id": "flowing-ooze_stun_immunity_0",
+                  "type": "stun_immunity",
+                  "name": "泥浆体质",
+                  "value": 0,
+                  "description": "免疫![眩晕]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "bramble_growth",
+                  "name": "棘蔓丛生",
+                  "cost": 1,
+                  "description": "自身![荆棘]${+1}层。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "thorns",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "流动泥怪",
+              "image": "流动泥怪",
+              "maxHp": 180,
+              "damage": 10,
+              "dodge": 0,
+              "cooldown": 3.2,
+              "size": 220,
+              "initialSkillPoints": 0,
+              "skillCooldown": 3,
+              "initialStatuses": [],
+              "affixes": [
+                {
+                  "id": "flowing-ooze_regeneration_1",
+                  "type": "regeneration",
+                  "name": "腐殖再生",
+                  "value": 3,
+                  "description": "每秒恢复${3%}最大生命值。"
+                },
+                {
+                  "id": "flowing-ooze_thorns_on_start_1",
+                  "type": "thorns_on_start",
+                  "name": "荆棘外壳",
+                  "value": 5,
+                  "description": "战斗开始时：获得${5}层![荆棘]。"
+                },
+                {
+                  "id": "flowing-ooze_stun_immunity_1",
+                  "type": "stun_immunity",
+                  "name": "泥浆体质",
+                  "value": 0,
+                  "description": "免疫![眩晕]。"
+                }
+              ],
+              "skills": [
+                {
+                  "id": "bramble_growth",
+                  "name": "棘蔓丛生",
+                  "cost": 1,
+                  "description": "自身![荆棘]${+1}层。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "thorns",
+                      "statusStacks": 1,
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "carrion-raven",
+          "name": "食尸渡鸦",
+          "category": "normal",
+          "floorRange": [
+            8,
+            9
+          ],
+          "enemies": [
+            {
+              "name": "食尸渡鸦",
+              "image": "食尸渡鸦",
+              "maxHp": 120,
+              "damage": 8,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "chaos_peck",
+                  "name": "混乱啄击",
+                  "cost": 2,
+                  "description": "施加给玩家${2}层![混乱]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "confusion",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "食尸渡鸦",
+              "image": "食尸渡鸦",
+              "maxHp": 120,
+              "damage": 8,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "chaos_peck",
+                  "name": "混乱啄击",
+                  "cost": 2,
+                  "description": "施加给玩家${2}层![混乱]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "confusion",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "食尸渡鸦",
+              "image": "食尸渡鸦",
+              "maxHp": 120,
+              "damage": 8,
+              "dodge": 10,
+              "cooldown": 3,
+              "size": 160,
+              "initialSkillPoints": 0,
+              "skillCooldown": 2.5,
+              "initialStatuses": [],
+              "affixes": [],
+              "skills": [
+                {
+                  "id": "chaos_peck",
+                  "name": "混乱啄击",
+                  "cost": 2,
+                  "description": "施加给玩家${2}层![混乱]。",
+                  "effects": [
+                    {
+                      "type": "apply_status",
+                      "statusType": "confusion",
+                      "statusStacks": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bossEncounter": {
+        "id": "slime-king",
+        "name": "史莱姆王",
+        "category": "boss",
+        "floorRange": [
+          10,
+          10
+        ],
+        "enemies": [
+          {
+            "name": "史莱姆王",
+            "image": "史莱姆王",
+            "maxHp": 500,
+            "damage": 20,
+            "dodge": 0,
+            "cooldown": 3,
+            "size": 240,
+            "initialSkillPoints": 1,
+            "skillCooldown": 3,
+            "initialStatuses": [],
+            "affixes": [
+              {
+                "id": "slime-king_split_on_death_1",
+                "type": "split_on_death",
+                "name": "王之分裂",
+                "value": 1,
+                "description": "死亡时：分裂为${2}个中史莱姆。",
+                "splitCount": 2,
+                "splitEnemy": {
+                  "name": "中史莱姆",
+                  "image": "中史莱姆",
+                  "maxHp": 200,
+                  "damage": 8,
+                  "dodge": 0,
+                  "cooldown": 2.8,
+                  "size": 180,
+                  "initialSkillPoints": 0,
+                  "skillCooldown": 3,
+                  "initialStatuses": [],
+                  "affixes": [
+                    {
+                      "id": "slime-king_split_on_death_0",
+                      "type": "split_on_death",
+                      "name": "分裂",
+                      "value": 1,
+                      "description": "死亡时：分裂为${2}个小史莱姆。",
+                      "splitCount": 2,
+                      "splitEnemy": {
+                        "name": "小史莱姆",
+                        "image": "小史莱姆",
+                        "maxHp": 100,
+                        "damage": 5,
+                        "dodge": 0,
+                        "cooldown": 3,
+                        "size": 140,
+                        "initialSkillPoints": 0,
+                        "skillCooldown": 3,
+                        "initialStatuses": [],
+                        "affixes": [
+                          {
+                            "id": "slime-king_heal_allies_on_death_0",
+                            "type": "heal_allies_on_death",
+                            "name": "团结",
+                            "value": 1,
+                            "description": "死亡时：所有存活的史莱姆回满血。"
+                          }
+                        ],
+                        "skills": [
+                          {
+                            "id": "corrode_weapon",
+                            "name": "腐蚀武器",
+                            "cost": 1,
+                            "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
+                            "effects": [
+                              {
+                                "type": "corrode_weapon",
+                                "duration": 10
+                              }
+                            ]
+                          },
+                          {
+                            "id": "slime_slow",
+                            "name": "黏液减速",
+                            "cost": 1,
+                            "description": "施加!{3}层![冰霜]，降低触发球速度。",
+                            "effects": [
+                              {
+                                "type": "apply_status",
+                                "statusType": "frost",
+                                "statusStacks": 3,
+                                "target": "player"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "slime-king_heal_allies_on_death_1",
+                      "type": "heal_allies_on_death",
+                      "name": "团结",
+                      "value": 1,
+                      "description": "死亡时：所有存活的史莱姆回满血。"
+                    }
+                  ],
+                  "skills": [
+                    {
+                      "id": "corrode_weapon",
+                      "name": "腐蚀武器",
+                      "cost": 1,
+                      "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
+                      "effects": [
+                        {
+                          "type": "corrode_weapon",
+                          "duration": 10
+                        }
+                      ]
+                    },
+                    {
+                      "id": "slime_slow",
+                      "name": "黏液减速",
+                      "cost": 1,
+                      "description": "施加!{3}层![冰霜]，降低触发球速度。",
+                      "effects": [
+                        {
+                          "type": "apply_status",
+                          "statusType": "frost",
+                          "statusStacks": 3,
+                          "target": "player"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "skills": [
+              {
+                "id": "corrode_weapon",
+                "name": "腐蚀武器",
+                "cost": 1,
+                "description": "腐蚀一件随机武器，命中率降低${30%}，持续${10}秒。",
+                "effects": [
+                  {
+                    "type": "corrode_weapon",
+                    "duration": 10
+                  }
+                ]
+              },
+              {
+                "id": "slime_slow",
+                "name": "黏液减速",
+                "cost": 1,
+                "description": "施加!{3}层![冰霜]，降低触发球速度。",
+                "effects": [
+                  {
+                    "type": "apply_status",
+                    "statusType": "frost",
+                    "statusStacks": 3,
+                    "target": "player"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "assetManifest": {
+    "items": {
+      "iron_sword": "../original_restore/./assets_local/items/iron_sword.png",
+      "despair_blade": "../original_restore/./assets_local/items/despair_blade.png",
+      "stone": "../original_restore/./assets_local/items/stone.png",
+      "throwing_dart": "../original_restore/./assets_local/items/throwing_dart.png",
+      "spear": "../original_restore/./assets_local/items/spear.png",
+      "torch": "../original_restore/./assets_local/items/torch.png",
+      "poison_fang": "../original_restore/./assets_local/items/poison_fang.png",
+      "magic_crystal_core": "../original_restore/./assets_local/items/magic_crystal_core.png",
+      "buckler": "../original_restore/./assets_local/items/buckler.png",
+      "plate_armor": "../original_restore/./assets_local/items/plate_armor.png",
+      "leather_boots": "../original_restore/./assets_local/items/leather_boots.png",
+      "stamina_gloves": "../original_restore/./assets_local/items/stamina_gloves.png",
+      "shoulder_guard": "../original_restore/./assets_local/items/shoulder_guard.png",
+      "pocket_bag": "../original_restore/./assets_local/items/pocket_bag.png",
+      "leather_bag": "../original_restore/./assets_local/items/leather_bag.png",
+      "health_potion_small": "../original_restore/./assets_local/items/health_potion_small.png",
+      "stamina_potion": "../original_restore/./assets_local/items/stamina_potion.png",
+      "moss_remedy": "../original_restore/./assets_local/items/moss_remedy.png",
+      "apple": "../original_restore/./assets_local/items/apple.png",
+      "poison_potion": "../original_restore/./assets_local/items/poison_potion.png",
+      "whetstone": "../original_restore/./assets_local/items/whetstone.png",
+      "healing_stone": "../original_restore/./assets_local/items/healing_stone.png",
+      "four_leaf_clover": "../original_restore/./assets_local/items/four_leaf_clover.png",
+      "strength_emblem": "../original_restore/./assets_local/items/strength_emblem.png",
+      "frost_emblem": "../original_restore/./assets_local/items/frost_emblem.png",
+      "wind_crystal": "../original_restore/./assets_local/items/wind_crystal.png",
+      "magic_emblem": "../original_restore/./assets_local/items/magic_emblem.png",
+      "lightning_ball": "../original_restore/./assets_local/items/lightning_ball.png",
+      "dragon_fang": "../original_restore/./assets_local/items/dragon_fang.png",
+      "rough_battle_banner": "../original_restore/./assets_local/items/rough_battle_banner.png",
+      "loop_guard_plate": "../original_restore/./assets_local/items/loop_guard_plate.png",
+      "thornblood_totem": "../original_restore/./assets_local/items/thornblood_totem.png",
+      "dual_blade": "../original_restore/./assets_local/items/dual_blade.png",
+      "heavy_greatsword": "../original_restore/./assets_local/items/heavy_greatsword.png",
+      "flame_sword": "../original_restore/./assets_local/items/flame_sword.png",
+      "frost_blade": "../original_restore/./assets_local/items/frost_blade.png",
+      "lancet": "../original_restore/./assets_local/items/lancet.png",
+      "poison_dart": "../original_restore/./assets_local/items/poison_dart.png",
+      "flame_dart": "../original_restore/./assets_local/items/flame_dart.png",
+      "dragon_lance": "../original_restore/./assets_local/items/dragon_lance.png",
+      "magic_lance": "../original_restore/./assets_local/items/magic_lance.png",
+      "gale_gloves": "../original_restore/./assets_local/items/gale_gloves.png",
+      "swift_boots": "../original_restore/./assets_local/items/swift_boots.png",
+      "arcane_barrier": "../original_restore/./assets_local/items/arcane_barrier.png",
+      "ice_crystal_shield": "../original_restore/./assets_local/items/ice_crystal_shield.png",
+      "fanny_pack": "../original_restore/./assets_local/items/fanny_pack.png",
+      "travel_bag": "../original_restore/./assets_local/items/travel_bag.png",
+      "hunter_pack": "../original_restore/./assets_local/items/hunter_pack.png",
+      "starter_bag": "../original_restore/./assets_local/items/starter_bag.png",
+      "advanced_health_potion": "../original_restore/./assets_local/items/advanced_health_potion.png",
+      "embers": "../original_restore/./assets_local/items/embers.png",
+      "blood_stone": "../original_restore/./assets_local/items/blood_stone.png",
+      "vitality_charm": "../original_restore/./assets_local/items/vitality_charm.png",
+      "frenzy_loop_sigil": "../original_restore/./assets_local/items/frenzy_loop_sigil.png",
+      "poison_chalice": "../original_restore/./assets_local/items/poison_chalice.png",
+      "blood_sword": "../original_restore/./assets_local/items/blood_sword.png",
+      "lightning_spear": "../original_restore/./assets_local/items/lightning_spear.png",
+      "fruit_knife": "../original_restore/./assets_local/items/fruit_knife.png",
+      "venomous_armor": "../original_restore/./assets_local/items/venomous_armor.png",
+      "frost_armor": "../original_restore/./assets_local/items/frost_armor.png",
+      "ironwall_boots": "../original_restore/./assets_local/items/ironwall_boots.png",
+      "vampiric_gloves": "../original_restore/./assets_local/items/vampiric_gloves.png",
+      "void_interlayer": "../original_restore/./assets_local/items/void_interlayer.png",
+      "premium_health_potion": "../original_restore/./assets_local/items/premium_health_potion.png",
+      "healing_whetstone": "../original_restore/./assets_local/items/healing_whetstone.png",
+      "swift_loop_sigil": "../original_restore/./assets_local/items/swift_loop_sigil.png",
+      "blood_orb": "../original_restore/./assets_local/items/blood_orb.png"
+    },
+    "monsters": {
+      "花妖": "../original_restore/./assets_local/monsters/花妖.png",
+      "哥布林": "../original_restore/./assets_local/monsters/哥布林.png",
+      "史莱姆": "../original_restore/./assets_local/monsters/史莱姆.png",
+      "触手怪": "../original_restore/./assets_local/monsters/触手怪.png",
+      "大蝙蝠": "../original_restore/./assets_local/monsters/大蝙蝠.png",
+      "巨蝎": "../original_restore/./assets_local/monsters/巨蝎.png",
+      "走路菇": "../original_restore/./assets_local/monsters/走路菇.png",
+      "豪猪": "../original_restore/./assets_local/monsters/豪猪.png",
+      "巨怪": "../original_restore/./assets_local/monsters/巨怪.png",
+      "穴蜥人": "../original_restore/./assets_local/monsters/穴蜥人.png",
+      "活体铠甲": "../original_restore/./assets_local/monsters/活体铠甲.png",
+      "岩浆怪": "../original_restore/./assets_local/monsters/岩浆怪.png",
+      "鲨蜥兽": "../original_restore/./assets_local/monsters/鲨蜥兽.png",
+      "矮人萨满": "../original_restore/./assets_local/monsters/矮人萨满.png",
+      "双头食人魔": "../original_restore/./assets_local/monsters/双头食人魔.png",
+      "疫鼠": "../original_restore/./assets_local/monsters/疫鼠.png",
+      "恶咒蛙": "../original_restore/./assets_local/monsters/恶咒蛙.png",
+      "兽人战士": "../original_restore/./assets_local/monsters/兽人战士.png",
+      "兽人骑士": "../original_restore/./assets_local/monsters/兽人骑士.png",
+      "兽人法师": "../original_restore/./assets_local/monsters/兽人法师.png",
+      "飞蛇": "../original_restore/./assets_local/monsters/飞蛇.png",
+      "巨斧嘴鸟": "../original_restore/./assets_local/monsters/巨斧嘴鸟.png",
+      "流动泥怪": "../original_restore/./assets_local/monsters/流动泥怪.png",
+      "食尸渡鸦": "../original_restore/./assets_local/monsters/食尸渡鸦.png",
+      "史莱姆王": "../original_restore/./assets_local/monsters/史莱姆王.png"
+    }
+  }
+}
