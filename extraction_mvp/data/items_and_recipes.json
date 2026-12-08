@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0-extraction-mvp",
+  "version": "2.0.0-extraction-mvp",
   "rawMaterialIds": [
     "mat_wood",
     "mat_stone",
@@ -78,6 +78,75 @@
     "healing_whetstone",
     "swift_loop_sigil",
     "blood_orb"
+  ],
+  "blueprintItemIds": [
+    "bp_iron_sword",
+    "bp_despair_blade",
+    "bp_stone",
+    "bp_throwing_dart",
+    "bp_spear",
+    "bp_torch",
+    "bp_poison_fang",
+    "bp_magic_crystal_core",
+    "bp_buckler",
+    "bp_plate_armor",
+    "bp_leather_boots",
+    "bp_stamina_gloves",
+    "bp_shoulder_guard",
+    "bp_pocket_bag",
+    "bp_leather_bag",
+    "bp_health_potion_small",
+    "bp_stamina_potion",
+    "bp_moss_remedy",
+    "bp_apple",
+    "bp_poison_potion",
+    "bp_whetstone",
+    "bp_healing_stone",
+    "bp_four_leaf_clover",
+    "bp_strength_emblem",
+    "bp_frost_emblem",
+    "bp_wind_crystal",
+    "bp_magic_emblem",
+    "bp_lightning_ball",
+    "bp_dragon_fang",
+    "bp_rough_battle_banner",
+    "bp_loop_guard_plate",
+    "bp_thornblood_totem",
+    "bp_dual_blade",
+    "bp_heavy_greatsword",
+    "bp_flame_sword",
+    "bp_frost_blade",
+    "bp_lancet",
+    "bp_poison_dart",
+    "bp_flame_dart",
+    "bp_dragon_lance",
+    "bp_magic_lance",
+    "bp_gale_gloves",
+    "bp_swift_boots",
+    "bp_arcane_barrier",
+    "bp_ice_crystal_shield",
+    "bp_fanny_pack",
+    "bp_travel_bag",
+    "bp_hunter_pack",
+    "bp_starter_bag",
+    "bp_advanced_health_potion",
+    "bp_embers",
+    "bp_blood_stone",
+    "bp_vitality_charm",
+    "bp_frenzy_loop_sigil",
+    "bp_poison_chalice",
+    "bp_blood_sword",
+    "bp_lightning_spear",
+    "bp_fruit_knife",
+    "bp_venomous_armor",
+    "bp_frost_armor",
+    "bp_ironwall_boots",
+    "bp_vampiric_gloves",
+    "bp_void_interlayer",
+    "bp_premium_health_potion",
+    "bp_healing_whetstone",
+    "bp_swift_loop_sigil",
+    "bp_blood_orb"
   ],
   "totalItemCount": 75,
   "recipeCount": 67,
@@ -1926,6 +1995,1013 @@
       ],
       "exclusiveCharacterId": "adventurer",
       "price": 15
+    }
+  },
+  "blueprintItemsById": {
+    "bp_iron_sword": {
+      "id": "bp_iron_sword",
+      "name": "铁剑蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "iron_sword",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【铁剑】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【铁剑】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_despair_blade": {
+      "id": "bp_despair_blade",
+      "name": "短刀蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "despair_blade",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【短刀】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【短刀】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_stone": {
+      "id": "bp_stone",
+      "name": "板砖蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "stone",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【板砖】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【板砖】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_throwing_dart": {
+      "id": "bp_throwing_dart",
+      "name": "飞镖蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "throwing_dart",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【飞镖】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【飞镖】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_spear": {
+      "id": "bp_spear",
+      "name": "枪矛蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "spear",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【枪矛】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【枪矛】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_torch": {
+      "id": "bp_torch",
+      "name": "火把蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "torch",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【火把】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【火把】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_poison_fang": {
+      "id": "bp_poison_fang",
+      "name": "毒牙蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "poison_fang",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【毒牙】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【毒牙】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_magic_crystal_core": {
+      "id": "bp_magic_crystal_core",
+      "name": "魔法晶核蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "magic_crystal_core",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【魔法晶核】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【魔法晶核】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_buckler": {
+      "id": "bp_buckler",
+      "name": "圆盾蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "buckler",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【圆盾】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【圆盾】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_plate_armor": {
+      "id": "bp_plate_armor",
+      "name": "铠甲蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "plate_armor",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【铠甲】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【铠甲】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_leather_boots": {
+      "id": "bp_leather_boots",
+      "name": "皮靴蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "leather_boots",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【皮靴】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【皮靴】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_stamina_gloves": {
+      "id": "bp_stamina_gloves",
+      "name": "耐力手套蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "stamina_gloves",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【耐力手套】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【耐力手套】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_shoulder_guard": {
+      "id": "bp_shoulder_guard",
+      "name": "肩甲蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "shoulder_guard",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【肩甲】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【肩甲】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_pocket_bag": {
+      "id": "bp_pocket_bag",
+      "name": "便携口袋蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "pocket_bag",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【便携口袋】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【便携口袋】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_leather_bag": {
+      "id": "bp_leather_bag",
+      "name": "布包蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "leather_bag",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【布包】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【布包】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_health_potion_small": {
+      "id": "bp_health_potion_small",
+      "name": "生命药水蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "health_potion_small",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【生命药水】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【生命药水】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_stamina_potion": {
+      "id": "bp_stamina_potion",
+      "name": "耐力药水蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "stamina_potion",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【耐力药水】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【耐力药水】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_moss_remedy": {
+      "id": "bp_moss_remedy",
+      "name": "苔药蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "moss_remedy",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【苔药】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【苔药】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_apple": {
+      "id": "bp_apple",
+      "name": "苹果蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "apple",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【苹果】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【苹果】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_poison_potion": {
+      "id": "bp_poison_potion",
+      "name": "剧毒药水蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "poison_potion",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【剧毒药水】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【剧毒药水】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_whetstone": {
+      "id": "bp_whetstone",
+      "name": "磨刀石蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "whetstone",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【磨刀石】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【磨刀石】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_healing_stone": {
+      "id": "bp_healing_stone",
+      "name": "治疗石蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "healing_stone",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【治疗石】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【治疗石】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_four_leaf_clover": {
+      "id": "bp_four_leaf_clover",
+      "name": "四叶草蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "four_leaf_clover",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【四叶草】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【四叶草】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_strength_emblem": {
+      "id": "bp_strength_emblem",
+      "name": "力量纹章蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "strength_emblem",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【力量纹章】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【力量纹章】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_frost_emblem": {
+      "id": "bp_frost_emblem",
+      "name": "冰霜纹章蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "frost_emblem",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【冰霜纹章】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【冰霜纹章】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_wind_crystal": {
+      "id": "bp_wind_crystal",
+      "name": "风之结晶蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "wind_crystal",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【风之结晶】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【风之结晶】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_magic_emblem": {
+      "id": "bp_magic_emblem",
+      "name": "魔法纹章蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "magic_emblem",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【魔法纹章】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【魔法纹章】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_lightning_ball": {
+      "id": "bp_lightning_ball",
+      "name": "闪电球蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "lightning_ball",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【闪电球】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【闪电球】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_dragon_fang": {
+      "id": "bp_dragon_fang",
+      "name": "龙牙蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "dragon_fang",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【龙牙】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【龙牙】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_rough_battle_banner": {
+      "id": "bp_rough_battle_banner",
+      "name": "粗粝战旗蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "rough_battle_banner",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【粗粝战旗】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【粗粝战旗】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_loop_guard_plate": {
+      "id": "bp_loop_guard_plate",
+      "name": "巡环护片蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "loop_guard_plate",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【巡环护片】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【巡环护片】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_thornblood_totem": {
+      "id": "bp_thornblood_totem",
+      "name": "棘血图腾蓝图",
+      "type": "blueprint",
+      "rarity": "common",
+      "recipeTargetId": "thornblood_totem",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#0284c7",
+      "description": "未破译的【棘血图腾】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【棘血图腾】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_dual_blade": {
+      "id": "bp_dual_blade",
+      "name": "双头剑蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "dual_blade",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【双头剑】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【双头剑】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_heavy_greatsword": {
+      "id": "bp_heavy_greatsword",
+      "name": "厚重大剑蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "heavy_greatsword",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【厚重大剑】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【厚重大剑】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_flame_sword": {
+      "id": "bp_flame_sword",
+      "name": "火焰剑蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "flame_sword",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【火焰剑】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【火焰剑】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_frost_blade": {
+      "id": "bp_frost_blade",
+      "name": "霜刃蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "frost_blade",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【霜刃】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【霜刃】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_lancet": {
+      "id": "bp_lancet",
+      "name": "柳叶刀蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "lancet",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【柳叶刀】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【柳叶刀】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_poison_dart": {
+      "id": "bp_poison_dart",
+      "name": "毒飞镖蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "poison_dart",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【毒飞镖】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【毒飞镖】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_flame_dart": {
+      "id": "bp_flame_dart",
+      "name": "灼热飞镖蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "flame_dart",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【灼热飞镖】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【灼热飞镖】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_dragon_lance": {
+      "id": "bp_dragon_lance",
+      "name": "龙枪蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "dragon_lance",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【龙枪】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【龙枪】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_magic_lance": {
+      "id": "bp_magic_lance",
+      "name": "魔戟蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "magic_lance",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【魔戟】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【魔戟】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_gale_gloves": {
+      "id": "bp_gale_gloves",
+      "name": "疾风手套蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "gale_gloves",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【疾风手套】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【疾风手套】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_swift_boots": {
+      "id": "bp_swift_boots",
+      "name": "疾风靴蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "swift_boots",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【疾风靴】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【疾风靴】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_arcane_barrier": {
+      "id": "bp_arcane_barrier",
+      "name": "秘法壁障蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "arcane_barrier",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【秘法壁障】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【秘法壁障】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_ice_crystal_shield": {
+      "id": "bp_ice_crystal_shield",
+      "name": "冰晶盾蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "ice_crystal_shield",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【冰晶盾】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【冰晶盾】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_fanny_pack": {
+      "id": "bp_fanny_pack",
+      "name": "腰包蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "fanny_pack",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【腰包】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【腰包】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_travel_bag": {
+      "id": "bp_travel_bag",
+      "name": "旅行袋蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "travel_bag",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【旅行袋】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【旅行袋】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_hunter_pack": {
+      "id": "bp_hunter_pack",
+      "name": "猎人背包蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "hunter_pack",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【猎人背包】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【猎人背包】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_starter_bag": {
+      "id": "bp_starter_bag",
+      "name": "探险者背包蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "starter_bag",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【探险者背包】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【探险者背包】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_advanced_health_potion": {
+      "id": "bp_advanced_health_potion",
+      "name": "高阶生命药水蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "advanced_health_potion",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【高阶生命药水】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【高阶生命药水】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_embers": {
+      "id": "bp_embers",
+      "name": "余烬蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "embers",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【余烬】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【余烬】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_blood_stone": {
+      "id": "bp_blood_stone",
+      "name": "血之石蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "blood_stone",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【血之石】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【血之石】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_vitality_charm": {
+      "id": "bp_vitality_charm",
+      "name": "活力护符蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "vitality_charm",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【活力护符】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【活力护符】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_frenzy_loop_sigil": {
+      "id": "bp_frenzy_loop_sigil",
+      "name": "狂心引擎蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "frenzy_loop_sigil",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【狂心引擎】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【狂心引擎】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_poison_chalice": {
+      "id": "bp_poison_chalice",
+      "name": "毒蚀之杯蓝图",
+      "type": "blueprint",
+      "rarity": "rare",
+      "recipeTargetId": "poison_chalice",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#9333ea",
+      "description": "未破译的【毒蚀之杯】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【毒蚀之杯】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_blood_sword": {
+      "id": "bp_blood_sword",
+      "name": "饮血剑蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "blood_sword",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【饮血剑】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【饮血剑】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_lightning_spear": {
+      "id": "bp_lightning_spear",
+      "name": "雷枪蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "lightning_spear",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【雷枪】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【雷枪】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_fruit_knife": {
+      "id": "bp_fruit_knife",
+      "name": "水果刀蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "fruit_knife",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【水果刀】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【水果刀】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_venomous_armor": {
+      "id": "bp_venomous_armor",
+      "name": "剧毒反甲蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "venomous_armor",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【剧毒反甲】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【剧毒反甲】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_frost_armor": {
+      "id": "bp_frost_armor",
+      "name": "冰霜铠甲蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "frost_armor",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【冰霜铠甲】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【冰霜铠甲】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_ironwall_boots": {
+      "id": "bp_ironwall_boots",
+      "name": "铁壁战靴蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "ironwall_boots",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【铁壁战靴】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【铁壁战靴】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_vampiric_gloves": {
+      "id": "bp_vampiric_gloves",
+      "name": "吸血手套蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "vampiric_gloves",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【吸血手套】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【吸血手套】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_void_interlayer": {
+      "id": "bp_void_interlayer",
+      "name": "虚无夹层蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "void_interlayer",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【虚无夹层】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【虚无夹层】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_premium_health_potion": {
+      "id": "bp_premium_health_potion",
+      "name": "特级生命药水蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "premium_health_potion",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【特级生命药水】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【特级生命药水】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_healing_whetstone": {
+      "id": "bp_healing_whetstone",
+      "name": "治愈磨刀石蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "healing_whetstone",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【治愈磨刀石】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【治愈磨刀石】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_swift_loop_sigil": {
+      "id": "bp_swift_loop_sigil",
+      "name": "速环刻印蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "swift_loop_sigil",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【速环刻印】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【速环刻印】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
+    },
+    "bp_blood_orb": {
+      "id": "bp_blood_orb",
+      "name": "嗜血珠蓝图",
+      "type": "blueprint",
+      "rarity": "epic",
+      "recipeTargetId": "blood_orb",
+      "shapePattern": "▣",
+      "icon": "📜",
+      "color": "#d97706",
+      "description": "未破译的【嗜血珠】配方卷轴（1×1 占格）。必须安全带回基地或放入加密安全箱才能永久学会，战败未保护则彻底丢失！",
+      "effectDescription": "【实体蓝图】带回基地自动永久解锁【嗜血珠】配方；放进加密安全箱可战败保底。",
+      "tags": [
+        "blueprint_scroll"
+      ]
     }
   },
   "recipes": [

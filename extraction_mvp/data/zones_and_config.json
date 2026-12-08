@@ -6,7 +6,9 @@
     "staminaRegenRate": 0.14,
     "baseBallSpeed": 4.4,
     "minLoopTime": 2,
-    "storageCapacity": 8,
+    "storageCapacity": 12,
+    "safeBoxCols": 2,
+    "safeBoxRows": 1,
     "relicCols": 3,
     "relicRows": 2,
     "boardCols": 10,
@@ -44,8 +46,9 @@
       "mat_iron",
       "mat_wood"
     ],
+    "emergencyLoanDebtCount": 2,
     "baseSalvageRate": 0.5,
-    "baseRetreatKeepRatio": 0.6,
+    "baseEscapeDamageReducePct": 0,
     "baseCampHealPct": 0.25
   },
   "recipeDrop": {
@@ -55,22 +58,65 @@
       "buckler",
       "despair_blade"
     ],
-    "baseScavengeChance": 0.3,
-    "baseBattleChance": 0.45,
+    "baseScavengeChance": 0.34,
+    "baseBattleChance": 0.48,
     "baseRarityWeights": {
-      "common": 86,
-      "rare": 12,
-      "epic": 2
+      "common": 84,
+      "rare": 13,
+      "epic": 3
     }
   },
+  "greedTiers": [
+    {
+      "minSteps": 0,
+      "label": "稳健层",
+      "mult": 1,
+      "bpChanceBonus": 0,
+      "highTierBonus": 0,
+      "enemyHpBonus": 0,
+      "enemyDmgBonus": 0,
+      "color": "#38bdf8"
+    },
+    {
+      "minSteps": 3,
+      "label": "贪心起势",
+      "mult": 1.5,
+      "bpChanceBonus": 0.14,
+      "highTierBonus": 12,
+      "enemyHpBonus": 0.12,
+      "enemyDmgBonus": 0.08,
+      "color": "#f59e0b"
+    },
+    {
+      "minSteps": 4,
+      "label": "高危暴富",
+      "mult": 2,
+      "bpChanceBonus": 0.24,
+      "highTierBonus": 22,
+      "enemyHpBonus": 0.24,
+      "enemyDmgBonus": 0.16,
+      "color": "#f97316"
+    },
+    {
+      "minSteps": 5,
+      "label": "红区赌命",
+      "mult": 2.8,
+      "bpChanceBonus": 0.36,
+      "highTierBonus": 34,
+      "enemyHpBonus": 0.38,
+      "enemyDmgBonus": 0.26,
+      "color": "#ef4444"
+    }
+  ],
   "raidPacing": {
     "nodeWeights": {
       "scavenge": 42,
-      "battle": 44,
-      "camp": 14
+      "battle": 45,
+      "camp": 13
     },
-    "battleWeightBonusPerStep": 5,
-    "retreatHpPenaltyPct": 0.12
+    "battleWeightBonusPerStep": 6,
+    "beaconEverySteps": 3,
+    "channelEscapeLoops": 1.5
   },
   "zones": [
     {
@@ -99,8 +145,8 @@
         "mat_water": 16,
         "mat_herb": 16,
         "mat_cloth": 16,
-        "mat_ember": 3,
-        "mat_crystal": 2
+        "mat_ember": 6,
+        "mat_crystal": 6
       },
       "scavengeMatCount": [
         3,
@@ -428,8 +474,8 @@
       "icon": "⛏",
       "unlockTechId": "arcane_1",
       "recommendedLabel": "建议：HP ≥ 78 · 6+ 格包裹 · 双武器或攻防联动",
-      "hpScale": 0.88,
-      "dmgScale": 0.92,
+      "hpScale": 0.68,
+      "dmgScale": 0.76,
       "stepsPerDepth": 3,
       "maxDepth": 4,
       "encounterIds": [
@@ -441,16 +487,16 @@
       "bossEncounterId": null,
       "materialWeights": {
         "mat_wood": 10,
-        "mat_stone": 16,
+        "mat_stone": 14,
         "mat_iron": 22,
         "mat_water": 12,
         "mat_herb": 12,
-        "mat_cloth": 16,
-        "mat_ember": 16,
-        "mat_crystal": 10
+        "mat_cloth": 14,
+        "mat_ember": 22,
+        "mat_crystal": 20
       },
       "scavengeMatCount": [
-        4,
+        3,
         5
       ],
       "battleMatCount": [
@@ -804,8 +850,8 @@
       "icon": "💎",
       "unlockTechId": "arcane_2",
       "recommendedLabel": "建议：HP ≥ 98 · 10+ 格包裹 · 进阶武器与遗物",
-      "hpScale": 0.96,
-      "dmgScale": 1,
+      "hpScale": 0.62,
+      "dmgScale": 0.72,
       "stepsPerDepth": 3,
       "maxDepth": 6,
       "encounterIds": [
@@ -826,12 +872,12 @@
         "mat_crystal": 24
       },
       "scavengeMatCount": [
-        4,
-        6
+        3,
+        5
       ],
       "battleMatCount": [
-        5,
-        6
+        4,
+        5
       ],
       "rarityBonus": {
         "common": -18,
@@ -1304,8 +1350,8 @@
       "icon": "👑",
       "unlockTechId": "arcane_3",
       "recommendedLabel": "建议：满级三阶科技 · 120 HP · 完整史诗构筑",
-      "hpScale": 1,
-      "dmgScale": 1.05,
+      "hpScale": 0.65,
+      "dmgScale": 0.75,
       "stepsPerDepth": 3,
       "maxDepth": 8,
       "encounterIds": [
@@ -1326,12 +1372,12 @@
         "mat_crystal": 30
       },
       "scavengeMatCount": [
-        5,
-        7
+        4,
+        5
       ],
       "battleMatCount": [
-        6,
-        7
+        4,
+        6
       ],
       "rarityBonus": {
         "common": -24,
