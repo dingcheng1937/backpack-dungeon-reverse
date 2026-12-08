@@ -1,10 +1,9 @@
 /* ============================================================
- * extraction_mvp/core/base_manager.js —— 基地安全区、原素材库、仓库与四分支科技树内核（零 DOM）
+ * extraction_mvp/core/base_manager.js —— 基地安全区、原素材库、仓库、贷款债务与四分支科技树（v2.0 零 DOM）
  *
- * 职责：
- *   - 管理基地安全原素材库（materialBank）与安全成品仓库（warehouse），战败 100% 永久保留
- *   - 管理 4 分支 12 节点科技树研究（扣原素材 → 解锁配方 + 聚合永久属性/掉率/遗物槽/深层区域）
- *   - 战败返城无武器防软锁应急教程素材补发
+ * v2.0 改动：
+ *   - 聚合加密安全箱容量（初始 2×1=2格 → pack_1 2×2=4格 → pack_3 3×2=6格）与脱战减伤（alchemy_2 25%）
+ *   - 防软锁应急补发改为「据点赊账贷款」：记账 debtMaterials=+2，下次撤离优先扣除偿还，确保战败有真实痛感
  * ============================================================ */
 (function (root, factory) {
   const api = factory();
@@ -30,11 +29,14 @@
 
       this.warehouse = []; // [{ uid, id }]
       this.unlockedTechIds = new Set();
+      this.debtMaterials = 0; // 战败赊账应急素材欠款（下次带回素材优先扣除偿还）
       this.stats = {
         raidsStarted: 0,
         raidsExtracted: 0,
-        raidsEmergencyExtracted: 0,
+        raidsEscapedInBattle: 0,
         raidsFailed: 0,
+        blueprintsLostOnDeath: 0,
+        blueprintsSavedBySafeBox: 0,
         totalSalvaged: 0,
         totalCrafted: 0,
         bestZoneIndex: 0,
@@ -57,6 +59,22 @@
 
     addMaterialsList(matIds) {
       for (const id of matIds || []) this.addMaterial(id, 1);
+    }
+
+    // 撤离带回原素材时优先偿还据点赊账债务
+    depositMaterialsWithDebt(matIds) {
+      const repaid = [];
+      const kept = [];
+      for (const id of matIds || []) {
+        if (this.debtMaterials > 0) {
+          this.debtMaterials -= 1;
+          repaid.push(id);
+        } else {
+          this.addMaterial(id, 1);
+          kept.push(id);
+        }
+      }
+      return { kept, repaid, remainingDebt: this.debtMaterials };
     }
 
     getMaterialCount(matId) {
@@ -102,21 +120,23 @@
       return this.warehouse.splice(idx, 1)[0];
     }
 
-    // 聚合全部已建设科技节点的永久属性与掉落调控参数
     getEffectiveBonuses() {
       const op = this.opening;
       let maxHp = op.maxHp || 60;
       let maxStamina = op.maxStamina || 40;
       let baseBallSpeed = op.baseBallSpeed || 4.4;
       let storageCapacity = op.storageCapacity || 8;
+      let safeBoxCols = op.safeBoxCols || 2;
+      let safeBoxRows = op.safeBoxRows || 1;
       let salvageRate = op.baseSalvageRate ?? 0.50;
-      let retreatKeepRatio = op.baseRetreatKeepRatio ?? 0.60;
+      let escapeDamageReducePct = op.baseEscapeDamageReducePct ?? 0;
       let campHealPct = op.baseCampHealPct ?? 0.25;
       let postBattleHealPct = 0;
       let battleStartStrength = 0;
       let recipeDropRateBonus = 0;
       let relicCols = op.relicCols || 3;
       let relicRows = op.relicRows || 2;
+      let upgradeStarterToNineCell = false;
       let rarityWeightsOverride = null;
       let highestArcaneTier = 0;
       const unlockedZones = new Set(["zone_1"]);
@@ -129,14 +149,17 @@
         if (b.maxStaminaBonus) maxStamina += b.maxStaminaBonus;
         if (b.ballSpeedBonus) baseBallSpeed = +(baseBallSpeed + b.ballSpeedBonus).toFixed(2);
         if (b.storageCapacityBonus) storageCapacity += b.storageCapacityBonus;
+        if (b.safeBoxCols) safeBoxCols = Math.max(safeBoxCols, b.safeBoxCols);
+        if (b.safeBoxRows) safeBoxRows = Math.max(safeBoxRows, b.safeBoxRows);
         if (b.salvageRateBonus) salvageRate = Math.min(0.85, +(salvageRate + b.salvageRateBonus).toFixed(2));
-        if (b.retreatKeepBonus) retreatKeepRatio = Math.min(0.95, +(retreatKeepRatio + b.retreatKeepBonus).toFixed(2));
+        if (b.escapeDamageReducePct) escapeDamageReducePct = Math.min(0.60, +(escapeDamageReducePct + b.escapeDamageReducePct).toFixed(2));
         if (b.campHealBonus) campHealPct = Math.min(0.75, +(campHealPct + b.campHealBonus).toFixed(2));
         if (b.postBattleHealPct) postBattleHealPct += b.postBattleHealPct;
         if (b.battleStartStrength) battleStartStrength += b.battleStartStrength;
         if (b.recipeDropRateBonus) recipeDropRateBonus = +(recipeDropRateBonus + b.recipeDropRateBonus).toFixed(2);
         if (b.relicCols) relicCols = Math.max(relicCols, b.relicCols);
         if (b.relicRows) relicRows = Math.max(relicRows, b.relicRows);
+        if (b.upgradeStarterToNineCell) upgradeStarterToNineCell = true;
         if (b.unlockZoneId) unlockedZones.add(b.unlockZoneId);
         if (b.rarityWeightsOverride && node.tier >= highestArcaneTier) {
           highestArcaneTier = node.tier;
@@ -149,8 +172,11 @@
         maxStamina,
         baseBallSpeed,
         storageCapacity,
+        safeBoxCols,
+        safeBoxRows,
+        safeBoxCapacity: safeBoxCols * safeBoxRows,
         salvageRate,
-        retreatKeepRatio,
+        escapeDamageReducePct,
         campHealPct,
         postBattleHealPct,
         battleStartStrength,
@@ -158,6 +184,7 @@
         rarityWeightsOverride,
         relicCols,
         relicRows,
+        upgradeStarterToNineCell,
         unlockedZones: [...unlockedZones],
         unlockedTechCount: this.unlockedTechIds.size,
         totalTechCount: (this.techTreeData.nodes || []).length,
@@ -195,11 +222,19 @@
         else alreadyKnownCount += 1;
       }
 
-      // 若玩家此前已在探索中抢先学到多个该节点配方，返还 1 份高阶原素材鼓励探索
       let duplicateRefundMaterial = null;
       if (alreadyKnownCount >= 2) {
         duplicateRefundMaterial = node.tier >= 2 ? "mat_crystal" : "mat_ember";
         this.addMaterial(duplicateRefundMaterial, 1);
+      }
+
+      // 竣工首件样机直接入库，让玩家建成科技立刻有新装备可上阵
+      const grantedItems = [];
+      for (const gid of node.grantItems || []) {
+        if (this.itemsById[gid]) {
+          this.addToWarehouse(gid);
+          grantedItems.push(gid);
+        }
       }
 
       return {
@@ -208,11 +243,12 @@
         newlyUnlockedRecipes,
         alreadyKnownCount,
         duplicateRefundMaterial,
+        grantedItems,
         bonuses: this.getEffectiveBonuses(),
       };
     }
 
-    // 战败返城防软锁检查：既无武器、又无足够素材合铁剑时免费补发教程应急素材
+    // 战败防软锁赊账机制：既无武器又无足够素材合成铁剑时发放贷款应急包，并记账 debtMaterials 债务
     ensureAntiSoftlock(board) {
       const allOwned = [
         ...(board.containers.items || []),
@@ -224,15 +260,17 @@
         const def = this.itemsById[it.id];
         return def && def.type === "weapon";
       });
-      if (hasAnyWeapon) return { granted: false };
+      if (hasAnyWeapon) return { granted: false, debtAdded: 0 };
 
       const ironOwned = (this.materialBank.mat_iron || 0) + allOwned.filter((x) => x.id === "mat_iron").length;
       const woodOwned = (this.materialBank.mat_wood || 0) + allOwned.filter((x) => x.id === "mat_wood").length;
-      if (ironOwned >= 2 && woodOwned >= 1) return { granted: false };
+      if (ironOwned >= 2 && woodOwned >= 1) return { granted: false, debtAdded: 0 };
 
       const kit = this.opening.emergencyKitMaterials || ["mat_iron", "mat_iron", "mat_wood"];
+      const debtAdded = this.opening.emergencyLoanDebtCount ?? 2;
       this.addMaterialsList(kit);
-      return { granted: true, materials: [...kit] };
+      this.debtMaterials += debtAdded;
+      return { granted: true, materials: [...kit], debtAdded, totalDebt: this.debtMaterials };
     }
 
     getTechTreeSnapshot(recipeManager) {
@@ -256,6 +294,7 @@
         materialBank: { ...this.materialBank },
         warehouse: this.warehouse.map((x) => ({ ...x })),
         unlockedTechIds: [...this.unlockedTechIds],
+        debtMaterials: this.debtMaterials,
         stats: { ...this.stats },
       };
     }
@@ -269,6 +308,7 @@
       }
       this.warehouse = Array.isArray(data.warehouse) ? data.warehouse.map((x) => ({ ...x })) : [];
       this.unlockedTechIds = new Set(Array.isArray(data.unlockedTechIds) ? data.unlockedTechIds : []);
+      this.debtMaterials = Number(data.debtMaterials) || 0;
       this.stats = { ...this.stats, ...(data.stats || {}) };
     }
   }

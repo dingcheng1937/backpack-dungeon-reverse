@@ -1,10 +1,12 @@
 /* ============================================================
- * extraction_mvp/core/extraction_controller.js —— 《背包地牢：荒原搜打撤 MVP》主控制器（零 DOM）
+ * extraction_mvp/core/extraction_controller.js —— 《背包地牢：荒原搜打撤 MVP》主控制器（v2.0 零 DOM）
  *
- * 严格遵循 DEV_WORKFLOW_GUIDE.md Phase 3 纪律：
- *   - 零 DOM / 零 Canvas，Node.js 与浏览器共用同一套内核
- *   - 完整消费 portable_kit/lib/* 全部 9 个零耦合模块 + OriginalCore.InventoryBoard & BattleEngine
- *   - 状态机流转：base ↔ explore ↔ battle ↔ loot ↔ extract_summary / defeat_summary
+ * v2.0 搜打撤赌局核心闭环：
+ *   1) 实体蓝图卷轴（bp_*）：探索掉落需占格带回基地或放入加密安全箱才永久解锁；战败未保护则彻底丢失！
+ *   2) 加密安全箱（safeBox，GridKit.Occupancy 2D 网格，2×1 → 2×2 → 3×2）：不参战，战败 100% 保留！
+ *   3) 真实战败代价：清空随身双层背包 + 参战遗物 + 储物格 + 未保护蓝图卷轴；破产补发应急素材记账赊账债务！
+ *   4) 深入贪心倍率（×1.0 → ×1.4 → ×1.9 → ×2.6）：越贪收益越高但敌方越强
+ *   5) 撤离信标门控 + 战中「撑完 1 整圈球道读条脱战」：非信标区强撤引来追击战；战中脱战需顶着敌火撑完 1 圈，撑过保装备丢随身行囊，撑不过当场阵亡！
  * ============================================================ */
 (function (root, factory) {
   let deps;
@@ -50,7 +52,6 @@
     ShapeKit,
     GridKit,
     CraftKit,
-    RNGKit,
     EventKit,
     SaveKit,
     EffectRegistryKit,
@@ -65,7 +66,11 @@
     constructor(opts) {
       const o = opts || {};
       this.itemsData = o.itemsData;
-      this.itemsById = o.itemsData.itemsById;
+      // 合并普通物品 + 原素材 + 实体蓝图卷轴到统一只读字典（不污染 itemsData.itemsById 原审计表）
+      this.itemsById = {
+        ...(o.itemsData.itemsById || {}),
+        ...(o.itemsData.blueprintItemsById || {}),
+      };
       this.recipes = o.itemsData.recipes;
       this.rawMaterialIds = o.itemsData.rawMaterialIds || [];
       this.activeGearIds = o.itemsData.activeGearIds || [];
@@ -80,8 +85,8 @@
       this.phaseSm = new EventKit.StateMachine("base", {
         base: { startRaid: "explore", restart: "base" },
         explore: { enterBattle: "battle", enterLoot: "loot", extract: "extract_summary", defeat: "defeat_summary", restart: "base" },
-        battle: { toLoot: "loot", emergencyExtract: "extract_summary", defeat: "defeat_summary", restart: "base" },
-        loot: { backToExplore: "explore", extract: "extract_summary", restart: "base" },
+        battle: { toLoot: "loot", escapeExtract: "extract_summary", patrolExtract: "extract_summary", defeat: "defeat_summary", restart: "base" },
+        loot: { backToExplore: "explore", enterBattle: "battle", extract: "extract_summary", restart: "base" },
         extract_summary: { backToBase: "base", restart: "base" },
         defeat_summary: { backToBase: "base", restart: "base" },
       });
@@ -103,9 +108,9 @@
         relicRows: b.relicRows || 2,
         bagRegistry: this.bagRegistry,
       });
-      const starterBags = this.opening.starterBags || [
-        { id: this.opening.starterBagId || "leather_bag", x: 4, y: 3, rotation: 0 },
-      ];
+      const starterBags = b.upgradeStarterToNineCell
+        ? [{ id: "starter_bag", x: 3, y: 2, rotation: 0 }]
+        : (this.opening.starterBags || [{ id: this.opening.starterBagId || "leather_bag", x: 4, y: 3, rotation: 0 }]);
       board.loadInitialCharacterItems(
         starterBags.map((sb) => ({
           id: sb.id,
@@ -139,6 +144,13 @@
       const bonuses = this.base.getEffectiveBonuses();
       this.board = this._createFreshBoard(bonuses);
 
+      // 加密安全箱（独立 2D 网格，初始 2×1 = 2格，战败 100% 保留，不参战）
+      this.safeBoxCols = bonuses.safeBoxCols || 2;
+      this.safeBoxRows = bonuses.safeBoxRows || 1;
+      this.safeBoxItems = []; // [{ uid, id, x, y, rotation }]
+      this.safeBoxGrid = new GridKit.Occupancy();
+      this._safeUid = 5000;
+
       // 开局教程素材：刚好够合成 1 把铁剑（2 铁 + 1 木），背包里 0 成品武器
       this.base.addMaterialsList(this.opening.tutorialMaterials || ["mat_iron", "mat_iron", "mat_wood"]);
 
@@ -168,6 +180,9 @@
         const delta = Math.max(0, this.playerMaxHp - prevMax);
         this.playerHp = Math.min(this.playerMaxHp, (this.playerHp || this.playerMaxHp) + delta);
       }
+      this.safeBoxCols = bonuses.safeBoxCols;
+      this.safeBoxRows = bonuses.safeBoxRows;
+      this._rebuildSafeBoxGrid();
       if (this.board) {
         this.board.relicCols = bonuses.relicCols;
         this.board.relicRows = bonuses.relicRows;
@@ -176,7 +191,146 @@
       return bonuses;
     }
 
-    // 计算当前画布上有多少个触发孔正好贴在外圈球道边上
+    // ==================== 加密安全箱（2D Occupancy 网格，2×1 → 2×2 → 3×2） ====================
+    _nextSafeUid() {
+      this._safeUid += 1;
+      return `sb_${this._safeUid}`;
+    }
+
+    _rebuildSafeBoxGrid() {
+      const g = new GridKit.Occupancy();
+      const kept = [];
+      for (const it of this.safeBoxItems || []) {
+        const def = this.itemsById[it.id];
+        if (!def) continue;
+        const geom = ShapeKit.geometry(def.shapePattern || "▣", it.rotation || 0, it.x || 0, it.y || 0);
+        let fits = geom.cells.length > 0;
+        for (const c of geom.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= this.safeBoxCols || c.y >= this.safeBoxRows || g.has(c.x, c.y)) {
+            fits = false;
+            break;
+          }
+        }
+        if (fits) {
+          g.add(it.uid, geom.cells);
+          kept.push(it);
+        }
+      }
+      this.safeBoxItems = kept;
+      this.safeBoxGrid = g;
+    }
+
+    canPlaceInSafeBox(itemId, x, y, rotation, ignoreUid) {
+      const def = this.itemsById[itemId];
+      if (!def) return { ok: false, reason: "未知物品" };
+      if (def.type === "bag") return { ok: false, reason: "底层包裹不可放入加密安全箱" };
+      const geom = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
+      if (!geom.cells.length) return { ok: false, reason: "无有效占格" };
+      for (const c of geom.cells) {
+        if (c.x < 0 || c.y < 0 || c.x >= this.safeBoxCols || c.y >= this.safeBoxRows) {
+          return { ok: false, errorCode: "SAFEBOX_OUT_OF_BOUNDS", reason: `超出加密安全箱边界（当前 ${this.safeBoxCols}×${this.safeBoxRows} 格）` };
+        }
+      }
+      const sim = new GridKit.Occupancy();
+      for (const it of this.safeBoxItems) {
+        if (it.uid === ignoreUid) continue;
+        const d = this.itemsById[it.id];
+        if (!d) continue;
+        sim.add(it.uid, ShapeKit.geometry(d.shapePattern || "▣", it.rotation || 0, it.x || 0, it.y || 0).cells);
+      }
+      for (const c of geom.cells) {
+        if (sim.has(c.x, c.y)) return { ok: false, errorCode: "SAFEBOX_OCCUPIED", reason: "安全箱目标格已被占用" };
+      }
+      return { ok: true, cells: geom.cells };
+    }
+
+    findFirstFitSafeBox(itemId) {
+      const def = this.itemsById[itemId];
+      if (!def || def.type === "bag") return null;
+      for (let rot = 0; rot < 4; rot++) {
+        for (let y = 0; y < this.safeBoxRows; y++) {
+          for (let x = 0; x < this.safeBoxCols; x++) {
+            if (this.canPlaceInSafeBox(itemId, x, y, rot).ok) return { x, y, rotation: rot };
+          }
+        }
+      }
+      return null;
+    }
+
+    moveToSafeBox(source, uid, x, y, rotation) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可操作加密安全箱" };
+      const arr = source === "warehouse" ? this.base.warehouse : this.board.containers[source];
+      const inst = (arr || []).find((i) => i.uid === uid);
+      if (!inst) return { ok: false, reason: "找不到物品" };
+      const def = this.itemsById[inst.id];
+      if (!def || def.type === "bag") return { ok: false, reason: "底层包裹不可放入安全箱" };
+
+      let tx = x, ty = y, rot = rotation != null ? ((rotation % 4) + 4) % 4 : (inst.rotation || 0);
+      if (tx == null || ty == null) {
+        const fit = this.findFirstFitSafeBox(inst.id);
+        if (!fit) {
+          return {
+            ok: false,
+            errorCode: "SAFEBOX_FULL",
+            reason: `加密安全箱已满（${this.safeBoxGrid.map.size}/${this.safeBoxCols * this.safeBoxRows} 格），请先取出低价值物品或升级「行囊缝纫」扩容！`,
+          };
+        }
+        tx = fit.x; ty = fit.y; rot = fit.rotation;
+      } else {
+        const chk = this.canPlaceInSafeBox(inst.id, tx, ty, rot);
+        if (!chk.ok) return chk;
+      }
+
+      if (source === "warehouse") {
+        this.base.removeFromWarehouse(uid);
+      } else {
+        const rem = this.board.removeFromContainer(source, uid);
+        if (!rem.ok) return rem;
+      }
+
+      const sbInst = { uid: this._nextSafeUid(), id: inst.id, x: tx, y: ty, rotation: rot };
+      this.safeBoxItems.push(sbInst);
+      this._rebuildSafeBoxGrid();
+      this.bus.emit("safebox:in", { id: sbInst.id, name: def.name });
+      return { ok: true, item: sbInst };
+    }
+
+    moveSafeBoxItem(uid, x, y, rotation) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可操作安全箱" };
+      const inst = this.safeBoxItems.find((i) => i.uid === uid);
+      if (!inst) return { ok: false, reason: "安全箱中找不到该物品" };
+      const nextRot = rotation != null ? ((rotation % 4) + 4) % 4 : (inst.rotation || 0);
+      const chk = this.canPlaceInSafeBox(inst.id, x, y, nextRot, uid);
+      if (!chk.ok) return chk;
+      inst.x = x; inst.y = y; inst.rotation = nextRot;
+      this._rebuildSafeBoxGrid();
+      return { ok: true, item: inst };
+    }
+
+    rotateSafeBoxItem(uid) {
+      const inst = this.safeBoxItems.find((i) => i.uid === uid);
+      if (!inst) return { ok: false, reason: "找不到物品" };
+      return this.moveSafeBoxItem(uid, inst.x, inst.y, (inst.rotation + 1) % 4);
+    }
+
+    removeFromSafeBox(uid, dest) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可操作安全箱" };
+      const idx = this.safeBoxItems.findIndex((i) => i.uid === uid);
+      if (idx === -1) return { ok: false, reason: "安全箱中找不到该物品" };
+      const target = dest || (this.canStoreInPouch(1) ? "storage" : "temporary");
+      if (target === "storage" && this.phase !== "base" && !this.canStoreInPouch(1)) {
+        return { ok: false, reason: "随身储物格已满，无法取出至储物格" };
+      }
+      const [removed] = this.safeBoxItems.splice(idx, 1);
+      this._rebuildSafeBoxGrid();
+      if (target === "warehouse" && this.phase === "base") {
+        this.base.addToWarehouse(removed.id);
+        return { ok: true, dest: "warehouse", item: removed };
+      }
+      const added = this.board.addAcquiredItem(removed.id, target);
+      return { ok: true, dest: added.container, item: added.item };
+    }
+
     countActiveTrackTriggers() {
       const entries = [];
       for (const it of this.board.containers.items) {
@@ -195,16 +349,17 @@
       return hits;
     }
 
-    // ==================== 遗物槽位操作（InventoryBoard 原生受 relicCols × relicRows 约束） ====================
+    // ==================== 遗物槽位操作 ====================
     placeRelicFromTray(source, uid, x, y, rotation) {
       if (source === "warehouse") {
         const inst = this.base.warehouse.find((i) => i.uid === uid);
         if (!inst) return { ok: false, reason: "仓库找不到该遗物" };
         const def = this.itemsById[inst.id];
         if (!def || def.type !== "relic") return { ok: false, reason: "仅遗物可放入遗物栏" };
-        const tx = x != null ? x : (this.board.findFirstFitRelic(inst.id)?.x);
-        const ty = y != null ? y : (this.board.findFirstFitRelic(inst.id)?.y);
-        const rot = rotation != null ? rotation : (this.board.findFirstFitRelic(inst.id)?.rotation ?? 0);
+        const fit = this.board.findFirstFitRelic(inst.id);
+        const tx = x != null ? x : fit?.x;
+        const ty = y != null ? y : fit?.y;
+        const rot = rotation != null ? rotation : (fit?.rotation ?? 0);
         if (tx == null || ty == null) {
           return { ok: false, errorCode: "RELIC_SLOT_LOCKED", reason: `遗物栏空间不足（已解锁 ${this.board.relicCols}×${this.board.relicRows}）` };
         }
@@ -230,7 +385,7 @@
         return {
           ok: false,
           errorCode: "POUCH_FULL",
-          reason: `随身储物格已满（${this.board.containers.storage.length}/${this.base.getEffectiveBonuses().storageCapacity}），请现场合成消耗素材、放入包裹空位或丢弃！`,
+          reason: `随身储物格已满（${this.board.containers.storage.length}/${this.base.getEffectiveBonuses().storageCapacity}），请现场合成消耗素材、移入安全箱或丢弃！`,
         };
       }
       return this.board.moveTemporaryToStorage(uid);
@@ -289,25 +444,17 @@
     salvageItem(source, uid) {
       if (this.phase !== "base") return { ok: false, reason: "折旧拆解仅可在基地进行" };
       let inst = null;
-      if (source === "warehouse") {
-        inst = this.base.warehouse.find((x) => x.uid === uid);
-      } else if (this.board.containers[source]) {
-        inst = this.board.containers[source].find((x) => x.uid === uid);
-      }
+      if (source === "warehouse") inst = this.base.warehouse.find((x) => x.uid === uid);
+      else if (this.board.containers[source]) inst = this.board.containers[source].find((x) => x.uid === uid);
       if (!inst) return { ok: false, reason: "找不到要拆解的物品" };
-      if (source === "bags" && this.board.containers.bags.length <= 1) {
-        return { ok: false, reason: "不可拆解最后一个底层包裹" };
-      }
-      if (source === "bags" && !this.board.grid.isBaseEmpty(uid)) {
-        return { ok: false, reason: "包裹内仍有物品，请先移出再拆解" };
-      }
+      if (source === "bags" && this.board.containers.bags.length <= 1) return { ok: false, reason: "不可拆解最后一个底层包裹" };
+      if (source === "bags" && !this.board.grid.isBaseEmpty(uid)) return { ok: false, reason: "包裹内仍有物品，请先移出再拆解" };
 
       const preview = this.previewSalvage(inst.id);
       if (!preview.ok) return preview;
 
-      if (source === "warehouse") {
-        this.base.removeFromWarehouse(uid);
-      } else {
+      if (source === "warehouse") this.base.removeFromWarehouse(uid);
+      else {
         const rem = this.board.removeFromContainer(source, uid);
         if (!rem.ok) return rem;
       }
@@ -338,7 +485,7 @@
       return res;
     }
 
-    // ==================== 双上下文已知配方合成（基地 / 探索现场） ====================
+    // ==================== 双上下文已知配方合成 ====================
     _buildCraftContainers() {
       const basePool = {
         storage: this.board.containers.storage,
@@ -351,9 +498,7 @@
 
       const bankList = [];
       for (const [mid, count] of Object.entries(this.base.materialBank)) {
-        for (let i = 0; i < count; i++) {
-          bankList.push({ uid: `bank_${mid}_${i}`, id: mid });
-        }
+        for (let i = 0; i < count; i++) bankList.push({ uid: `bank_${mid}_${i}`, id: mid });
       }
       return {
         bank: bankList,
@@ -365,9 +510,7 @@
     getCraftableRecipes(opts) {
       const containers = this._buildCraftContainers();
       const allOwned = [];
-      for (const arr of Object.values(containers)) {
-        for (const it of arr) allOwned.push(it);
-      }
+      for (const arr of Object.values(containers)) for (const it of arr) allOwned.push(it);
       return this.recipeManager.getVisibleRecipes(allOwned, {
         showAll: opts && opts.showAll !== undefined ? opts.showAll : true,
       });
@@ -378,22 +521,13 @@
         return { ok: false, reason: "当前阶段不可合成" };
       }
       if (!this.recipeManager.isUnlocked(recipeId)) {
-        return { ok: false, errorCode: "RECIPE_LOCKED", reason: "该配方尚未解锁，需通过探索掉落或基地科技习得" };
+        return { ok: false, errorCode: "RECIPE_LOCKED", reason: "该配方尚未解锁，需把蓝图卷轴带回基地或建设科技习得" };
       }
       const recipe = this.recipeManager.getRecipe(recipeId);
       if (!recipe) return { ok: false, reason: "未知配方" };
 
       const containers = this._buildCraftContainers();
-      const priority = {
-        bank: -2,
-        warehouse: -1,
-        storage: 0,
-        temporary: 1,
-        items: 2,
-        bags_empty: 3,
-        bags: 4,
-        relics: 5,
-      };
+      const priority = { bank: -2, warehouse: -1, storage: 0, temporary: 1, items: 2, bags_empty: 3, bags: 4, relics: 5 };
       const res = CraftKit.consumeMaterials(recipe, containers, {
         priority,
         isContainerEmpty: (bag) => this.board.grid.isBaseEmpty(bag.uid),
@@ -474,16 +608,14 @@
           healed += amt;
         }
       }
-      if (healed <= 0) {
-        return { ok: false, reason: "该消耗品为战斗专用（如耐力/剧毒药水），请在战斗中快捷服用" };
-      }
+      if (healed <= 0) return { ok: false, reason: "该消耗品为战斗专用，请在战斗中快捷服用" };
 
       this.board.removeFromContainer(source, uid);
       this.bus.emit("raid:field_consumable", { itemId: def.id, name: def.name, healed });
       return { ok: true, healed, hp: this.playerHp, maxHp: this.playerMaxHp };
     }
 
-    // ==================== 搜打撤主循环：出发 → 节点推进 → 战斗/应急撤离 → 结算 ====================
+    // ==================== 搜打撤主循环：出发 → 节点推进 → 信标撤离 / 追击战 / 1圈读条脱战 ====================
     selectZone(zoneId) {
       if (!this.zonesById.has(zoneId)) return { ok: false, reason: "未知区域" };
       const unlocked = this.base.getEffectiveBonuses().unlockedZones;
@@ -522,6 +654,7 @@
         seed: this.seed,
         raidIndex: this.base.stats.raidsStarted,
         pacing: this.zonesConfig.raidPacing,
+        greedTiers: this.zonesConfig.greedTiers,
         itemsById: this.itemsById,
         activeGearIds: this.activeGearIds,
       });
@@ -541,7 +674,7 @@
         return {
           ok: false,
           errorCode: "UNORGANIZED_TEMP",
-          reason: `临时区仍有 ${this.board.containers.temporary.length} 件未整理物资，请先收进储物格、放进背包、合成或丢弃`,
+          reason: `临时区仍有 ${this.board.containers.temporary.length} 件未整理物资，请先收进储物格、放入安全箱或丢弃`,
         };
       }
 
@@ -553,18 +686,16 @@
         this.bus.emit("raid:node", { type: "scavenge", node });
         return { ok: true, node };
       }
-
       if (node.type === "camp") {
         this.bus.emit("raid:node", { type: "camp", node });
         return { ok: true, node };
       }
-
       return this._startNodeBattle(node);
     }
 
     _startNodeBattle(node) {
       const bonuses = this.base.getEffectiveBonuses();
-      const battleSeed = `${this.seed}::r${this.base.stats.raidsStarted}::s${this.activeRaid.totalSteps}`;
+      const battleSeed = `${this.seed}::r${this.base.stats.raidsStarted}::s${this.activeRaid.totalSteps}${node.isExtractionPatrol ? "::patrol" : ""}`;
       const startStatuses = {};
       if (bonuses.battleStartStrength > 0) startStatuses.strength = bonuses.battleStartStrength;
 
@@ -574,6 +705,10 @@
         zone: this.activeRaid.zone,
         depth: node.depth,
         isBoss: Boolean(node.isBoss),
+        isExtractionPatrol: Boolean(node.isExtractionPatrol),
+        greedTier: node.greedTier || this.activeRaid.getGreedTier(),
+        escapeDamageReducePct: bonuses.escapeDamageReducePct,
+        channelEscapeLoops: this.zonesConfig.raidPacing.channelEscapeLoops || 1,
         encounter: node.encounter,
         seed: battleSeed,
         bagRegistry: this.bagRegistry,
@@ -601,34 +736,26 @@
         depth: node.depth,
         encounterName: node.encounter.name,
         isBoss: Boolean(node.isBoss),
+        isExtractionPatrol: Boolean(node.isExtractionPatrol),
       });
       return { ok: true, node, battle: this.activeBattle.snapshot() };
     }
 
     resolveCampChoice(choice) {
-      if (this.phase !== "explore" || !this.activeRaid) {
-        return { ok: false, reason: "当前不在营地节点" };
-      }
+      if (this.phase !== "explore" || !this.activeRaid) return { ok: false, reason: "当前不在营地节点" };
       const bonuses = this.base.getEffectiveBonuses();
       const res = this.activeRaid.resolveCamp(choice, this.playerMaxHp, bonuses.campHealPct);
       if (!res.ok) return res;
       this.playerHp = Math.min(this.playerMaxHp, this.playerHp + res.heal);
-      if (res.items && res.items.length > 0) {
-        this.phaseSm.send("enterLoot");
-      }
+      if (res.items && res.items.length > 0) this.phaseSm.send("enterLoot");
       this.bus.emit("raid:camp_resolved", res);
       return res;
     }
 
-    // 战中快捷服用消耗品（支持双层背包内或随身储物格中的战斗消耗品）
     useBattleConsumable(uid) {
-      if (this.phase !== "battle" || !this.activeBattle) {
-        return { ok: false, reason: "当前不在战斗中" };
-      }
+      if (this.phase !== "battle" || !this.activeBattle) return { ok: false, reason: "当前不在战斗中" };
       const inBoard = this.board.containers.items.find((x) => x.uid === uid);
-      if (inBoard) {
-        return this.activeBattle.useBattleConsumable(uid);
-      }
+      if (inBoard) return this.activeBattle.useBattleConsumable(uid);
       const sIdx = this.board.containers.storage.findIndex((x) => x.uid === uid);
       if (sIdx === -1) return { ok: false, reason: "找不到该消耗品" };
       const inst = this.board.containers.storage[sIdx];
@@ -662,42 +789,15 @@
       return { ok: true, itemId: def.id, name: def.name };
     }
 
-    // 战中紧急撤离指令
-    emergencyRetreatBattle() {
-      if (this.phase !== "battle" || !this.activeBattle || !this.activeRaid) {
-        return { ok: false, reason: "当前不在战斗中" };
-      }
-      const bonuses = this.base.getEffectiveBonuses();
-      const res = this.activeBattle.emergencyRetreat(
-        bonuses.retreatKeepRatio,
-        this.zonesConfig.raidPacing.retreatHpPenaltyPct ?? 0.12
-      );
-      if (!res.ok) return res;
+    // 战中启动/取消「撑完 1 整圈球道读条脱战」
+    startBattleChannelEscape() {
+      if (this.phase !== "battle" || !this.activeBattle) return { ok: false, reason: "当前不在战斗中" };
+      return this.activeBattle.startChannelEscape();
+    }
 
-      this._removeBattleConsumedFromBoard();
-      this.playerHp = res.hpRemaining;
-
-      const lostItems = [];
-      const dropRng = new RNGKit.RNG(this.seed).fork(`retreat::${this.base.stats.raidsStarted}::${this.activeRaid.totalSteps}`);
-      const unequippedPool = [
-        ...this.board.containers.storage.map((it) => ({ source: "storage", it })),
-        ...this.board.containers.temporary.map((it) => ({ source: "temporary", it })),
-      ];
-      const dropCount = Math.floor(unequippedPool.length * (1 - bonuses.retreatKeepRatio) + 1e-9);
-      const shuffled = dropRng.shuffle(unequippedPool);
-      const toDrop = new Set(shuffled.slice(0, dropCount).map((x) => x.it.uid));
-      for (const src of ["storage", "temporary"]) {
-        const kept = [];
-        for (const it of this.board.containers[src]) {
-          if (toDrop.has(it.uid)) lostItems.push({ id: it.id, name: this.itemsById[it.id]?.name || it.id });
-          else kept.push(it);
-        }
-        this.board.containers[src] = kept;
-      }
-
-      const settled = this._settleExtraction(true, lostItems, res.hpPenalty);
-      this.phaseSm.send("emergencyExtract");
-      return { ok: true, ...settled };
+    cancelBattleChannelEscape() {
+      if (this.phase !== "battle" || !this.activeBattle) return { ok: false, reason: "当前不在战斗中" };
+      return this.activeBattle.cancelChannelEscape();
     }
 
     _removeBattleConsumedFromBoard() {
@@ -713,12 +813,13 @@
       if (changed) this.board.rebuildGrid(false);
     }
 
+    // 战斗结束结算（victory / escaped / defeat）
     settleBattleResult() {
       if (this.phase !== "battle" || !this.activeBattle || !this.activeRaid) {
         return { ok: false, reason: "当前不在战斗结算态" };
       }
       const st = this.activeBattle.getStateName();
-      if (st !== "victory" && st !== "defeat") {
+      if (st !== "victory" && st !== "defeat" && st !== "escaped") {
         return { ok: false, reason: "战斗尚未结束" };
       }
       this._removeBattleConsumedFromBoard();
@@ -729,6 +830,23 @@
         return { ok: true, outcome: "defeat", ...settled };
       }
 
+      if (st === "escaped") {
+        // 读条撑完 1 圈脱战成功：保住画布装备、遗物与安全箱，丢弃 100% 未保护随身储物格/临时区行囊！
+        const droppedPouch = [];
+        for (const src of ["storage", "temporary"]) {
+          for (const it of this.board.containers[src]) {
+            const def = this.itemsById[it.id];
+            if (def && def.type === "blueprint") this.base.stats.blueprintsLostOnDeath += 1;
+            droppedPouch.push({ id: it.id, name: def ? def.name : it.id, isBlueprint: def?.type === "blueprint" });
+          }
+          this.board.containers[src] = [];
+        }
+        const settled = this._settleExtraction("battle_escape", droppedPouch);
+        this.phaseSm.send("escapeExtract");
+        return { ok: true, outcome: "escaped", ...settled };
+      }
+
+      // victory
       const bonuses = this.base.getEffectiveBonuses();
       this.playerHp = Math.max(1, this.activeBattle.engine.player.hp);
       if (bonuses.postBattleHealPct > 0) {
@@ -736,6 +854,7 @@
         this.playerHp = Math.min(this.playerMaxHp, this.playerHp + heal);
       }
 
+      const wasPatrol = this.activeBattle.isExtractionPatrol;
       const loot = this.activeRaid.resolveBattleVictoryLoot(
         this.recipeManager,
         bonuses,
@@ -744,30 +863,52 @@
       if (loot.isBoss && this.activeRaid.zone.id === "zone_4") {
         this.base.stats.bossDefeated = true;
       }
+
+      // 若是强行撤离引来的追击战且获胜：先收战利品并直接安全撤离！
+      if (wasPatrol) {
+        for (const it of loot.items) {
+          if (this.canStoreInPouch(1)) this.board.addAcquiredItem(it.id, "storage");
+          else this.board.addAcquiredItem(it.id, "temporary");
+        }
+        this.activeRaid.pendingLoot = [];
+        const settled = this._settleExtraction("patrol_extract", []);
+        this.phaseSm.send("patrolExtract");
+        return { ok: true, outcome: "patrol_extract", ...settled };
+      }
+
       this.activeBattle = null;
       this.phaseSm.send("toLoot");
       return { ok: true, outcome: "victory", loot };
     }
 
+    // 领取战利品（支持直接收入安全箱 "safebox"、储物格 "storage" 或临时区 "temporary"）
     claimLootItem(index, target) {
       if (this.phase !== "loot" || !this.activeRaid) return { ok: false, reason: "当前不在战利品阶段" };
       if (index < 0 || index >= this.activeRaid.pendingLoot.length) return { ok: false, reason: "无效索引" };
-      const [entry] = this.activeRaid.pendingLoot.splice(index, 1);
-      let dest = target || "auto";
-      let added;
+      const entry = this.activeRaid.pendingLoot[index];
+      const dest = target || "auto";
+
+      if (dest === "safebox") {
+        const fit = this.findFirstFitSafeBox(entry.id);
+        if (!fit) {
+          return { ok: false, errorCode: "SAFEBOX_FULL", reason: `加密安全箱空间不足（${this.safeBoxGrid.map.size}/${this.safeBoxCols * this.safeBoxRows} 格）` };
+        }
+        this.activeRaid.pendingLoot.splice(index, 1);
+        const sbInst = { uid: this._nextSafeUid(), id: entry.id, x: fit.x, y: fit.y, rotation: fit.rotation };
+        this.safeBoxItems.push(sbInst);
+        this._rebuildSafeBoxGrid();
+        return { ok: true, dest: "safebox", inst: sbInst };
+      }
+
+      this.activeRaid.pendingLoot.splice(index, 1);
       if (dest === "auto" || dest === "storage") {
         if (this.canStoreInPouch(1)) {
-          added = this.board.addAcquiredItem(entry.id, "storage");
-          dest = added.container;
-        } else {
-          added = this.board.addAcquiredItem(entry.id, "temporary");
-          dest = added.container;
+          const added = this.board.addAcquiredItem(entry.id, "storage");
+          return { ok: true, dest: added.container, inst: added.item };
         }
-      } else {
-        added = this.board.addAcquiredItem(entry.id, "temporary");
-        dest = added.container;
       }
-      return { ok: true, dest, inst: added.item };
+      const added = this.board.addAcquiredItem(entry.id, "temporary");
+      return { ok: true, dest: added.container, inst: added.item };
     }
 
     claimAllLoot() {
@@ -782,35 +923,84 @@
     finishLootAndContinue() {
       if (this.phase !== "loot" || !this.activeRaid) return { ok: false, reason: "当前不在战利品阶段" };
       this.activeRaid.pendingLoot = [];
-      this.activeRaid.pendingRecipes = [];
       this.phaseSm.send("backToExplore");
       return { ok: true };
     }
 
+    // 撤离入口：信标激活时无损安全撤离；非信标区强撤将触发「撤离守门追击战」!
     extractSafely() {
       if ((this.phase !== "explore" && this.phase !== "loot") || !this.activeRaid) {
-        return { ok: false, reason: "仅探索或战利品阶段可安全撤离" };
+        return { ok: false, reason: "仅探索或战利品阶段可发起撤离" };
       }
       if (this.phase === "loot" && this.activeRaid.pendingLoot.length > 0) {
         this.claimAllLoot();
       }
-      const settled = this._settleExtraction(false, [], 0);
+
+      if (!this.activeRaid.isBeaconOpen()) {
+        // 非信标窗口强行撤离 → 触发撤离守门追击战（玩家可打赢撤离，或在战中读条撑 1 圈抛包逃生！）
+        if (this.board.containers.temporary.length > 0) {
+          return {
+            ok: false,
+            errorCode: "UNORGANIZED_TEMP",
+            reason: `发射撤离信号前请先整理临时区 ${this.board.containers.temporary.length} 件物品（可塞入安全箱或丢弃）`,
+          };
+        }
+        const patrolNode = this.activeRaid.buildExtractionPatrol();
+        const bRes = this._startNodeBattle(patrolNode);
+        return { ok: true, triggeredPatrol: true, ...bRes };
+      }
+
+      const settled = this._settleExtraction("safe_extract", []);
       this.phaseSm.send("extract");
-      return { ok: true, ...settled };
+      return { ok: true, triggeredPatrol: false, ...settled };
     }
 
-    _settleExtraction(isEmergency, lostItems, hpPenalty) {
-      const depositedMaterials = {};
-      let materialCount = 0;
+    // 结算所有从安全箱带回基地的物品（撤离或战败通用）
+    _processSafeBoxReturn(fromDefeat) {
+      const matList = [];
+      const unlockedRecipes = [];
+      const gearToWarehouse = [];
+      const remainingSafe = [];
 
-      const sweepList = (arr) => {
+      for (const it of this.safeBoxItems) {
+        const def = this.itemsById[it.id];
+        if (!def) continue;
+        if (def.type === "material") {
+          matList.push(it.id);
+        } else if (def.type === "blueprint" && def.recipeTargetId) {
+          const u = this.recipeManager.unlock(def.recipeTargetId, fromDefeat ? "safebox_on_defeat" : "safebox_extract");
+          if (u.ok && u.newlyUnlocked) {
+            unlockedRecipes.push(def.recipeTargetId);
+            if (fromDefeat) this.base.stats.blueprintsSavedBySafeBox += 1;
+          }
+        } else if (fromDefeat) {
+          // 战败时安全箱内的珍贵装备自动安全转入基地仓库
+          this.base.addToWarehouse(it.id);
+          gearToWarehouse.push(it.id);
+        } else {
+          // 正常撤离时装备留在安全箱中方便玩家自行整理（或玩家也可手动取出）
+          remainingSafe.push(it);
+        }
+      }
+      this.safeBoxItems = remainingSafe;
+      this._rebuildSafeBoxGrid();
+      return { matList, unlockedRecipes, gearToWarehouse };
+    }
+
+    _settleExtraction(mode, lostItems) {
+      const collectedMats = [];
+      const unlockedRecipes = [];
+      const movedToWarehouse = [];
+
+      const sweepArr = (arr) => {
         const keep = [];
         for (const it of arr) {
           const def = this.itemsById[it.id];
           if (def && def.type === "material") {
-            this.base.addMaterial(it.id, 1);
-            depositedMaterials[it.id] = (depositedMaterials[it.id] || 0) + 1;
-            materialCount += 1;
+            collectedMats.push(it.id);
+          } else if (def && def.type === "blueprint" && def.recipeTargetId) {
+            const u = this.recipeManager.unlock(def.recipeTargetId, "extracted_scroll");
+            if (u.ok && u.newlyUnlocked) unlockedRecipes.push(def.recipeTargetId);
           } else {
             keep.push(it);
           }
@@ -818,28 +1008,61 @@
         return keep;
       };
 
-      this.board.containers.storage = sweepList(this.board.containers.storage);
-      this.board.containers.temporary = sweepList(this.board.containers.temporary);
-      const boardMats = this.board.containers.items.filter((it) => this.itemsById[it.id]?.type === "material");
-      if (boardMats.length > 0) {
-        for (const bm of boardMats) {
-          const idx = this.board.containers.items.findIndex((x) => x.uid === bm.uid);
+      this.board.containers.storage = sweepArr(this.board.containers.storage);
+      this.board.containers.temporary = sweepArr(this.board.containers.temporary);
+
+      // 画布上的原素材与蓝图卷轴也自动归库/破译
+      const boardSpecial = this.board.containers.items.filter((it) => {
+        const t = this.itemsById[it.id]?.type;
+        return t === "material" || t === "blueprint";
+      });
+      if (boardSpecial.length > 0) {
+        for (const bs of boardSpecial) {
+          const idx = this.board.containers.items.findIndex((x) => x.uid === bs.uid);
           if (idx !== -1) this.board.containers.items.splice(idx, 1);
-          this.base.addMaterial(bm.id, 1);
-          depositedMaterials[bm.id] = (depositedMaterials[bm.id] || 0) + 1;
-          materialCount += 1;
+          const def = this.itemsById[bs.id];
+          if (def.type === "material") collectedMats.push(bs.id);
+          else if (def.type === "blueprint" && def.recipeTargetId) {
+            const u = this.recipeManager.unlock(def.recipeTargetId, "extracted_scroll");
+            if (u.ok && u.newlyUnlocked) unlockedRecipes.push(def.recipeTargetId);
+          }
         }
         this.board.rebuildGrid(false);
       }
 
-      const movedToWarehouse = [];
+      // 只有活着通过撤离信标或击退追击队带回的随身原素材，才享受本趟「深入贪心倍率」提纯加成！
+      const greedMult = this.activeRaid.getGreedTier().mult || 1.0;
+      const applyGreed = mode === "safe_extract" || mode === "patrol_extract";
+      const multipliedPouchMats = [];
+      if (applyGreed && greedMult > 1.0 && collectedMats.length > 0) {
+        const byId = {};
+        for (const id of collectedMats) byId[id] = (byId[id] || 0) + 1;
+        for (const [id, cnt] of Object.entries(byId)) {
+          const boosted = Math.max(cnt, Math.round(cnt * greedMult));
+          for (let i = 0; i < boosted; i++) multipliedPouchMats.push(id);
+        }
+      } else {
+        multipliedPouchMats.push(...collectedMats);
+      }
+
+      // 加密安全箱内的原素材与蓝图卷轴安全结算（保本 ×1.0，不叠加贪心倍率）
+      const sbRes = this._processSafeBoxReturn(false);
+      const allIncomingMats = [...multipliedPouchMats, ...sbRes.matList];
+      unlockedRecipes.push(...sbRes.unlockedRecipes);
+
+      // 临时区剩余成品转入基地仓库
       for (const it of this.board.containers.temporary) {
         this.base.addToWarehouse(it.id);
         movedToWarehouse.push(it.id);
       }
       this.board.containers.temporary = [];
 
-      if (isEmergency) this.base.stats.raidsEmergencyExtracted += 1;
+      // 归入基地材料库（若存在战败赊账，优先扣除偿还！）
+      const dep = this.base.depositMaterialsWithDebt(allIncomingMats);
+      const depositedMaterials = {};
+      for (const m of dep.kept) depositedMaterials[m] = (depositedMaterials[m] || 0) + 1;
+
+      if (mode === "battle_escape") this.base.stats.raidsEscapedInBattle += 1;
       else this.base.stats.raidsExtracted += 1;
 
       if (this.activeRaid.zone.index > this.base.stats.bestZoneIndex) {
@@ -851,18 +1074,20 @@
 
       this.tutorialDismissed = true;
       this.lastOutcome = {
-        type: isEmergency ? "emergency_extract" : "safe_extract",
+        type: mode,
         zoneId: this.activeRaid.zone.id,
         zoneName: this.activeRaid.zone.name,
         maxDepth: this.activeRaid.summary.maxDepthReached,
+        greedMult: this.activeRaid.getGreedTier().mult,
         battlesWon: this.activeRaid.summary.battlesWon,
         bossDefeated: this.activeRaid.summary.bossDefeated,
         depositedMaterials,
-        materialCount,
+        materialCount: dep.kept.length,
+        debtRepaid: dep.repaid,
+        remainingDebt: dep.remainingDebt,
         movedToWarehouse,
-        recipesLearned: [...this.activeRaid.summary.recipesLearned],
+        recipesLearned: unlockedRecipes,
         lostItems: lostItems || [],
-        hpPenalty: hpPenalty || 0,
       };
       this.activeBattle = null;
       this.activeRaid = null;
@@ -872,21 +1097,37 @@
     }
 
     _settleDefeat() {
+      // 统计所有被清空的未保护物品与未带出蓝图卷轴！
+      const lostBlueprints = [];
+      const inspectRisk = (arr) => {
+        for (const it of arr) {
+          const def = this.itemsById[it.id];
+          if (def && def.type === "blueprint") {
+            lostBlueprints.push(def.recipeTargetId);
+            this.base.stats.blueprintsLostOnDeath += 1;
+          }
+        }
+      };
+      inspectRisk(this.board.containers.items);
+      inspectRisk(this.board.containers.storage);
+      inspectRisk(this.board.containers.temporary);
+
       const wipedCount =
         this.board.containers.items.length +
+        this.board.containers.relics.length +
         this.board.containers.storage.length +
         this.board.containers.temporary.length +
         Math.max(0, this.board.containers.bags.length - 2);
 
-      // 风险区清空：重置画布为开局 5 格小包；已装备遗物栏作为保险区保留；基地材料库/仓库/科技/蓝图 100% 完好
-      const savedRelics = this.board.containers.relics.map((r) => ({ ...r }));
+      // 战败硬惩罚：清空随身双层背包、参战遗物栏、储物格、临时区！仅「加密安全箱」内物品 100% 保留！
       const bonuses = this.base.getEffectiveBonuses();
       this.board = this._createFreshBoard(bonuses);
-      this.board.containers.relics = savedRelics;
-      this.board.rebuildRelicGrid();
+
+      const sbRes = this._processSafeBoxReturn(true);
+      this.base.addMaterialsList(sbRes.matList); // 安全箱保下来的素材不扣债直接入库
 
       this.base.stats.raidsFailed += 1;
-      const emergencyKit = this.base.ensureAntiSoftlock(this.board);
+      const loan = this.base.ensureAntiSoftlock(this.board);
 
       this.lastOutcome = {
         type: "defeat",
@@ -894,10 +1135,16 @@
         zoneName: this.activeRaid ? this.activeRaid.zone.name : "",
         maxDepth: this.activeRaid ? this.activeRaid.summary.maxDepthReached : 1,
         battlesWon: this.activeRaid ? this.activeRaid.summary.battlesWon : 0,
-        recipesLearned: this.activeRaid ? [...this.activeRaid.summary.recipesLearned] : [],
         wipedCount,
-        emergencyKitGranted: emergencyKit.granted,
-        emergencyKitMaterials: emergencyKit.materials || [],
+        lostBlueprints,
+        savedBySafeBox: {
+          materials: sbRes.matList,
+          recipesUnlocked: sbRes.unlockedRecipes,
+          gear: sbRes.gearToWarehouse,
+        },
+        emergencyLoanGranted: loan.granted,
+        emergencyLoanDebtAdded: loan.debtAdded,
+        totalDebt: this.base.debtMaterials,
       };
       this.activeBattle = null;
       this.activeRaid = null;
@@ -932,7 +1179,7 @@
           active: true,
           step: 1,
           headline: "教程 1/3：使用基地教程素材（铁×2 + 木×1）合成你的第一把【铁剑】",
-          hint: "开局仅 60 HP 与 5 格拼装小包，没有武器无法在浅层废墟存活！点击右侧「已知配方」合成铁剑。",
+          hint: "开局仅 60 HP 与 5 格小包！合成铁剑武装自己，战败将失去所有未放入「加密安全箱」的装备与蓝图！",
         };
       }
       if (!swordOnBoard || !triggersActive) {
@@ -946,28 +1193,30 @@
       return {
         active: true,
         step: 3,
-        headline: "教程 3/3：整备完成！点击「出发探索」进入浅层废墟搜刮原素材与【生命药水】蓝图",
-        hint: "首趟切忌贪深，拿到原素材与新配方后随时可点「见好就收·安全撤离」回基地建科技！",
+        headline: "教程 3/3：整备完成！出发搜刮原素材与实体蓝图——贵重卷轴记得塞进左下角「加密安全箱」！",
+        hint: "越深贪心倍率越高（×1.0→×2.6），但必须抵达撤离信标或战中撑完 1 圈脱战才能带回家！",
       };
     }
 
-    // ==================== SHA-256 防篡改存档导入/导出 ====================
+    // ==================== SHA-256 防篡改存档 ====================
     serializeSave() {
       return {
-        version: 1,
+        version: 2,
         seed: this.seed,
         selectedZoneId: this.selectedZoneId,
         tutorialDismissed: this.tutorialDismissed,
         boardLayout: this.board.snapshotLayout(),
         boardUidCounter: this.board.uidCounter,
         boardCounters: { ...this.board.counterValues },
+        safeBoxItems: this.safeBoxItems.map((x) => ({ ...x })),
+        safeUid: this._safeUid,
         recipeManager: this.recipeManager.serialize(),
         base: this.base.serialize(),
       };
     }
 
     restoreSave(data) {
-      if (!data || data.version !== 1) return { ok: false, reason: "不支持的存档版本" };
+      if (!data || (data.version !== 1 && data.version !== 2)) return { ok: false, reason: "不支持的存档版本" };
       this.initNewProfile(data.seed || this.seed);
       this.selectedZoneId = data.selectedZoneId || "zone_1";
       this.tutorialDismissed = Boolean(data.tutorialDismissed);
@@ -976,9 +1225,13 @@
       const bonuses = this.base.getEffectiveBonuses();
       this.board.relicCols = bonuses.relicCols;
       this.board.relicRows = bonuses.relicRows;
+      this.safeBoxCols = bonuses.safeBoxCols;
+      this.safeBoxRows = bonuses.safeBoxRows;
       if (data.boardLayout) this.board.restoreLayout(data.boardLayout);
       if (data.boardUidCounter) this.board.uidCounter = data.boardUidCounter;
       if (data.boardCounters) this.board.counterValues = { ...data.boardCounters };
+      if (Array.isArray(data.safeBoxItems)) this.safeBoxItems = data.safeBoxItems.map((x) => ({ ...x }));
+      if (data.safeUid) this._safeUid = data.safeUid;
       this._syncPlayerCaps(true);
       this.phaseSm.state = "base";
       this.activeRaid = null;
@@ -1006,11 +1259,12 @@
       return this.restoreSave(res.data);
     }
 
-    // ==================== 完整只读快照（供薄 UI 渲染） ====================
+    // ==================== 完整只读快照 ====================
     getState() {
       const bonuses = this.base.getEffectiveBonuses();
       const selectedZone = this.zonesById.get(this.selectedZoneId) || this.zonesConfig.zones[0];
-      const dropProfile = this.recipeManager.getEffectiveDropProfile(selectedZone, bonuses);
+      const greedTier = this.activeRaid ? this.activeRaid.getGreedTier() : this.zonesConfig.greedTiers[0];
+      const dropProfile = this.recipeManager.getEffectiveDropProfile(selectedZone, bonuses, greedTier);
       const canStart = this.board.canStartBattle();
 
       return {
@@ -1020,6 +1274,7 @@
         playerMaxHp: this.playerMaxHp,
         bonuses,
         dropProfile,
+        greedTiers: this.zonesConfig.greedTiers,
         selectedZoneId: this.selectedZoneId,
         zones: this.zonesConfig.zones.map((z) => ({
           id: z.id,
@@ -1037,6 +1292,13 @@
         tutorial: this.getTutorialProgress(),
         recipeProgress: this.recipeManager.getProgress(),
         recipes: this.getCraftableRecipes({ showAll: true }),
+        safeBox: {
+          cols: this.safeBoxCols,
+          rows: this.safeBoxRows,
+          usedCells: this.safeBoxGrid.map.size,
+          maxCells: this.safeBoxCols * this.safeBoxRows,
+          items: this.safeBoxItems.map((x) => ({ ...x })),
+        },
         board: {
           cols: this.board.cols,
           rows: this.board.rows,
@@ -1064,6 +1326,7 @@
         base: {
           materialBank: { ...this.base.materialBank },
           totalMaterials: this.base.getTotalMaterialCount(),
+          debtMaterials: this.base.debtMaterials,
           warehouse: this.base.warehouse.map((x) => ({
             ...x,
             def: this.itemsById[x.id],
