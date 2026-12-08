@@ -1,0 +1,286 @@
+{
+  "adventurer": {
+    "id": "adventurer",
+    "name": "冒险家",
+    "description": "经验丰富的冒险家，装备均衡，适合新手入门。",
+    "enabled": true,
+    "avatarAsset": "冒险家_立绘-BnBR_UdI.png",
+    "fullBodyAsset": "冒险家_全身-DxC0e9Fi.png",
+    "initialHealth": 120,
+    "initialMaxHealth": 120,
+    "initialGold": 30,
+    "initialRefreshCost": 1,
+    "initialMaxStamina": 50,
+    "initialStaminaRegen": 0.15,
+    "initialBallSpeed": 5,
+    "itemPoolCharacterIds": [
+      "adventurer"
+    ],
+    "canUseAllCharacterExclusiveItems": false,
+    "initialItems": [
+      {
+        "id": "starter_bag",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "iron_sword",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "despair_blade",
+        "x": 4,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "health_potion_small",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "storage"
+      },
+      {
+        "id": "blood_orb",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "relic"
+      }
+    ]
+  },
+  "priestess": {
+    "id": "priestess",
+    "name": "牧师",
+    "description": "虔诚的神殿牧师，擅长治疗与守护，以信仰之力庇护同行者。",
+    "enabled": false,
+    "avatarAsset": "牧师_立绘-Gf616IAj.png",
+    "fullBodyAsset": "牧师_全身-C4xxJ8Pb.png",
+    "initialHealth": 100,
+    "initialMaxHealth": 100,
+    "initialGold": 30,
+    "initialRefreshCost": 1,
+    "initialMaxStamina": 40,
+    "initialStaminaRegen": 0.12,
+    "initialBallSpeed": 4,
+    "itemPoolCharacterIds": [
+      "priestess"
+    ],
+    "canUseAllCharacterExclusiveItems": false,
+    "initialItems": [
+      {
+        "id": "sacred_pouch",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "magic_orb",
+        "x": 4,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "apprentice_staff",
+        "x": 5,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "healing_stone",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "grace_emblem",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "relic"
+      }
+    ]
+  },
+  "assassin": {
+    "id": "assassin",
+    "name": "刺客",
+    "description": "身手矫健的刺客，擅长暗器，以敏捷制敌。",
+    "enabled": true,
+    "avatarAsset": "刺客_立绘-gEaDDCKX.png",
+    "fullBodyAsset": "刺客_全身-rF5bVuMW.png",
+    "initialHealth": 110,
+    "initialMaxHealth": 110,
+    "initialGold": 36,
+    "initialRefreshCost": 1,
+    "initialMaxStamina": 40,
+    "initialStaminaRegen": 0.14,
+    "initialBallSpeed": 6,
+    "itemPoolCharacterIds": [
+      "assassin"
+    ],
+    "canUseAllCharacterExclusiveItems": false,
+    "initialItems": [
+      {
+        "id": "hidden_weapon_case",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "fanny_pack",
+        "x": 5,
+        "y": 3,
+        "rotation": 1,
+        "placement": "bag"
+      },
+      {
+        "id": "dagger",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "dagger",
+        "x": 4,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "storm_blossom",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "relic"
+      }
+    ]
+  },
+  "ranger": {
+    "id": "ranger",
+    "name": "游侠",
+    "description": "善用短弓与箭矢的林地游侠，能在安全距离外稳定输出。",
+    "enabled": false,
+    "avatarAsset": "游侠_立绘-DwptLppD.png",
+    "fullBodyAsset": "游侠_全身-CiH-z7ie.png",
+    "initialHealth": 120,
+    "initialMaxHealth": 120,
+    "initialGold": 30,
+    "initialRefreshCost": 1,
+    "initialMaxStamina": 50,
+    "initialStaminaRegen": 0.18,
+    "initialBallSpeed": 5,
+    "itemPoolCharacterIds": [
+      "ranger"
+    ],
+    "canUseAllCharacterExclusiveItems": false,
+    "initialItems": [
+      {
+        "id": "quiver",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "leather_bag",
+        "x": 5,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "short_bow",
+        "x": 6,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "feather_arrow",
+        "x": 4,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "feather_arrow",
+        "x": 4,
+        "y": 4,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "feather_sigil",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "relic"
+      }
+    ]
+  },
+  "wanderer": {
+    "id": "wanderer",
+    "name": "流浪者",
+    "description": "不受流派束缚的流浪者，孑然一身，却能驾驭所有角色专属物品。",
+    "enabled": false,
+    "avatarAsset": "散人_立绘-CcBRBtn7.png",
+    "fullBodyAsset": "散人_全身-Dkddbl_x.png",
+    "initialHealth": 100,
+    "initialMaxHealth": 100,
+    "initialGold": 50,
+    "initialRefreshCost": 1,
+    "initialMaxStamina": 50,
+    "initialStaminaRegen": 0.15,
+    "initialBallSpeed": 5,
+    "itemPoolCharacterIds": [
+      "adventurer",
+      "priestess",
+      "assassin",
+      "ranger",
+      "wanderer"
+    ],
+    "canUseAllCharacterExclusiveItems": true,
+    "initialItems": [
+      {
+        "id": "treasure_basin",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "bag"
+      },
+      {
+        "id": "stone",
+        "x": 3,
+        "y": 3,
+        "rotation": 0,
+        "placement": "backpack"
+      },
+      {
+        "id": "slingshot",
+        "x": 4,
+        "y": 3,
+        "rotation": 2,
+        "placement": "backpack"
+      },
+      {
+        "id": "money_turtle",
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "placement": "relic"
+      }
+    ]
+  }
+}

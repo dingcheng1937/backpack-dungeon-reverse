@@ -11,3 +11,10 @@ save_decoded.json
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# One-off verification artifacts (not versioned)
+MVP验证报告.html
+mvp_prototype/screenshots/
+
+# On-demand unpacked original game textures for local comparison (copyrighted / large)
+original_restore/assets_local/
