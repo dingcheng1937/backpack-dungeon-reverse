@@ -21,6 +21,7 @@
       <button id="btnUndo" title="撤销上一步布局整理">↶ 撤销</button>
       <button id="btnRedo" title="重做布局整理">↷ 重做</button>
       <button id="btnBagsOnly" title="切换只看底层包裹（便于查看包裹被动与扩格）">👁 只看包裹：关</button>
+      <button id="btnMute" title="开关 WebAudio 合成音效">🔊 音效：开</button>
       <button id="btnSaveModal">💾 存档导入/导出</button>
       <button id="btnRestart" class="bad">重开选角</button>
     </div>
@@ -69,10 +70,17 @@
 
       <div class="card">
         <div class="card-head">
-          <h3 class="card-title">💎 遗物栏（5×3 · 全局被动）<span id="relicCount">0</span></h3>
-          <span class="hint">不占画布格位，开战自动生效</span>
+          <h3 class="card-title">💎 遗物栏（5×3 真实空间网格 · 全局被动）<span id="relicCount">0/15格</span></h3>
+          <div class="btn-row">
+            <button id="btnRelicRotate" class="mini-btn" title="旋转选中遗物 90°">↻ 旋转</button>
+            <button id="btnRelicToStorage" class="mini-btn">卸下到储物格</button>
+            <button id="btnRelicSell" class="mini-btn warn">出售遗物</button>
+          </div>
         </div>
-        <div class="tray-grid" id="relicTray"></div>
+        <div class="relic-panel-wrap">
+          <canvas id="relicCanvas"></canvas>
+          <div class="hint" style="margin-top:4px">支持拖拽或点击调整 5×3 遗物排布，按 R/右键旋转；所有已装备遗物的真实效果开战自动生效。</div>
+        </div>
       </div>
     </section>
 
@@ -137,11 +145,12 @@
   <!-- 角色选择弹窗 -->
   <div class="modal-backdrop" id="charModal">
     <div class="modal-card">
-      <h2 style="margin:0 0 6px">选择角色 · 进入原版《背包地牢》首章（1~10 层）</h2>
-      <div class="hint">完全按原版 CharacterDatabase 开局：仅初始包裹覆盖的 8~9 格可放装备，通过商店买异形包裹扩格、旋转拼接触发孔与 Buff 接线。</div>
-      <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+      <h2 style="margin:0 0 6px">冒险家出征 · 原版《背包地牢》首章（1~10 层）</h2>
+      <div class="hint">单角色深度还原：初始 9 格探险者背包 + 201 件 100% 真实生效原版物品 + 5×3 遗物空间网格 + 第 5 层精英 / 第 10 层分裂 Boss 史莱姆王。</div>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <label class="hint">随机种子：</label>
         <input id="seedInput" value="bbdl-restore-001" style="background:#080c14;color:#e6edf3;border:1px solid #334155;border-radius:4px;padding:4px 8px;width:200px">
+        <button id="btnRandomSeed" class="mini-btn">🎲 随机新种子</button>
       </div>
       <div class="char-grid" id="charGrid"></div>
     </div>
@@ -191,7 +200,9 @@
   <script src="./core/battle_engine.js"></script>
   <script src="./core/run_controller.js"></script>
 
-  <!-- 4. 薄表现层（原版素材渲染 + 事件驱动） -->
+  <!-- 4. 薄表现层（原版素材渲染 + 5×3 遗物网格 + 合成音效 + 事件驱动） -->
+  <script src="./ui/sound_fx.js"></script>
+  <script src="./ui/relic_grid.js"></script>
   <script src="./ui/board_canvas.js"></script>
   <script src="./ui/battle_panel.js"></script>
   <script src="./ui/app.js"></script>

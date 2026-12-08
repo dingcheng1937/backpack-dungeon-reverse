@@ -230,6 +230,17 @@ button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
 .bar-hp { background: linear-gradient(90deg, #dc2626, #f87171); }
 .bar-stamina { background: linear-gradient(90deg, #0284c7, #38bdf8); }
 .bar-atk { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.bar-skill { background: linear-gradient(90deg, #7e22ce, #c084fc); }
+.skill-intent { margin-top: 4px; padding: 3px 5px; background: rgba(126, 34, 206, 0.14); border: 1px solid rgba(192, 132, 252, 0.25); border-radius: 5px; }
+.battle-potions { margin-top: 8px; }
+.relic-panel-wrap { display: flex; flex-direction: column; align-items: flex-start; }
+#relicCanvas { border-radius: 8px; border: 1px solid #3c341d; background: #090d16; cursor: pointer; max-width: 100%; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.summary-stat { background: #0d1420; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+.summary-stat strong { display: block; font-size: 16px; color: #f8fafc; }
+.summary-build { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.summary-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; background: #182334; border: 1px solid #32445e; font-size: 11px; }
+.summary-chip img { width: 18px; height: 18px; object-fit: contain; }
 .status-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .status-pill { padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #1e293b; border: 1px solid #334155; }
 

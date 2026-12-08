@@ -68,20 +68,32 @@ function makeRun(opts) {
 }
 
 (async () => {
-  console.log("\n=== Original Backpack Dungeons Restoration Gate (12 Suites) ===");
+  console.log("\n=== Original Backpack Dungeons Restoration Gate (16 Suites) ===");
 
-  // 1. 真实数据完整性与 EffectRegistry 覆盖率审计
-  test("1. 真实数据完整性（536物品/196配方/5角色/31怪物）与活跃池覆盖率", () => {
+  // 1. 真实数据完整性与 9 类全字段 100% 深度覆盖审计
+  test("1. 真实数据完整性（536物品/196配方/5角色/31怪物）与活跃池 9 类全字段 100% 真覆盖", () => {
     assert.strictEqual(itemsData.totalCount, 536);
     assert.strictEqual(itemsData.recipeCount, 196);
     assert.strictEqual(Object.keys(charactersData).length, 5);
     assert.strictEqual(Object.keys(floorsData.monstersByName).length, 31);
     assert.strictEqual(floorsData.floors.length, 30);
 
-    const cov = EffectRegistryKit.auditItemCoverage(itemsData.itemsById);
-    assert.ok(cov.fullCoverageRate >= 0.80, `全 536 物品支持率应≥80%，实际 ${(cov.fullCoverageRate * 100).toFixed(1)}%`);
+    const enabledChars = Object.values(charactersData).filter((c) => c.enabled);
+    assert.strictEqual(enabledChars.length, 1, "单角色聚焦阶段应仅启用冒险家");
+    assert.strictEqual(enabledChars[0].id, "adventurer");
 
-    // 活跃物品池必须覆盖全部 7 大品类
+    const covAll = EffectRegistryKit.auditItemCoverage(itemsData.itemsById);
+    assert.ok(covAll.fullCoverageRate >= 0.80, `全 536 物品核心支持率应≥80%，实际 ${(covAll.fullCoverageRate * 100).toFixed(1)}%`);
+
+    const activeMap = {};
+    for (const id of assetManifest.activeItemIds) activeMap[id] = itemsData.itemsById[id];
+    const covActive = EffectRegistryKit.auditItemCoverage(activeMap, { deep: true });
+    assert.strictEqual(
+      covActive.deepSupportedCount,
+      covActive.total,
+      `活跃池必须 9 类全字段 100% 覆盖（零白板），实际 ${covActive.deepSupportedCount}/${covActive.total}`
+    );
+
     const types = new Set(assetManifest.activeItemIds.map((id) => itemsData.itemsById[id].type));
     for (const needed of ["bag", "weapon", "defense", "accessory", "medium", "relic", "consumable"]) {
       assert.ok(types.has(needed), `活跃物品池缺少品类: ${needed}`);
@@ -539,6 +551,23 @@ function makeRun(opts) {
           assert.strictEqual(stRes.ok, true, stRes.reason);
         } else if (r.phase === "battle") {
           for (let t = 0; t < 800 && r.activeBattle && r.activeBattle.state === "running"; t++) {
+            // 策略 B 在战中低血或带负面时主动服用战中消耗品
+            if (smartBuild && t % 20 === 0) {
+              for (const u of r.getUsableBattleConsumables()) {
+                const effs = u.def.consumableEffects || [];
+                const isHeal = effs.some((e) => e.type === "heal");
+                const isCleanse = effs.some((e) => e.type === "remove_random_negative_status" || e.type === "clear_negative_status");
+                const isBuff = effs.some((e) => e.type === "add_player_status");
+                if (
+                  (isHeal && r.activeBattle.player.hp < r.activeBattle.player.maxHp * 0.55) ||
+                  (isCleanse && (r.activeBattle.player.statuses.get("poison") > 0 || r.activeBattle.player.statuses.get("burn") > 0)) ||
+                  (isBuff && t === 0)
+                ) {
+                  r.useConsumable(u.source, u.uid);
+                  break;
+                }
+              }
+            }
             r.stepBattle(0.1);
           }
           if (r.activeBattle && r.activeBattle.state === "running") {
@@ -596,8 +625,248 @@ function makeRun(opts) {
     console.log(`      策略 B (买包裹扩格+拼装构筑): 平均到达第 ${avgFB} 层 | 通关率=${Math.round((winsB / SEEDS) * 100)}% | 峰值可用格=${avgCB}`);
 
     assert.ok(avgCB > avgCA + 4, `构筑策略必须真实通过拼包裹扩容（${avgCA} → ${avgCB}）`);
-    assert.ok(avgFB > avgFA + 0.5, `拼装构筑平均层数(${avgFB})必须明显高于白板(${avgFA})`);
-    assert.ok(winsB > winsA, `拼装构筑 10 层通关数(${winsB}/${SEEDS})必须高于白板(${winsA}/${SEEDS})`);
+    assert.ok(winsA <= 1, `修复敌人词条与技能后，白板 9 格通关数(${winsA}/${SEEDS})应被压制至 ≤1`);
+    assert.ok(avgFB > avgFA + 1.0, `拼装构筑平均层数(${avgFB})必须大幅高于白板(${avgFA})`);
+    assert.ok(winsB > winsA, `拼装构筑 10 层通关数(${winsB}/${SEEDS})必须显著高于白板(${winsA}/${SEEDS})`);
+  });
+
+  // 13. 5×3 遗物空间网格：碰撞拦截、旋转、卸下与满格退回、旧存档自动排布
+  test("13. 5×3 真实遗物空间网格（形状占格 / 旋转 / 碰撞拦截 / 满格退回 / 存档兼容）", () => {
+    const r = makeRun({ characterId: "adventurer", seed: "relic-grid-01" });
+    assert.strictEqual(r.board.relicCols, 5);
+    assert.strictEqual(r.board.relicRows, 3);
+    assert.strictEqual(r.board.getRelicCapacity(), 15);
+    const startCells = r.board.getRelicOccupiedCellCount();
+    assert.ok(startCells >= 1, "冒险家开局嗜血珠应占 5×3 遗物格");
+
+    // 放入 2 格遗物狂心引擎（frenzy_loop_sigil: ▣▣）到 (1,0)，再尝试重叠到 (1,0) 必须被拦截
+    const add1 = r.board.addAcquiredItem("frenzy_loop_sigil", "temporary");
+    assert.strictEqual(r.board.placeRelicFromTray("temporary", add1.item.uid, 1, 0, 0).ok, true);
+    assert.strictEqual(r.board.canPlaceRelic("power_glove", 1, 0, 0).ok, false, "重叠位置必须拦截");
+
+    // 旋转狂心引擎（▣▣ → 竖向 2 格）应成功并改变占用坐标
+    assert.strictEqual(r.board.rotateRelic(add1.item.uid).ok, true);
+    assert.strictEqual(r.board.relicGrid.ownerOf(1, 1), add1.item.uid);
+
+    // 卸下到储物格后再填满 5×3（15 格），第 16 格遗物应自动退回 storage
+    assert.strictEqual(r.board.moveRelicToStorage(add1.item.uid).ok, true);
+    let overflowed = false;
+    for (let i = 0; i < 16; i++) {
+      const res = r.board.addAcquiredItem("blood_orb", "storage");
+      if (res.relicGridFull) overflowed = true;
+    }
+    assert.strictEqual(r.board.getRelicOccupiedCellCount(), 15, "5×3 遗物栏最多占满 15 格");
+    assert.strictEqual(overflowed, true, "满格后继续获得遗物必须安全退回储物格");
+  });
+
+  // 14. 21 种首章 relicEffects + 完圈/周期/计数实效回归
+  test("14. 遗物全量实效（最短圈速/武器增伤/毒转回血/拐角荆棘/低血爆发/免费刷新）+ 完圈/周期/计数", () => {
+    // 14a: 免费刷新遗物（lucky_d16 + lucky_dice 组合叠加 50% 免费概率，多刷几次必触发至少 1 次免费）
+    const rShop = makeRun({ characterId: "adventurer", seed: "free-refresh-seed" });
+    rShop.gold = 200;
+    rShop.board.addAcquiredItem("lucky_d16", "storage");
+    rShop.board.addAcquiredItem("lucky_dice", "storage");
+    let sawFree = false;
+    for (let i = 0; i < 12; i++) {
+      const ref = rShop.refreshShop();
+      if (ref.ok && ref.freeTriggered) { sawFree = true; break; }
+    }
+    assert.strictEqual(sawFree, true, "装备幸运骰子后多次刷新应触发免费刷新");
+
+    // 14b: 战斗遗物协同（狂心引擎/速环刻印降最短圈速 + 毁灭手套/粗粝战旗增伤 + 荆刺转轴拐角加荆棘 + 衔尾蛇环毒转回血 + 巡环护片完圈加甲 + 血魔心脏/血魔指骨低血触发）
+    const bRelic = new BattleEngine({
+      itemsById: itemsData.itemsById,
+      floor: 1,
+      seed: "relic-battle-01",
+      playerHp: 18, // < 20% 触发血魔心脏 & 血魔指骨
+      playerMaxHp: 120,
+      maxStamina: 80,
+      baseBallSpeed: 8,
+      minLoopTime: 2.0,
+      encounter: {
+        id: "relic_dummy",
+        name: "遗物验证木桩",
+        enemies: [{ name: "木桩", maxHp: 500, damage: 1, cooldown: 5, dodge: 0, affixes: [], skills: [] }],
+      },
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [
+        { uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 },
+        { uid: "pb1", id: "pounce_boxer", x: 1, y: 0, rotation: 0 }, // 周期攻击
+        { uid: "lb1", id: "leather_boots", x: 2, y: 0, rotation: 0 }, // 完圈加速
+      ],
+      relics: [
+        { uid: "r1", id: "swift_loop_sigil" },       // minLoopTime -0.5
+        { uid: "r2", id: "blood_demon_heart" },      // 低血 minLoopTime -0.5, 球速 +50%
+        { uid: "r3", id: "blood_demon_finger_bone" },// 低血一次获得 10 狂热 + 10 活力
+        { uid: "r4", id: "power_glove" },            // 武器伤害 +20%
+        { uid: "r5", id: "rough_battle_banner" },    // 每普通物品武器 +5%
+        { uid: "r6", id: "thorn_spindle" },          // 转弯 +1 荆棘
+        { uid: "r7", id: "blightmend_chalice" },     // 中毒伤害转回血
+        { uid: "r8", id: "loop_guard_plate" },       // 完圈计数加护甲
+        { uid: "r9", id: "blood_pact_sigil" },       // 物理 10% 吸血
+      ],
+    });
+    assert.ok(bRelic.runner.minLoopTime <= 1.01, `速环刻印+血魔心脏应将最短圈速压至 ≤1.0s，实际 ${bRelic.runner.minLoopTime}`);
+    assert.ok(bRelic.player.statuses.get("frenzy") >= 10 && bRelic.player.statuses.get("vitality") >= 10, "血魔指骨低血应赋予狂热与活力");
+    bRelic.player.statuses.add("poison", 5);
+    bRelic.start();
+    for (let i = 0; i < 80 && bRelic.state === "running"; i++) bRelic.step(0.05);
+
+    assert.ok(bRelic.player.statuses.get("thorns") >= 2, "荆刺转轴过拐角应叠加荆棘");
+    assert.ok(bRelic.stats.totalHeal >= 5, "衔尾蛇环毒转回血 + 血契印记物理吸血应累计治疗");
+    assert.ok(bRelic.stats.totalArmorGained >= 1, "巡环护片完圈应增加护甲");
+    assert.ok(bRelic.itemOverview.pb1 && bRelic.itemOverview.pb1.triggers >= 1, "跃拳袋鼠周期效果应自动触发攻击");
+    assert.ok(bRelic.runner.getTotalLoopSpeedBonus() > 0, "皮靴完圈应增加球道圈速加成");
+  });
+
+  // 15. 首章精英与第 10 层 Boss 全机制回归（萨满回血 / 岩浆怪满圈灼烧+多技能 / 鲨蜥兽无敌 / 史莱姆王腐蚀+减速 / 蛇人封印 / 毒爆虫自爆 / 敌方荆棘与毒免）
+  test("15. 首章精英/Boss 与敌人全机制回归（heal_flat / 满圈灼烧 / 无敌 / 封印 / 腐蚀 / 自爆 / 敌方荆棘与毒免）", () => {
+    const shamanEnc = floorsData.encounters.find((e) => e.id === "dwarf-shaman-ettin");
+    const bShaman = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 5, seed: "shaman-check", encounter: shamanEnc,
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 }],
+    });
+    bShaman.enemies[1].hp = 50; // 让双头食人魔掉血
+    bShaman._executeEnemySkill(bShaman.enemies[0], bShaman.enemies[0].skills[0]);
+    assert.strictEqual(bShaman.enemies[1].hp, 60, "矮人萨满 heal_flat 应为血量最低队友回复 10 HP");
+
+    const magmaEnc = floorsData.encounters.find((e) => e.id === "magma-elemental");
+    const bMagma = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 5, seed: "magma-check", encounter: magmaEnc,
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 }],
+    });
+    bMagma._handleLoopComplete();
+    assert.ok(bMagma.player.statuses.get("burn") >= 2, "岩浆怪满圈词条应给玩家挂 2 层灼烧");
+    const castNames = new Set();
+    bMagma.bus.on("battle:enemy_skill", ({ payload }) => castNames.add(payload.skillName));
+    bMagma.start();
+    for (let i = 0; i < 320 && bMagma.state === "running"; i++) {
+      bMagma.player.hp = bMagma.player.maxHp;
+      bMagma.step(0.1);
+    }
+    assert.ok(castNames.has("熔岩喷射") && castNames.has("熔岩护甲"), `岩浆怪应轮换释放全部技能，实际: ${[...castNames].join(",")}`);
+
+    const sharkEnc = floorsData.encounters.find((e) => e.id === "shark-lizard");
+    const bShark = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 5, seed: "shark-check", encounter: sharkEnc,
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 }],
+    });
+    bShark.enemies[0].statuses.add("invincible", 1);
+    const invRes = bShark._dealDamageToEnemy(bShark.enemies[0], "w1", itemsData.itemsById.iron_sword, { baseDamage: 50, damageType: "physical" });
+    assert.strictEqual(invRes.amount, 0, "鲨蜥兽无敌期间应免疫全部伤害");
+
+    const slimeKingEnc = floorsData.encounters.find((e) => e.category === "boss" && (e.id.includes("slime") || e.name.includes("史莱姆王")));
+    assert.ok(slimeKingEnc, "第 10 层应存在史莱姆王 Boss 模板");
+    const bKing = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 10, seed: "king-check", encounter: slimeKingEnc,
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 }],
+    });
+    const kingSkills = new Set();
+    bKing.bus.on("battle:enemy_skill", ({ payload }) => kingSkills.add(payload.skillName));
+    bKing.start();
+    for (let i = 0; i < 200 && bKing.state === "running"; i++) {
+      bKing.player.hp = bKing.player.maxHp;
+      bKing.step(0.1);
+    }
+    assert.ok(kingSkills.has("腐蚀武器") && kingSkills.has("黏液减速"), `史莱姆王应轮换释放腐蚀与减速，实际: ${[...kingSkills].join(",")}`);
+
+    // 蛇人封印武器 + 敌方荆棘反伤 + 毒伤免疫 + 毒爆虫自爆
+    const bMisc = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 6, seed: "misc-enemy-check",
+      encounter: {
+        id: "misc", name: "词条组合",
+        enemies: [
+          {
+            name: "测试怪", maxHp: 100, damage: 5, cooldown: 3, dodge: 0,
+            affixes: [{ type: "thorns_on_start", value: 4 }, { type: "poison_damage_immunity", value: 1 }],
+            skills: [{ id: "seal", name: "蛇咒封印", cost: 1, effects: [{ type: "seal_weapon", duration: 3 }] }],
+          },
+          {
+            name: "毒爆虫", maxHp: 30, damage: 1, cooldown: 5, dodge: 0,
+            affixes: [{ type: "apply_player_status_on_death", statusType: "poison", statusStacks: 4 }],
+            skills: [{ id: "sd", name: "自爆", cost: 1, effects: [{ type: "self_destruct" }] }],
+          },
+        ],
+      },
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "w1", id: "iron_sword", x: 0, y: 0, rotation: 0 }],
+    });
+    const hp0 = bMisc.player.hp;
+    bMisc._dealDamageToEnemy(bMisc.enemies[0], "w1", itemsData.itemsById.iron_sword, { baseDamage: 10, damageType: "physical" });
+    assert.strictEqual(bMisc.player.hp, hp0 - 4, "敌方 thorns_on_start 应在受物理攻击时反伤 4 点");
+    bMisc.enemies[0].statuses.add("poison", 10);
+    const eHp0 = bMisc.enemies[0].hp;
+    bMisc._applyDotToEnemy(bMisc.enemies[0], "poison");
+    assert.strictEqual(bMisc.enemies[0].hp, eHp0, "敌方 poison_damage_immunity 应免疫中毒伤害");
+
+    bMisc._executeEnemySkill(bMisc.enemies[0], bMisc.enemies[0].skills[0]);
+    assert.strictEqual(bMisc.isItemSealed("w1"), true, "seal_weapon 应成功封印铁剑");
+    assert.strictEqual(bMisc._executeItemTrigger(bMisc.triggerEntryByUid.get("w1"), "circle", null, 0), false, "被封印武器不得触发");
+
+    bMisc._executeEnemySkill(bMisc.enemies[1], bMisc.enemies[1].skills[0]);
+    assert.strictEqual(bMisc.enemies[1].alive, false, "self_destruct 应使毒爆虫立即死亡");
+    assert.strictEqual(bMisc.player.statuses.get("poison"), 4, "毒爆虫自爆后应触发死亡词条挂 4 层毒");
+  });
+
+  // 16. 原版状态时序衰减、损血倍率与战中服用消耗品（耐力药水/苔药）
+  test("16. 状态定时衰减（力量/活力/庇护/狂热）+ 损血比例乘算 + 战中服用耐力药水与苔药", () => {
+    const r = makeRun({ characterId: "adventurer", seed: "battle-potion-01" });
+    const potSt = r.board.addAcquiredItem("stamina_potion", "storage");
+    const potMoss = r.board.addAcquiredItem("moss_remedy", "storage");
+    assert.strictEqual(r.startBattle().ok, true);
+
+    const b = r.activeBattle;
+    // 庇护应直接抵挡一次负面状态
+    b._addPlayerStatus("shelter", 1, "测试庇护");
+    assert.strictEqual(b._addPlayerStatus("poison", 5, "测试毒"), false, "庇护应抵挡负面状态");
+    assert.strictEqual(b.player.statuses.get("poison"), 0);
+    assert.strictEqual(b.player.statuses.get("shelter"), 0);
+
+    // 挂毒后在战斗中直接服用苔药与耐力药水
+    b._addPlayerStatus("poison", 6, "测试毒");
+    const usable = r.getUsableBattleConsumables();
+    assert.ok(usable.some((u) => u.uid === potSt.item.uid) && usable.some((u) => u.uid === potMoss.item.uid), "战中应列出耐力药水与苔药");
+    assert.strictEqual(r.useConsumable("storage", potMoss.item.uid).ok, true);
+    assert.strictEqual(b.player.statuses.get("poison"), 0, "战中服用苔药应立即移除中毒");
+    assert.strictEqual(r.useConsumable("storage", potSt.item.uid).ok, true);
+    assert.strictEqual(b.player.statuses.get("vitality"), 8, "战中服用耐力药水应获得 8 层活力");
+
+    // 活力 2 秒后衰减 1 层且提升耐力回复速率（空装备对照验证纯耐力恢复速率 +50%）
+    b.step(2.05);
+    assert.strictEqual(b.player.statuses.get("vitality"), 7, "活力应每 2 秒衰减 1 层");
+
+    const makeStaminaBattle = (withVitality) => {
+      const bt = new BattleEngine({
+        itemsById: itemsData.itemsById, floor: 1, seed: "vit-regen",
+        maxStamina: 50, staminaRegenRate: 0.15,
+        encounter: { id: "d", name: "木桩", enemies: [{ name: "木桩", maxHp: 500, damage: 1, cooldown: 9, dodge: 0, affixes: [], skills: [] }] },
+        bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+        items: [],
+      });
+      bt.player.stamina = 10;
+      if (withVitality) bt.player.statuses.add("vitality", 5);
+      bt.start();
+      bt.step(2.0);
+      return bt.player.stamina;
+    };
+    const stNormal = makeStaminaBattle(false);
+    const stVit = makeStaminaBattle(true);
+    assert.ok(stVit - stNormal >= 7, `活力状态下 2 秒耐力回复应受 +50% 加成（常态 ${stNormal.toFixed(1)} vs 活力 ${stVit.toFixed(1)}）`);
+
+    // 校验短刀 damageScaleWithLostHp 按已损生命比例乘算（半血时 1.5x）
+    const bLow = new BattleEngine({
+      itemsById: itemsData.itemsById, floor: 1, seed: "lost-hp-check",
+      playerHp: 60, playerMaxHp: 120, maxStamina: 60,
+      encounter: { id: "d", name: "木桩", enemies: [{ name: "木桩", maxHp: 200, damage: 1, cooldown: 9, dodge: 0, affixes: [], skills: [] }] },
+      bags: [{ uid: "b1", id: "starter_bag", x: 0, y: 0, rotation: 0 }],
+      items: [{ uid: "d1", id: "despair_blade", x: 0, y: 0, rotation: 0 }], // 基础 8 伤，半血应 ×1.5 = 12 伤
+    });
+    bLow._executeItemTrigger(bLow.triggerEntryByUid.get("d1"), "circle", null, 0);
+    assert.strictEqual(bLow.enemies[0].hp, 200 - 12, "半血短刀应按已损生命比例乘算造成 12 点伤害（而非固定平加）");
   });
 
   console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===\n`);
