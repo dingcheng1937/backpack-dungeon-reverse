@@ -292,8 +292,8 @@ const TECH_TREE = [
     cost: { mat_wood: 1, mat_cloth: 2 },
     unlockRecipes: ["pocket_bag", "leather_bag", "leather_boots", "stamina_gloves"],
     grantItems: ["leather_bag"],
-    bonuses: { storageCapacityBonus: 4, safeBoxCols: 2, safeBoxRows: 2 },
-    summary: "加密安全箱扩至 2×2（4格），竣工赠送【布包 2×2】；储物格 +4（12→16）",
+    bonuses: { storageCols: 8, storageRows: 3, safeBoxCols: 2, safeBoxRows: 2 },
+    summary: "加密安全箱扩至 2×2（4格），竣工赠送【布包 2×2】；随身储物格扩至 8×3（24格）",
   },
   {
     id: "pack_2",
@@ -306,8 +306,8 @@ const TECH_TREE = [
     cost: { mat_cloth: 2, mat_iron: 2, mat_wood: 2 },
     unlockRecipes: ["fanny_pack", "travel_bag", "hunter_pack", "gale_gloves", "swift_boots"],
     grantItems: ["fanny_pack"],
-    bonuses: { storageCapacityBonus: 4, ballSpeedBonus: 0.40, upgradeStarterToNineCell: true },
-    summary: "基地默认底包永久升为 9 格探险者背包，竣工赠【腰包】；储物 16→20，球速 +0.40",
+    bonuses: { storageCols: 10, storageRows: 3, ballSpeedBonus: 0.40, upgradeStarterToNineCell: true },
+    summary: "基地默认底包永久升为 9 格探险者背包，竣工赠【腰包】；随身储物格扩至 10×3（30格），球速 +0.40",
   },
   {
     id: "pack_3",
@@ -320,8 +320,8 @@ const TECH_TREE = [
     cost: { mat_cloth: 3, mat_crystal: 2, mat_iron: 2 },
     unlockRecipes: ["starter_bag", "void_interlayer", "arcane_barrier", "ice_crystal_shield"],
     grantItems: ["void_interlayer"],
-    bonuses: { storageCapacityBonus: 6, ballSpeedBonus: 0.50, safeBoxCols: 3, safeBoxRows: 2 },
-    summary: "安全箱扩满 3×2（6格），竣工赠送空洞包裹【虚无夹层】；储物格扩至 26，球速再 +0.50",
+    bonuses: { storageCols: 10, storageRows: 4, ballSpeedBonus: 0.50, safeBoxCols: 3, safeBoxRows: 2 },
+    summary: "安全箱扩满 3×2（6格），竣工赠送空洞包裹【虚无夹层】；随身储物格扩满 10×4（40格），球速再 +0.50",
   },
 
   // ---- 分支三：炼金医务（血量上限、续航药水与脱战减伤）----
@@ -712,7 +712,7 @@ function main() {
   const techTreePayload = {
     branches: [
       { id: "forge", name: "锻造工坊", icon: "🔨", desc: "武器重装、拆解返还与初始耐力" },
-      { id: "pack", name: "行囊缝纫", icon: "🎒", desc: "加密安全箱扩容（2→4→6格）、储物格与脱战球速" },
+      { id: "pack", name: "行囊缝纫", icon: "🎒", desc: "加密安全箱（2→4→6格）、2D随身储物格（18→40格）与球速" },
       { id: "alchemy", name: "炼金医务", icon: "⚗", desc: "生命上限、药水体系与战中读条脱战减伤" },
       { id: "arcane", name: "秘典测绘", icon: "📜", desc: "配方掉率与稀有度分布、遗物槽位与深层区域" },
     ],
@@ -727,7 +727,11 @@ function main() {
       staminaRegenRate: 0.14,
       baseBallSpeed: 4.4,
       minLoopTime: 2.0,
-      storageCapacity: 12,
+      storageCols: 6,
+      storageRows: 3,
+      storageMaxCols: 10,
+      storageMaxRows: 4,
+      storageCapacity: 18,
       safeBoxCols: 2,
       safeBoxRows: 1,
       relicCols: 3,

@@ -104,6 +104,9 @@
         recipes: this.recipes,
         cols: this.opening.boardCols || 10,
         rows: this.opening.boardRows || 8,
+        storageCols: b.storageCols || 6,
+        storageRows: b.storageRows || 3,
+        useStorageGrid: true,
         relicCols: b.relicCols || 3,
         relicRows: b.relicRows || 2,
         bagRegistry: this.bagRegistry,
@@ -151,6 +154,9 @@
       this.safeBoxGrid = new GridKit.Occupancy();
       this._safeUid = 5000;
 
+      // 统一跨容器布局撤销/重做历史（同步涵盖画布 + 2D储物格 + 遗物栏 + 临时区 + 加密安全箱）
+      this.layoutHistory = new GridKit.LayoutHistory(40);
+
       // 开局教程素材：刚好够合成 1 把铁剑（2 铁 + 1 木），背包里 0 成品武器
       this.base.addMaterialsList(this.opening.tutorialMaterials || ["mat_iron", "mat_iron", "mat_wood"]);
 
@@ -184,11 +190,62 @@
       this.safeBoxRows = bonuses.safeBoxRows;
       this._rebuildSafeBoxGrid();
       if (this.board) {
+        this.board.storageCols = bonuses.storageCols;
+        this.board.storageRows = bonuses.storageRows;
+        this.board.rebuildStorageGrid();
         this.board.relicCols = bonuses.relicCols;
         this.board.relicRows = bonuses.relicRows;
         this.board.rebuildRelicGrid();
       }
       return bonuses;
+    }
+
+    // ==================== 统一跨容器布局撤销 / 重做（防刷物品 / 吞材料） ====================
+    _snapshotCombinedLayout() {
+      return {
+        board: this.board.snapshotLayout(),
+        safeBoxItems: this.safeBoxItems.map((x) => ({ ...x })),
+      };
+    }
+
+    _restoreCombinedLayout(snap) {
+      if (!snap) return;
+      if (snap.board) this.board.restoreLayout(snap.board);
+      this.safeBoxItems = Array.isArray(snap.safeBoxItems) ? snap.safeBoxItems.map((x) => ({ ...x })) : [];
+      this._rebuildSafeBoxGrid();
+    }
+
+    _recordLayoutHistory() {
+      if (this.layoutHistory) this.layoutHistory.push(this._snapshotCombinedLayout());
+    }
+
+    clearLayoutHistory() {
+      if (this.layoutHistory) this.layoutHistory.clear();
+      if (this.board && this.board.history) this.board.history.clear();
+    }
+
+    undoLayout() {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可撤销布局" };
+      const prev = this.layoutHistory.undo(this._snapshotCombinedLayout());
+      if (!prev) return { ok: false, reason: "没有可撤销的整理记录" };
+      this._restoreCombinedLayout(prev);
+      return { ok: true };
+    }
+
+    redoLayout() {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可重做布局" };
+      const next = this.layoutHistory.redo(this._snapshotCombinedLayout());
+      if (!next) return { ok: false, reason: "没有可重做的整理记录" };
+      this._restoreCombinedLayout(next);
+      return { ok: true };
+    }
+
+    shiftAll(dx, dy) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可平移背包" };
+      const snapBefore = this._snapshotCombinedLayout();
+      const res = this.board.shiftAll(dx, dy);
+      if (res.ok) this.layoutHistory.push(snapBefore);
+      return res;
     }
 
     // ==================== 加密安全箱（2D Occupancy 网格，2×1 → 2×2 → 3×2） ====================
@@ -281,16 +338,25 @@
         if (!chk.ok) return chk;
       }
 
+      if (source === "bags" && this.board.containers.bags.length <= 1) {
+        return { ok: false, reason: "画布上至少需保留 1 个底层包裹" };
+      }
+
       if (source === "warehouse") {
         this.base.removeFromWarehouse(uid);
       } else {
+        this._recordLayoutHistory();
         const rem = this.board.removeFromContainer(source, uid);
-        if (!rem.ok) return rem;
+        if (!rem.ok) {
+          this.layoutHistory.past.pop();
+          return rem;
+        }
       }
 
       const sbInst = { uid: this._nextSafeUid(), id: inst.id, x: tx, y: ty, rotation: rot };
       this.safeBoxItems.push(sbInst);
       this._rebuildSafeBoxGrid();
+      if (source === "warehouse") this.clearLayoutHistory();
       this.bus.emit("safebox:in", { id: sbInst.id, name: def.name });
       return { ok: true, item: sbInst };
     }
@@ -302,6 +368,7 @@
       const nextRot = rotation != null ? ((rotation % 4) + 4) % 4 : (inst.rotation || 0);
       const chk = this.canPlaceInSafeBox(inst.id, x, y, nextRot, uid);
       if (!chk.ok) return chk;
+      this._recordLayoutHistory();
       inst.x = x; inst.y = y; inst.rotation = nextRot;
       this._rebuildSafeBoxGrid();
       return { ok: true, item: inst };
@@ -317,16 +384,21 @@
       if (this.phase === "battle") return { ok: false, reason: "战斗中不可操作安全箱" };
       const idx = this.safeBoxItems.findIndex((i) => i.uid === uid);
       if (idx === -1) return { ok: false, reason: "安全箱中找不到该物品" };
-      const target = dest || (this.canStoreInPouch(1) ? "storage" : "temporary");
-      if (target === "storage" && this.phase !== "base" && !this.canStoreInPouch(1)) {
-        return { ok: false, reason: "随身储物格已满，无法取出至储物格" };
+      const itemId = this.safeBoxItems[idx].id;
+      const target = dest || (this.canStoreInPouch(itemId) ? "storage" : "temporary");
+      if (target === "storage" && !this.canStoreInPouch(itemId)) {
+        return { ok: false, reason: "随身储物格空间不足，无法取出至储物格" };
       }
-      const [removed] = this.safeBoxItems.splice(idx, 1);
-      this._rebuildSafeBoxGrid();
       if (target === "warehouse" && this.phase === "base") {
+        const [removed] = this.safeBoxItems.splice(idx, 1);
+        this._rebuildSafeBoxGrid();
         this.base.addToWarehouse(removed.id);
+        this.clearLayoutHistory();
         return { ok: true, dest: "warehouse", item: removed };
       }
+      this._recordLayoutHistory();
+      const [removed] = this.safeBoxItems.splice(idx, 1);
+      this._rebuildSafeBoxGrid();
       const added = this.board.addAcquiredItem(removed.id, target);
       return { ok: true, dest: added.container, item: added.item };
     }
@@ -374,21 +446,549 @@
       return res;
     }
 
-    // ==================== 随身储物格容量约束 ====================
-    canStoreInPouch(extraCount) {
-      const cap = this.base.getEffectiveBonuses().storageCapacity;
-      return this.board.containers.storage.length + (extraCount || 1) <= cap;
+    // ==================== 真实 2D 随身储物格、临时暂存与统一跨容器拖拽/互换引擎 ====================
+    canStoreInPouch(itemIdOrExtraCells) {
+      if (typeof itemIdOrExtraCells === "string") {
+        return this.board.findFirstFitStorage(itemIdOrExtraCells) != null;
+      }
+      const need = Math.max(1, Number(itemIdOrExtraCells) || 1);
+      return this.board.getStorageOccupiedCellCount() + need <= this.board.getStorageCapacity();
     }
 
     moveTempToStorage(uid) {
-      if (this.phase !== "base" && !this.canStoreInPouch(1)) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可调整储物格" };
+      const inst = this.board.containers.temporary.find((i) => i.uid === uid);
+      if (!inst) return { ok: false, reason: "临时区找不到该物品" };
+      const fit = this.board.findFirstFitStorage(inst.id);
+      if (!fit) {
         return {
           ok: false,
           errorCode: "POUCH_FULL",
-          reason: `随身储物格已满（${this.board.containers.storage.length}/${this.base.getEffectiveBonuses().storageCapacity}），请现场合成消耗素材、移入安全箱或丢弃！`,
+          reason: `随身储物格空间不足（${this.board.getStorageOccupiedCellCount()}/${this.board.getStorageCapacity()}格），请整理、现场合成或移入安全箱！`,
         };
       }
-      return this.board.moveTemporaryToStorage(uid);
+      const snapBefore = this._snapshotCombinedLayout();
+      const res = this.board.moveTemporaryToStorage(uid);
+      if (res.ok) this.layoutHistory.push(snapBefore);
+      return res;
+    }
+
+    moveBoardItemToStorage(uid) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可调整背包" };
+      const isBag = this.board.containers.bags.some((b) => b.uid === uid);
+      if (isBag && this.board.containers.bags.length <= 1) {
+        return { ok: false, reason: "画布上至少需保留 1 个底层包裹" };
+      }
+      if (isBag && !this.board.grid.isBaseEmpty(uid)) {
+        return { ok: false, reason: "包裹内仍有物品，请先移出内部物品" };
+      }
+      const inst = isBag
+        ? this.board.containers.bags.find((b) => b.uid === uid)
+        : this.board.containers.items.find((i) => i.uid === uid);
+      if (!inst) return { ok: false, reason: "画布上找不到该物品" };
+      if (!this.board.findFirstFitStorage(inst.id)) {
+        return {
+          ok: false,
+          errorCode: "POUCH_FULL",
+          reason: `随身储物格空间不足（${this.board.getStorageOccupiedCellCount()}/${this.board.getStorageCapacity()}格），可先暂存到临时区整理！`,
+        };
+      }
+      const snapBefore = this._snapshotCombinedLayout();
+      const res = this.board.moveBoardItemToStorage(uid);
+      if (res.ok) this.layoutHistory.push(snapBefore);
+      return res;
+    }
+
+    moveRelicToStorage(uid) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可卸下遗物" };
+      const inst = this.board.containers.relics.find((r) => r.uid === uid);
+      if (!inst) return { ok: false, reason: "遗物栏中找不到该遗物" };
+      if (!this.board.findFirstFitStorage(inst.id)) {
+        return {
+          ok: false,
+          errorCode: "POUCH_FULL",
+          reason: `随身储物格空间不足（${this.board.getStorageOccupiedCellCount()}/${this.board.getStorageCapacity()}格），可先拖到临时区暂存！`,
+        };
+      }
+      const snapBefore = this._snapshotCombinedLayout();
+      const res = this.board.moveRelicToStorage(uid);
+      if (res.ok) this.layoutHistory.push(snapBefore);
+      return res;
+    }
+
+    moveToTemporary(source, uid) {
+      return this.executeDrop({ source, uid }, { container: "temporary" });
+    }
+
+    rotateItem(source, uid) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可旋转物品" };
+      if (source === "bags" || source === "items") {
+        const snapBefore = this._snapshotCombinedLayout();
+        const res = this.board.rotateOnBoard(uid);
+        if (res.ok) this.layoutHistory.push(snapBefore);
+        return res;
+      }
+      if (source === "storage") {
+        const snapBefore = this._snapshotCombinedLayout();
+        const res = this.board.rotateInStorage(uid);
+        if (res.ok) this.layoutHistory.push(snapBefore);
+        return res;
+      }
+      if (source === "safebox") {
+        return this.rotateSafeBoxItem(uid);
+      }
+      if (source === "relics") {
+        const snapBefore = this._snapshotCombinedLayout();
+        const res = this.board.rotateRelic(uid);
+        if (res.ok) this.layoutHistory.push(snapBefore);
+        return res;
+      }
+      return { ok: false, reason: "该容器内物品无需原地旋转" };
+    }
+
+    _getContainerList(source) {
+      if (source === "safebox") return this.safeBoxItems;
+      if (source === "warehouse") return this.base.warehouse;
+      return this.board.containers[source] || null;
+    }
+
+    _isTypeAllowedIn(itemId, container) {
+      const def = this.itemsById[itemId];
+      if (!def) return { ok: false, reason: "未知物品定义" };
+      if (container === "board" && def.type === "relic") {
+        return { ok: false, reason: "遗物请放入下方遗物栏或随身储物格" };
+      }
+      if (container === "safebox" && def.type === "bag") {
+        return { ok: false, reason: "底层包裹不可放入加密安全箱" };
+      }
+      if (container === "relics" && def.type !== "relic") {
+        return { ok: false, reason: "仅遗物可放入参战遗物栏" };
+      }
+      if (container === "warehouse") {
+        if (this.phase !== "base") return { ok: false, reason: "仅在基地可存入安全仓库" };
+        if (def.type === "blueprint") return { ok: false, reason: "蓝图卷轴带回基地已自动破译，无需存仓" };
+      }
+      return { ok: true };
+    }
+
+    _countTriggerHitsAt(itemId, x, y, rot) {
+      const def = this.itemsById[itemId];
+      if (!def || def.type === "bag" || !def.shapePattern) return 0;
+      const track = this.board.tracks[this.board.ballTrackIndex] || [];
+      if (!track.length) return 0;
+      const edgeSet = new Set(track.map((e) => `${e.x},${e.y},${e.side}`));
+      const g = ShapeKit.geometry(def.shapePattern, rot || 0, x, y);
+      let hits = 0;
+      for (const tr of g.triggers) {
+        if (edgeSet.has(`${tr.x},${tr.y},${tr.side}`)) hits++;
+      }
+      return hits;
+    }
+
+    _buildSimOccForContainer(container, excludeUids, extraItem) {
+      const ex = new Set(excludeUids || []);
+      const occ = new GridKit.Occupancy();
+      const list =
+        container === "board_bags" ? this.board.containers.bags :
+        container === "board_items" ? this.board.containers.items :
+        container === "storage" ? this.board.containers.storage :
+        container === "safebox" ? this.safeBoxItems :
+        container === "relics" ? this.board.containers.relics : [];
+      for (const it of list) {
+        if (ex.has(it.uid)) continue;
+        const d = this.itemsById[it.id];
+        if (!d) continue;
+        occ.add(it.uid, ShapeKit.geometry(d.shapePattern || "▣", it.rotation || 0, it.x || 0, it.y || 0).cells);
+      }
+      if (extraItem) {
+        const d = this.itemsById[extraItem.id];
+        if (d) {
+          occ.add(extraItem.uid || "__new", ShapeKit.geometry(d.shapePattern || "▣", extraItem.rotation || 0, extraItem.x, extraItem.y).cells);
+        }
+      }
+      return occ;
+    }
+
+    _makePlacementTester(containerKey, occ) {
+      if (containerKey === "board_bags") {
+        return (bx, by, brot, itemId) => {
+          const d = this.itemsById[itemId];
+          if (!d) return false;
+          const g = ShapeKit.geometry(d.shapePattern || "▣", brot, bx, by);
+          if (!g.cells.length) return false;
+          for (const c of g.cells) {
+            if (c.x < 0 || c.y < 0 || c.x >= this.board.cols || c.y >= this.board.rows) return false;
+            if (!this.board.grid.isCellUnlocked(c.x, c.y)) return false;
+            if (occ.has(c.x, c.y)) return false;
+          }
+          return true;
+        };
+      }
+      if (containerKey === "board_items") {
+        return (bx, by, brot, itemId) => {
+          const d = this.itemsById[itemId];
+          if (!d) return false;
+          const g = ShapeKit.geometry(d.shapePattern || "▣", brot, bx, by);
+          if (!g.cells.length) return false;
+          for (const c of g.cells) {
+            if (c.x < 0 || c.y < 0 || c.x >= this.board.cols || c.y >= this.board.rows) return false;
+            if (!this.board.grid.base.has(c.x, c.y)) return false;
+            if (occ.has(c.x, c.y)) return false;
+          }
+          return true;
+        };
+      }
+      const dims =
+        containerKey === "storage" ? { cols: this.board.storageCols, rows: this.board.storageRows } :
+        containerKey === "safebox" ? { cols: this.safeBoxCols, rows: this.safeBoxRows } :
+        { cols: this.board.relicCols, rows: this.board.relicRows };
+      return (bx, by, brot, itemId) => {
+        const d = this.itemsById[itemId];
+        if (!d) return false;
+        const g = ShapeKit.geometry(d.shapePattern || "▣", brot, bx, by);
+        if (!g.cells.length) return false;
+        for (const c of g.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= dims.cols || c.y >= dims.rows) return false;
+          if (occ.has(c.x, c.y)) return false;
+        }
+        return true;
+      };
+    }
+
+    _findFirstFitWithTester(containerKey, itemId, tester) {
+      const dims =
+        containerKey === "storage" ? { cols: this.board.storageCols, rows: this.board.storageRows } :
+        containerKey === "safebox" ? { cols: this.safeBoxCols, rows: this.safeBoxRows } :
+        containerKey === "relics" ? { cols: this.board.relicCols, rows: this.board.relicRows } :
+        { cols: this.board.cols, rows: this.board.rows };
+      for (let rot = 0; rot < 4; rot++) {
+        for (let y = 0; y < dims.rows; y++) {
+          for (let x = 0; x < dims.cols; x++) {
+            if (tester(x, y, rot, itemId)) return { x, y, rotation: rot };
+          }
+        }
+      }
+      return null;
+    }
+
+    _planDrop(dragSpec, target) {
+      if (this.phase === "battle") return { ok: false, reason: "战斗中不可调整背包布局" };
+      if (!dragSpec || !target) return { ok: false, reason: "无效拖拽参数" };
+      const { source, uid } = dragSpec;
+      const dest = target.container;
+      if (source === "warehouse" && this.phase !== "base") {
+        return { ok: false, reason: "仅在基地可从安全仓库取物" };
+      }
+
+      const srcList = this._getContainerList(source);
+      const inst = srcList ? srcList.find((x) => x.uid === uid) : null;
+      if (!inst) return { ok: false, reason: "找不到源物品" };
+      const def = this.itemsById[inst.id];
+      if (!def) return { ok: false, reason: "未知物品定义" };
+
+      const typeChk = this._isTypeAllowedIn(inst.id, dest);
+      if (!typeChk.ok) return typeChk;
+
+      if (source === "bags") {
+        if (!this.board.grid.isBaseEmpty(uid)) {
+          return { ok: false, reason: "包裹内仍有物品，请先移出内部物品再移动包裹" };
+        }
+        if (dest !== "board" && this.board.containers.bags.length <= 1) {
+          return { ok: false, reason: "画布上至少需保留 1 个底层包裹" };
+        }
+      }
+
+      // 非网格投放区（临时区 / 基地仓库）
+      if (dest === "temporary" || dest === "warehouse") {
+        if (source === dest) return { ok: true, mode: "noop" };
+        return { ok: true, mode: "stage", source, uid, inst, def, destContainer: dest };
+      }
+
+      // 2D 网格目标：board / storage / safebox / relics
+      const rot = dragSpec.rotation != null ? (((dragSpec.rotation % 4) + 4) % 4) : (inst.rotation || 0);
+      const tx = Number(target.x);
+      const ty = Number(target.y);
+      if (!Number.isInteger(tx) || !Number.isInteger(ty)) {
+        return { ok: false, reason: "无效落点坐标" };
+      }
+
+      const destListKey = dest === "board" ? (def.type === "bag" ? "bags" : "items") : dest;
+      const sameGrid = source === destListKey;
+      const ignoreUid = sameGrid ? uid : null;
+
+      let ov;
+      if (dest === "board") {
+        ov = this.board.findOverlapsOnBoard(inst.id, tx, ty, rot, ignoreUid);
+      } else if (dest === "storage") {
+        ov = this.board.findOverlapsOnRectGrid(this.board.containers.storage, this.board.storageCols, this.board.storageRows, inst.id, tx, ty, rot, ignoreUid);
+      } else if (dest === "safebox") {
+        ov = this.board.findOverlapsOnRectGrid(this.safeBoxItems, this.safeBoxCols, this.safeBoxRows, inst.id, tx, ty, rot, ignoreUid);
+      } else if (dest === "relics") {
+        ov = this.board.findOverlapsOnRectGrid(this.board.containers.relics, this.board.relicCols, this.board.relicRows, inst.id, tx, ty, rot, ignoreUid);
+      } else {
+        return { ok: false, reason: "未知目标容器" };
+      }
+
+      if (!ov.ok) return { ok: false, reason: ov.reason, cells: ov.cells || [] };
+
+      const activeTriggerHits = dest === "board" ? this._countTriggerHitsAt(inst.id, tx, ty, rot) : 0;
+
+      // 0 重叠：普通落位
+      if (ov.overlaps.length === 0) {
+        if (sameGrid && inst.x === tx && inst.y === ty && (inst.rotation || 0) === rot) {
+          return { ok: true, mode: "noop", cells: ov.cells, x: tx, y: ty, rotation: rot, activeTriggerHits };
+        }
+        return {
+          ok: true,
+          mode: "place",
+          source,
+          uid,
+          inst,
+          def,
+          destContainer: dest,
+          destListKey,
+          x: tx,
+          y: ty,
+          rotation: rot,
+          cells: ov.cells,
+          activeTriggerHits,
+        };
+      }
+
+      // ≥2 件重叠：拒绝
+      if (ov.overlaps.length > 1) {
+        return {
+          ok: false,
+          reason: `目标位置与 ${ov.overlaps.length} 件物品重叠，请先移开或暂存到储物格/临时区`,
+          cells: ov.cells,
+        };
+      }
+
+      // 恰好 1 件重叠：优先一步原子互换（swap），放不下则降级为顶起换手（displace）
+      const other = ov.overlaps[0];
+      if (dest === "board" && def.type === "bag" && !this.board.grid.isBaseEmpty(other.uid)) {
+        return { ok: false, reason: "目标位置的底层包裹内仍有物品，无法互换", cells: ov.cells };
+      }
+
+      const sourceIsGrid = ["bags", "items", "storage", "safebox", "relics"].includes(source);
+      const sourceContainer = (source === "bags" || source === "items") ? "board" : source;
+      const otherAllowedInSource = sourceIsGrid && this._isTypeAllowedIn(other.id, sourceContainer).ok
+        && !(source === "bags" && this.itemsById[other.id]?.type !== "bag")
+        && !(source === "items" && this.itemsById[other.id]?.type === "bag");
+
+      if (otherAllowedInSource) {
+        const anchorCells = ShapeKit.geometry(def.shapePattern || "▣", inst.rotation || 0, inst.x || 0, inst.y || 0).cells;
+        const srcSimKey = source === "bags" ? "board_bags" : source === "items" ? "board_items" : source;
+        let simOcc;
+        if (sameGrid) {
+          simOcc = this._buildSimOccForContainer(srcSimKey, [inst.uid, other.uid], {
+            uid: inst.uid,
+            id: inst.id,
+            x: tx,
+            y: ty,
+            rotation: rot,
+          });
+        } else {
+          simOcc = this._buildSimOccForContainer(srcSimKey, [inst.uid], null);
+        }
+        const tester = this._makePlacementTester(srcSimKey, simOcc);
+        let swapPos = this.board.findSwapAnchorPlacement(other.id, other.rotation || 0, anchorCells, (bx, by, brot) =>
+          tester(bx, by, brot, other.id)
+        );
+        // 跨容器换回储物格/安全箱时，若旧锚点形状塞不下但容器内有其他空位，自动找首个空位落位
+        if (!swapPos && !sameGrid && (source === "storage" || source === "safebox")) {
+          swapPos = this._findFirstFitWithTester(srcSimKey, other.id, tester);
+        }
+        if (swapPos) {
+          return {
+            ok: true,
+            mode: "swap",
+            source,
+            uid,
+            inst,
+            def,
+            destContainer: dest,
+            destListKey,
+            x: tx,
+            y: ty,
+            rotation: rot,
+            cells: ov.cells,
+            swapTarget: other,
+            swapDestContainer: sourceContainer,
+            swapDestListKey: source,
+            swapPos,
+            activeTriggerHits,
+          };
+        }
+      }
+
+      // 降级：顶起换手（A 落位，B 移入 temporary 并立即交到玩家手上继续拖拽！）
+      return {
+        ok: true,
+        mode: "displace",
+        source,
+        uid,
+        inst,
+        def,
+        destContainer: dest,
+        destListKey,
+        x: tx,
+        y: ty,
+        rotation: rot,
+        cells: ov.cells,
+        displaceTarget: other,
+        activeTriggerHits,
+      };
+    }
+
+    previewDrop(dragSpec, target) {
+      const p = this._planDrop(dragSpec, target);
+      if (!p.ok) return { ok: false, reason: p.reason, cells: p.cells || [] };
+      return {
+        ok: true,
+        mode: p.mode,
+        cells: p.cells || [],
+        x: p.x,
+        y: p.y,
+        rotation: p.rotation,
+        activeTriggerHits: p.activeTriggerHits || 0,
+        swapTarget: p.swapTarget ? { uid: p.swapTarget.uid, id: p.swapTarget.id, name: this.itemsById[p.swapTarget.id]?.name } : null,
+        swapPos: p.swapPos || null,
+        displaceTarget: p.displaceTarget ? { uid: p.displaceTarget.uid, id: p.displaceTarget.id, name: this.itemsById[p.displaceTarget.id]?.name } : null,
+      };
+    }
+
+    _rebuildAllGrids(followBall) {
+      this.board.rebuildGrid(Boolean(followBall));
+      this._rebuildSafeBoxGrid();
+    }
+
+    executeDrop(dragSpec, target) {
+      const plan = this._planDrop(dragSpec, target);
+      if (!plan.ok) return plan;
+      if (plan.mode === "noop") return { ok: true, action: "noop" };
+
+      const touchesWarehouse = plan.source === "warehouse" || plan.destContainer === "warehouse";
+      if (!touchesWarehouse) this._recordLayoutHistory();
+
+      const removeFromSrc = (src, targetUid) => {
+        if (src === "warehouse") return this.base.removeFromWarehouse(targetUid);
+        const list = this._getContainerList(src);
+        const idx = list.findIndex((x) => x.uid === targetUid);
+        if (idx === -1) return null;
+        return list.splice(idx, 1)[0];
+      };
+
+      const pushToDest = (listKey, itemObj, x, y, rot) => {
+        if (listKey === "warehouse") {
+          return this.base.addToWarehouse(itemObj.id);
+        }
+        const obj = {
+          uid: listKey === "safebox" && !String(itemObj.uid).startsWith("sb_")
+            ? this._nextSafeUid()
+            : (String(itemObj.uid).startsWith("wh_") ? this.board.nextUid(itemObj.id) : itemObj.uid),
+          id: itemObj.id,
+          x: x != null ? x : 0,
+          y: y != null ? y : 0,
+          rotation: rot != null ? rot : (itemObj.rotation || 0),
+        };
+        if (listKey === "safebox") this.safeBoxItems.push(obj);
+        else this.board.containers[listKey].push(obj);
+        return obj;
+      };
+
+      let followBall = plan.source === "bags" || plan.destListKey === "bags";
+      let result;
+
+      if (plan.mode === "stage") {
+        const moved = removeFromSrc(plan.source, plan.uid);
+        if (plan.destContainer === "warehouse") {
+          const stored = this.base.addToWarehouse(moved.id);
+          this._rebuildAllGrids(followBall);
+          this.clearLayoutHistory();
+          this.bus.emit("base:warehouse_in", { id: moved.id });
+          return { ok: true, action: "stage", destContainer: "warehouse", item: stored };
+        }
+        const placed = pushToDest("temporary", moved, 0, 0, moved.rotation || 0);
+        this._rebuildAllGrids(followBall);
+        if (touchesWarehouse) this.clearLayoutHistory();
+        return { ok: true, action: "stage", destContainer: "temporary", item: placed };
+      }
+
+      if (plan.mode === "place") {
+        const moved = removeFromSrc(plan.source, plan.uid);
+        const placed = pushToDest(plan.destListKey, moved, plan.x, plan.y, plan.rotation);
+        this._rebuildAllGrids(followBall);
+        if (touchesWarehouse) this.clearLayoutHistory();
+        return {
+          ok: true,
+          action: "place",
+          destContainer: plan.destContainer,
+          destListKey: plan.destListKey,
+          item: placed,
+        };
+      }
+
+      if (plan.mode === "swap") {
+        const sameGrid = plan.source === plan.destListKey;
+        if (sameGrid) {
+          plan.inst.x = plan.x;
+          plan.inst.y = plan.y;
+          plan.inst.rotation = plan.rotation;
+          plan.swapTarget.x = plan.swapPos.x;
+          plan.swapTarget.y = plan.swapPos.y;
+          plan.swapTarget.rotation = plan.swapPos.rotation;
+          this._rebuildAllGrids(followBall);
+          result = {
+            ok: true,
+            action: "swap",
+            destContainer: plan.destContainer,
+            destListKey: plan.destListKey,
+            item: plan.inst,
+            swappedItem: plan.swapTarget,
+            swapDestListKey: plan.swapDestListKey,
+          };
+        } else {
+          const movedA = removeFromSrc(plan.source, plan.uid);
+          const movedB = removeFromSrc(plan.destListKey, plan.swapTarget.uid);
+          const placedA = pushToDest(plan.destListKey, movedA, plan.x, plan.y, plan.rotation);
+          const placedB = pushToDest(plan.swapDestListKey, movedB, plan.swapPos.x, plan.swapPos.y, plan.swapPos.rotation);
+          this._rebuildAllGrids(followBall || plan.swapDestListKey === "bags");
+          result = {
+            ok: true,
+            action: "swap",
+            destContainer: plan.destContainer,
+            destListKey: plan.destListKey,
+            item: placedA,
+            swappedItem: placedB,
+            swapDestListKey: plan.swapDestListKey,
+          };
+        }
+        if (touchesWarehouse) this.clearLayoutHistory();
+        return result;
+      }
+
+      // displace：A 落位，B 移入 temporary 并返回 pickupNext 给前端直接粘到鼠标手上
+      const movedA = removeFromSrc(plan.source, plan.uid);
+      const displacedB = removeFromSrc(plan.destListKey, plan.displaceTarget.uid);
+      const placedA = pushToDest(plan.destListKey, movedA, plan.x, plan.y, plan.rotation);
+      const stagedB = pushToDest("temporary", displacedB, 0, 0, displacedB.rotation || 0);
+      this._rebuildAllGrids(followBall);
+      if (touchesWarehouse) this.clearLayoutHistory();
+      return {
+        ok: true,
+        action: "displace",
+        destContainer: plan.destContainer,
+        destListKey: plan.destListKey,
+        item: placedA,
+        displacedItem: stagedB,
+        pickupNext: {
+          source: "temporary",
+          uid: stagedB.uid,
+          itemId: stagedB.id,
+          rotation: stagedB.rotation || 0,
+        },
+      };
     }
 
     discardItem(source, uid) {
@@ -396,8 +996,20 @@
       if (source === "bags" && this.board.containers.bags.length <= 1) {
         return { ok: false, reason: "至少需保留 1 个底层包裹" };
       }
+      if (source === "safebox") {
+        const idx = this.safeBoxItems.findIndex((x) => x.uid === uid);
+        if (idx === -1) return { ok: false, reason: "安全箱中找不到该物品" };
+        const [removed] = this.safeBoxItems.splice(idx, 1);
+        this._rebuildSafeBoxGrid();
+        this.clearLayoutHistory();
+        this.bus.emit("inventory:discard", { source, id: removed.id });
+        return { ok: true, item: removed };
+      }
       const res = this.board.removeFromContainer(source, uid);
-      if (res.ok) this.bus.emit("inventory:discard", { source, id: res.item.id });
+      if (res.ok) {
+        this.clearLayoutHistory();
+        this.bus.emit("inventory:discard", { source, id: res.item.id });
+      }
       return res;
     }
 
@@ -407,9 +1019,13 @@
       if (source === "bags" && this.board.containers.bags.length <= 1) {
         return { ok: false, reason: "至少需保留 1 个底层包裹在画布上" };
       }
+      if (source === "safebox") {
+        return this.removeFromSafeBox(uid, "warehouse");
+      }
       const rem = this.board.removeFromContainer(source, uid);
       if (!rem.ok) return rem;
       const stored = this.base.addToWarehouse(rem.item.id);
+      this.clearLayoutHistory();
       this.bus.emit("base:warehouse_in", { id: rem.item.id });
       return { ok: true, stored };
     }
@@ -419,20 +1035,22 @@
       const inst = this.base.removeFromWarehouse(uid);
       if (!inst) return { ok: false, reason: "仓库中找不到该物品" };
       const added = this.board.addAcquiredItem(inst.id, "temporary");
+      this.clearLayoutHistory();
       this.bus.emit("base:warehouse_out", { id: inst.id });
       return { ok: true, inst: added.item };
     }
 
     withdrawMaterialToStorage(matId) {
       if (this.phase !== "base") return { ok: false, reason: "仅在基地可取出原素材" };
-      if (!this.canStoreInPouch(1)) {
-        return { ok: false, reason: `随身储物格已满（上限 ${this.base.getEffectiveBonuses().storageCapacity}）` };
+      if (!this.canStoreInPouch(matId)) {
+        return { ok: false, reason: `随身储物格空间不足（已占 ${this.board.getStorageOccupiedCellCount()}/${this.board.getStorageCapacity()} 格）` };
       }
       if ((this.base.materialBank[matId] || 0) <= 0) {
         return { ok: false, reason: "基地该原素材余额不足" };
       }
       this.base.materialBank[matId] -= 1;
       const added = this.board.addAcquiredItem(matId, "storage");
+      this.clearLayoutHistory();
       return { ok: true, inst: added.item };
     }
 
@@ -445,6 +1063,7 @@
       if (this.phase !== "base") return { ok: false, reason: "折旧拆解仅可在基地进行" };
       let inst = null;
       if (source === "warehouse") inst = this.base.warehouse.find((x) => x.uid === uid);
+      else if (source === "safebox") inst = this.safeBoxItems.find((x) => x.uid === uid);
       else if (this.board.containers[source]) inst = this.board.containers[source].find((x) => x.uid === uid);
       if (!inst) return { ok: false, reason: "找不到要拆解的物品" };
       if (source === "bags" && this.board.containers.bags.length <= 1) return { ok: false, reason: "不可拆解最后一个底层包裹" };
@@ -454,13 +1073,18 @@
       if (!preview.ok) return preview;
 
       if (source === "warehouse") this.base.removeFromWarehouse(uid);
-      else {
+      else if (source === "safebox") {
+        const idx = this.safeBoxItems.findIndex((x) => x.uid === uid);
+        if (idx !== -1) this.safeBoxItems.splice(idx, 1);
+        this._rebuildSafeBoxGrid();
+      } else {
         const rem = this.board.removeFromContainer(source, uid);
         if (!rem.ok) return rem;
       }
 
       this.base.addMaterialsList(preview.yieldIds);
       this.base.stats.totalSalvaged += 1;
+      this.clearLayoutHistory();
       this.bus.emit("base:salvage", {
         itemId: inst.id,
         itemName: preview.itemName,
@@ -476,6 +1100,7 @@
       const res = this.base.researchTech(techId, this.recipeManager);
       if (!res.ok) return res;
       this._syncPlayerCaps(true);
+      this.clearLayoutHistory();
       this.bus.emit("base:tech_researched", {
         techId,
         name: res.node.name,
@@ -534,9 +1159,9 @@
       });
       if (!res.ok) return res;
 
-      this.board._recordHistory();
       let needRebuild = false;
       let needRelicRebuild = false;
+      let needStorageRebuild = false;
       for (const rem of res.removed) {
         if (rem.source === "bank") {
           this.base.materialBank[rem.item.id] = Math.max(0, (this.base.materialBank[rem.item.id] || 0) - 1);
@@ -548,10 +1173,12 @@
           if (idx !== -1) arr.splice(idx, 1);
           if (rem.source === "bags" || rem.source === "items") needRebuild = true;
           if (rem.source === "relics") needRelicRebuild = true;
+          if (rem.source === "storage") needStorageRebuild = true;
         }
       }
       if (needRebuild) this.board.rebuildGrid(true);
       if (needRelicRebuild) this.board.rebuildRelicGrid();
+      if (needStorageRebuild) this.board.rebuildStorageGrid();
 
       const added = this.board.addAcquiredItem(recipe.resultId, "temporary");
       const inst = added.item;
@@ -571,6 +1198,7 @@
       }
 
       this.base.stats.totalCrafted += 1;
+      this.clearLayoutHistory();
       this.bus.emit("craft:done", {
         recipeId,
         resultId: recipe.resultId,
@@ -611,6 +1239,7 @@
       if (healed <= 0) return { ok: false, reason: "该消耗品为战斗专用，请在战斗中快捷服用" };
 
       this.board.removeFromContainer(source, uid);
+      this.clearLayoutHistory();
       this.bus.emit("raid:field_consumable", { itemId: def.id, name: def.name, healed });
       return { ok: true, healed, hp: this.playerHp, maxHp: this.playerMaxHp };
     }
@@ -637,16 +1266,17 @@
       const canStart = this.board.canStartBattle();
       if (!canStart.ok) return canStart;
 
-      const cap = this.base.getEffectiveBonuses().storageCapacity;
-      if (this.board.containers.storage.length > cap) {
+      const cap = this.board.getStorageCapacity();
+      if (this.board.getStorageOccupiedCellCount() > cap) {
         return {
           ok: false,
           errorCode: "POUCH_OVERFLOW",
-          reason: `随身储物格超出出征上限（${this.board.containers.storage.length}/${cap}），请先存入基地仓库`,
+          reason: `随身储物格超出出征上限（${this.board.getStorageOccupiedCellCount()}/${cap}格），请先整理或存入基地仓库`,
         };
       }
 
       this._syncPlayerCaps(true);
+      this.clearLayoutHistory();
       this.base.stats.raidsStarted += 1;
       const zone = this.zonesById.get(targetZoneId);
       this.activeRaid = new RaidEngine({
@@ -785,6 +1415,7 @@
       }
       if (!applied) return { ok: false, reason: "该消耗品无法在战中快捷使用" };
       this.board.containers.storage.splice(sIdx, 1);
+      this.board.rebuildStorageGrid();
       this.bus.emit("battle:consumable_used", { uid, itemId: def.id, name: def.name });
       return { ok: true, itemId: def.id, name: def.name };
     }
@@ -841,6 +1472,7 @@
           }
           this.board.containers[src] = [];
         }
+        this.board.rebuildStorageGrid();
         const settled = this._settleExtraction("battle_escape", droppedPouch);
         this.phaseSm.send("escapeExtract");
         return { ok: true, outcome: "escaped", ...settled };
@@ -867,7 +1499,7 @@
       // 若是强行撤离引来的追击战且获胜：先收战利品并直接安全撤离！
       if (wasPatrol) {
         for (const it of loot.items) {
-          if (this.canStoreInPouch(1)) this.board.addAcquiredItem(it.id, "storage");
+          if (this.canStoreInPouch(it.id)) this.board.addAcquiredItem(it.id, "storage");
           else this.board.addAcquiredItem(it.id, "temporary");
         }
         this.activeRaid.pendingLoot = [];
@@ -897,12 +1529,14 @@
         const sbInst = { uid: this._nextSafeUid(), id: entry.id, x: fit.x, y: fit.y, rotation: fit.rotation };
         this.safeBoxItems.push(sbInst);
         this._rebuildSafeBoxGrid();
+        this.clearLayoutHistory();
         return { ok: true, dest: "safebox", inst: sbInst };
       }
 
       this.activeRaid.pendingLoot.splice(index, 1);
+      this.clearLayoutHistory();
       if (dest === "auto" || dest === "storage") {
-        if (this.canStoreInPouch(1)) {
+        if (this.canStoreInPouch(entry.id)) {
           const added = this.board.addAcquiredItem(entry.id, "storage");
           return { ok: true, dest: added.container, inst: added.item };
         }
@@ -1010,6 +1644,7 @@
 
       this.board.containers.storage = sweepArr(this.board.containers.storage);
       this.board.containers.temporary = sweepArr(this.board.containers.temporary);
+      this.board.rebuildStorageGrid();
 
       // 画布上的原素材与蓝图卷轴也自动归库/破译
       const boardSpecial = this.board.containers.items.filter((it) => {
@@ -1092,6 +1727,7 @@
       this.activeBattle = null;
       this.activeRaid = null;
       this._syncPlayerCaps(true);
+      this.clearLayoutHistory();
       this.bus.emit("raid:extracted", this.lastOutcome);
       return this.lastOutcome;
     }
@@ -1149,6 +1785,7 @@
       this.activeBattle = null;
       this.activeRaid = null;
       this._syncPlayerCaps(true);
+      this.clearLayoutHistory();
       this.bus.emit("raid:defeat", this.lastOutcome);
       return this.lastOutcome;
     }
@@ -1223,6 +1860,8 @@
       this.recipeManager.restore(data.recipeManager);
       this.base.restore(data.base);
       const bonuses = this.base.getEffectiveBonuses();
+      this.board.storageCols = bonuses.storageCols;
+      this.board.storageRows = bonuses.storageRows;
       this.board.relicCols = bonuses.relicCols;
       this.board.relicRows = bonuses.relicRows;
       this.safeBoxCols = bonuses.safeBoxCols;
@@ -1233,6 +1872,7 @@
       if (Array.isArray(data.safeBoxItems)) this.safeBoxItems = data.safeBoxItems.map((x) => ({ ...x }));
       if (data.safeUid) this._safeUid = data.safeUid;
       this._syncPlayerCaps(true);
+      this.clearLayoutHistory();
       this.phaseSm.state = "base";
       this.activeRaid = null;
       this.activeBattle = null;
@@ -1308,12 +1948,18 @@
           activeTrackEdges: (this.board.tracks[this.board.ballTrackIndex] || []).length,
           activeTriggers: this.countActiveTrackTriggers(),
           ballTrackIndex: this.board.ballTrackIndex,
+          storageCols: this.board.storageCols,
+          storageRows: this.board.storageRows,
+          storageMaxCols: bonuses.storageMaxCols,
+          storageMaxRows: bonuses.storageMaxRows,
+          storageUsedCells: this.board.getStorageOccupiedCellCount(),
+          storageMaxCells: this.board.getStorageCapacity(),
           relicCols: this.board.relicCols,
           relicRows: this.board.relicRows,
           relicUsedCells: this.board.getRelicOccupiedCellCount(),
           relicMaxCells: this.board.getRelicCapacity(),
-          canUndo: this.board.history.canUndo(),
-          canRedo: this.board.history.canRedo(),
+          canUndo: this.layoutHistory.canUndo(),
+          canRedo: this.layoutHistory.canRedo(),
           canStartBattle: canStart,
           containers: {
             bags: this.board.containers.bags.map((x) => ({ ...x })),

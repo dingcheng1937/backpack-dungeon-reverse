@@ -10,7 +10,7 @@
       "id": "pack",
       "name": "行囊缝纫",
       "icon": "🎒",
-      "desc": "加密安全箱扩容（2→4→6格）、储物格与脱战球速"
+      "desc": "加密安全箱（2→4→6格）、2D随身储物格（18→40格）与球速"
     },
     {
       "id": "alchemy",
@@ -144,11 +144,12 @@
         "leather_bag"
       ],
       "bonuses": {
-        "storageCapacityBonus": 4,
+        "storageCols": 8,
+        "storageRows": 3,
         "safeBoxCols": 2,
         "safeBoxRows": 2
       },
-      "summary": "加密安全箱扩至 2×2（4格），竣工赠送【布包 2×2】；储物格 +4（12→16）"
+      "summary": "加密安全箱扩至 2×2（4格），竣工赠送【布包 2×2】；随身储物格扩至 8×3（24格）"
     },
     {
       "id": "pack_2",
@@ -176,11 +177,12 @@
         "fanny_pack"
       ],
       "bonuses": {
-        "storageCapacityBonus": 4,
+        "storageCols": 10,
+        "storageRows": 3,
         "ballSpeedBonus": 0.4,
         "upgradeStarterToNineCell": true
       },
-      "summary": "基地默认底包永久升为 9 格探险者背包，竣工赠【腰包】；储物 16→20，球速 +0.40"
+      "summary": "基地默认底包永久升为 9 格探险者背包，竣工赠【腰包】；随身储物格扩至 10×3（30格），球速 +0.40"
     },
     {
       "id": "pack_3",
@@ -207,12 +209,13 @@
         "void_interlayer"
       ],
       "bonuses": {
-        "storageCapacityBonus": 6,
+        "storageCols": 10,
+        "storageRows": 4,
         "ballSpeedBonus": 0.5,
         "safeBoxCols": 3,
         "safeBoxRows": 2
       },
-      "summary": "安全箱扩满 3×2（6格），竣工赠送空洞包裹【虚无夹层】；储物格扩至 26，球速再 +0.50"
+      "summary": "安全箱扩满 3×2（6格），竣工赠送空洞包裹【虚无夹层】；随身储物格扩满 10×4（40格），球速再 +0.50"
     },
     {
       "id": "alchemy_1",

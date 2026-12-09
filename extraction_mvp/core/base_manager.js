@@ -125,7 +125,10 @@
       let maxHp = op.maxHp || 60;
       let maxStamina = op.maxStamina || 40;
       let baseBallSpeed = op.baseBallSpeed || 4.4;
-      let storageCapacity = op.storageCapacity || 8;
+      let storageCols = op.storageCols || 6;
+      let storageRows = op.storageRows || 3;
+      const storageMaxCols = op.storageMaxCols || 10;
+      const storageMaxRows = op.storageMaxRows || 4;
       let safeBoxCols = op.safeBoxCols || 2;
       let safeBoxRows = op.safeBoxRows || 1;
       let salvageRate = op.baseSalvageRate ?? 0.50;
@@ -148,7 +151,8 @@
         if (b.maxHpBonus) maxHp += b.maxHpBonus;
         if (b.maxStaminaBonus) maxStamina += b.maxStaminaBonus;
         if (b.ballSpeedBonus) baseBallSpeed = +(baseBallSpeed + b.ballSpeedBonus).toFixed(2);
-        if (b.storageCapacityBonus) storageCapacity += b.storageCapacityBonus;
+        if (b.storageCols) storageCols = Math.max(storageCols, b.storageCols);
+        if (b.storageRows) storageRows = Math.max(storageRows, b.storageRows);
         if (b.safeBoxCols) safeBoxCols = Math.max(safeBoxCols, b.safeBoxCols);
         if (b.safeBoxRows) safeBoxRows = Math.max(safeBoxRows, b.safeBoxRows);
         if (b.salvageRateBonus) salvageRate = Math.min(0.85, +(salvageRate + b.salvageRateBonus).toFixed(2));
@@ -171,7 +175,11 @@
         maxHp,
         maxStamina,
         baseBallSpeed,
-        storageCapacity,
+        storageCols,
+        storageRows,
+        storageMaxCols,
+        storageMaxRows,
+        storageCapacity: storageCols * storageRows,
         safeBoxCols,
         safeBoxRows,
         safeBoxCapacity: safeBoxCols * safeBoxRows,
