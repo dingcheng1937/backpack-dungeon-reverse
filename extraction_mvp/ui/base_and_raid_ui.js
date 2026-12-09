@@ -14,6 +14,7 @@
       this.controller = opts.controller;
       this.assetManifest = opts.assetManifest || { items: {} };
       this.els = opts.els;
+      this.drag = opts.drag;
       this.boardCanvas = opts.boardCanvas;
       this.relicCanvas = opts.relicCanvas;
       this.onInspect = opts.onInspect || function () {};
@@ -46,92 +47,109 @@
     }
 
     renderTrays(state) {
-      const renderList = (el, items, source) => {
-        if (!items.length) {
-          el.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:6px">空</div>`;
-          return;
-        }
-        el.innerHTML = items.map((inst) => {
-          const def = this.controller.itemsById[inst.id];
-          if (!def) return "";
-          const canHealField = (state.phase === "explore" || state.phase === "loot") && def.type === "consumable"
-            && (def.consumableEffects || []).some((e) => e.type === "heal" || e.type === "max_hp");
-          const salvPrev = state.phase === "base" && def.type !== "material" && def.type !== "blueprint" ? this.controller.previewSalvage(def.id) : null;
-          const canSafeBox = def.type !== "bag" && state.phase !== "battle";
-          return `
-            <div class="tray-item rarity-${def.rarity || "common"} ${def.type === "blueprint" ? "type-blueprint" : ""}" data-tray-src="${source}" data-tray-uid="${inst.uid}" data-tray-id="${def.id}">
-              <div class="tray-head">${this._thumbHtml(def)}<span>${def.name}</span></div>
-              <div class="tray-meta">${def.type === "blueprint" ? "📜 蓝图卷轴（带出才解锁）" : (def.type === "material" ? "原素材(1×1)" : `${def.type} · ${def.rarity}`)}</div>
-              <div class="tray-actions">
-                ${canSafeBox ? `<button class="mini-btn good" data-act="to_safebox" title="放入加密安全箱（战败100%保留）">🔐 安全箱</button>` : ""}
-                ${def.type === "relic"
-                  ? `<button class="mini-btn primary" data-act="equip_relic">装备遗物</button>`
-                  : `<button class="mini-btn primary" data-act="pick">放画布</button>`}
-                ${source === "temporary" ? `<button class="mini-btn" data-act="to_storage">收储物</button>` : ""}
-                ${canHealField ? `<button class="mini-btn good" data-act="use_field">服用</button>` : ""}
-                ${state.phase === "base" && def.type !== "blueprint" ? `<button class="mini-btn" data-act="to_warehouse">入库</button>` : ""}
-                ${salvPrev && salvPrev.ok ? `<button class="mini-btn warn" data-act="salvage" title="返还：${this._formatCounts(salvPrev.yieldCounts)}">拆解</button>` : ""}
-                ${state.phase !== "battle" ? `<button class="mini-btn bad" data-act="discard">丢弃</button>` : ""}
-              </div>
+      const el = this.els.tempTray;
+      const items = state.board.containers.temporary;
+      this.els.tempCount.textContent = `${items.length} 件`;
+      this.els.storageCount.textContent = `${state.board.storageUsedCells}/${state.board.storageMaxCells}格 (${state.board.storageCols}×${state.board.storageRows})`;
+
+      if (!items.length) {
+        el.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:6px">空（整理背包时，可直接把放不下的物品拖进此框暂存）</div>`;
+        return;
+      }
+
+      el.innerHTML = items.map((inst) => {
+        const def = this.controller.itemsById[inst.id];
+        if (!def) return "";
+        const canHealField = (state.phase === "explore" || state.phase === "loot") && def.type === "consumable"
+          && (def.consumableEffects || []).some((e) => e.type === "heal" || e.type === "max_hp");
+        const salvPrev = state.phase === "base" && def.type !== "material" && def.type !== "blueprint" ? this.controller.previewSalvage(def.id) : null;
+        const canSafeBox = def.type !== "bag" && state.phase !== "battle";
+        const safeBoxFits = canSafeBox && Boolean(this.controller.findFirstFitSafeBox(def.id));
+        const storageFits = Boolean(this.controller.board.findFirstFitStorage(def.id));
+        return `
+          <div class="tray-item rarity-${def.rarity || "common"} ${def.type === "blueprint" ? "type-blueprint" : ""}" data-tray-src="temporary" data-tray-uid="${inst.uid}" data-tray-id="${def.id}" data-tray-rot="${inst.rotation || 0}">
+            <div class="tray-head">${this._thumbHtml(def)}<span>${def.name}</span></div>
+            <div class="tray-meta">${def.type === "blueprint" ? "📜 蓝图卷轴（带出才解锁）" : (def.type === "material" ? "原素材(1×1)" : `${def.type} · 按住拖拽`)}</div>
+            <div class="tray-actions">
+              ${canSafeBox ? `<button class="mini-btn good" data-act="to_safebox" ${safeBoxFits ? "" : "disabled"} title="${safeBoxFits ? "放入加密安全箱（战败100%保留）" : "加密安全箱空间不足"}">🔐 安全箱</button>` : ""}
+              ${def.type === "relic"
+                ? `<button class="mini-btn primary" data-act="equip_relic">装备遗物</button>`
+                : `<button class="mini-btn primary" data-act="pick">拿去摆放</button>`}
+              <button class="mini-btn" data-act="to_storage" ${storageFits ? "" : "disabled"} title="${storageFits ? "自动放入 2D 随身储物格" : "2D 随身储物格空间不足"}">收储物</button>
+              ${canHealField ? `<button class="mini-btn good" data-act="use_field">服用</button>` : ""}
+              ${state.phase === "base" && def.type !== "blueprint" ? `<button class="mini-btn" data-act="to_warehouse">入库</button>` : ""}
+              ${salvPrev && salvPrev.ok ? `<button class="mini-btn warn" data-act="salvage" title="返还：${this._formatCounts(salvPrev.yieldCounts)}">拆解</button>` : ""}
+              ${state.phase !== "battle" ? `<button class="mini-btn bad" data-act="discard">丢弃</button>` : ""}
             </div>
-          `;
-        }).join("");
+          </div>
+        `;
+      }).join("");
 
-        el.querySelectorAll(".tray-item").forEach((card) => {
-          const src = card.dataset.traySrc;
-          const uid = card.dataset.trayUid;
-          const id = card.dataset.trayId;
-          card.onclick = (ev) => {
-            const btn = ev.target.closest("button");
-            if (!btn) {
-              this.onInspect(id, src, uid);
-              return;
-            }
-            ev.stopPropagation();
-            const act = btn.dataset.act;
-            if (act === "to_safebox") {
-              const res = this.controller.moveToSafeBox(src, uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else { this.onSound("place"); this.onToast(`已将【${this.controller.itemsById[id]?.name}】锁入加密安全箱（战败 100% 保留）！`, "good"); this.onChange(); }
-            } else if (act === "pick") {
-              this.boardCanvas.startPickFromTray(src, uid, id);
-            } else if (act === "equip_relic") {
-              const res = this.controller.placeRelicFromTray(src, uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else { this.onSound("place"); this.onChange(); }
-            } else if (act === "to_storage") {
-              const res = this.controller.moveTempToStorage(uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else { this.onSound("place"); this.onChange(); }
-            } else if (act === "to_warehouse") {
-              const res = this.controller.moveBoardOrPouchToWarehouse(src, uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else { this.onSound("place"); this.onChange(); }
-            } else if (act === "use_field") {
-              const res = this.controller.useFieldConsumable(src, uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else { this.onSound("heal"); this.onToast(`服用了补给，恢复 ${res.healed} HP！`, "good"); this.onChange(); }
-            } else if (act === "salvage") {
-              const res = this.controller.salvageItem(src, uid);
-              if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
-              else {
-                this.onSound("salvage");
-                this.onToast(`折旧拆解【${res.itemName}】成功，入库：${this._formatCounts(res.yieldCounts)}`, "good");
-                this.onChange();
-              }
-            } else if (act === "discard") {
-              const res = this.controller.discardItem(src, uid);
-              if (!res.ok) this.onToast(res.reason, "warn");
-              else this.onChange();
-            }
-          };
+      el.querySelectorAll(".tray-item").forEach((card) => {
+        const src = card.dataset.traySrc;
+        const uid = card.dataset.trayUid;
+        const id = card.dataset.trayId;
+        const rot = Number(card.dataset.trayRot) || 0;
+
+        card.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0 || ev.target.closest("button")) return;
+          if (this.drag && this.drag.active && this.drag.active.mode === "click") return;
+          if (this.controller.phase === "battle") return;
+          ev.preventDefault();
+          this.drag.beginPointerDrag({
+            source: src,
+            uid,
+            itemId: id,
+            rotation: rot,
+            onClick: () => this.onInspect(id, src, uid),
+          }, ev);
         });
-      };
 
-      this.els.tempCount.textContent = `${state.board.containers.temporary.length} 件`;
-      this.els.storageCount.textContent = `${state.board.containers.storage.length}/${state.bonuses.storageCapacity} 格`;
-      renderList(this.els.tempTray, state.board.containers.temporary, "temporary");
-      renderList(this.els.storageTray, state.board.containers.storage, "storage");
+        card.onclick = (ev) => {
+          const btn = ev.target.closest("button");
+          if (!btn) {
+            this.onInspect(id, src, uid);
+            return;
+          }
+          ev.stopPropagation();
+          const act = btn.dataset.act;
+          if (act === "to_safebox") {
+            const res = this.controller.moveToSafeBox(src, uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("place"); this.onToast(`已将【${this.controller.itemsById[id]?.name}】锁入加密安全箱（战败 100% 保留）！`, "good"); this.onChange(); }
+          } else if (act === "pick") {
+            this.drag.startClickPick({ source: src, uid, itemId: id, rotation: rot });
+          } else if (act === "equip_relic") {
+            const res = this.controller.placeRelicFromTray(src, uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("place"); this.onChange(); }
+          } else if (act === "to_storage") {
+            const res = this.controller.moveTempToStorage(uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("place"); this.onChange(); }
+          } else if (act === "to_warehouse") {
+            const res = this.controller.moveBoardOrPouchToWarehouse(src, uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("place"); this.onChange(); }
+          } else if (act === "use_field") {
+            const res = this.controller.useFieldConsumable(src, uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else { this.onSound("heal"); this.onToast(`服用了补给，恢复 ${res.healed} HP！`, "good"); this.onChange(); }
+          } else if (act === "salvage") {
+            const res = this.controller.salvageItem(src, uid);
+            if (!res.ok) { this.onToast(res.reason, "warn"); this.onSound("error"); }
+            else {
+              this.onSound("salvage");
+              this.onToast(`折旧拆解【${res.itemName}】成功，入库：${this._formatCounts(res.yieldCounts)}`, "good");
+              this.onChange();
+            }
+          } else if (act === "discard") {
+            const res = this.controller.discardItem(src, uid);
+            if (!res.ok) this.onToast(res.reason, "warn");
+            else this.onChange();
+          }
+        };
+      });
     }
 
     renderRecipes(containerEl, state, craftableOnly) {
@@ -310,9 +328,9 @@
           const prev = w.salvagePreview;
           const prevText = prev && prev.ok ? this._formatCounts(prev.yieldCounts) : "不可拆解";
           return `
-            <div class="tray-item rarity-${w.def?.rarity || "common"}">
+            <div class="tray-item rarity-${w.def?.rarity || "common"}" data-wh-uid="${w.uid}" data-wh-id="${w.id}">
               <div class="tray-head">${this._thumbHtml(w.def)}<span>${w.def?.name || w.id}</span></div>
-              <div class="tray-meta">拆解返：${prevText}</div>
+              <div class="tray-meta">按住拖入背包 · 拆解返：${prevText}</div>
               <div class="tray-actions">
                 <button class="mini-btn primary" data-wh-take="${w.uid}">取出</button>
                 <button class="mini-btn warn" data-wh-salvage="${w.uid}">🔨 拆解</button>
@@ -320,6 +338,22 @@
             </div>
           `;
         }).join("");
+        this.els.warehouseTray.querySelectorAll(".tray-item").forEach((card) => {
+          const uid = card.dataset.whUid;
+          const id = card.dataset.whId;
+          card.addEventListener("pointerdown", (ev) => {
+            if (ev.button !== 0 || ev.target.closest("button")) return;
+            if (this.drag && this.drag.active && this.drag.active.mode === "click") return;
+            ev.preventDefault();
+            this.drag.beginPointerDrag({
+              source: "warehouse",
+              uid,
+              itemId: id,
+              rotation: 0,
+              onClick: () => this.onInspect(id, "warehouse", uid),
+            }, ev);
+          });
+        });
         this.els.warehouseTray.querySelectorAll("[data-wh-take]").forEach((btn) => {
           btn.onclick = () => {
             const res = this.controller.takeFromWarehouseToTemp(btn.dataset.whTake);
@@ -353,7 +387,7 @@
       this.els.teleDepth.textContent = `深度 ${r.depth}/${r.maxDepth}`;
       this.els.teleHp.textContent = `${state.playerHp}/${state.playerMaxHp}`;
       this.els.teleHp.style.color = state.playerHp / state.playerMaxHp < 0.45 ? "#fca5a5" : "#86efac";
-      this.els.telePouch.textContent = `${state.board.containers.storage.length}/${state.bonuses.storageCapacity}`;
+      this.els.telePouch.textContent = `${state.board.storageUsedCells}/${state.board.storageMaxCells}格`;
       this.els.teleFound.textContent = `${r.summary.battlesWon}胜 / ${r.summary.scrollsFound.length}卷`;
 
       // 撤离信标 vs 强行发射撤离信号区分
@@ -391,12 +425,13 @@
           ? `<div class="loot-grid">${r.pendingLoot.map((it, idx) => {
               const def = this.controller.itemsById[it.id];
               const isBp = def?.type === "blueprint";
+              const canSafeFit = def?.type !== "bag" && Boolean(this.controller.findFirstFitSafeBox(it.id));
               return `
                 <div class="tray-item rarity-${def?.rarity || "raw"} ${isBp ? "type-blueprint" : ""}">
                   <div class="tray-head">${this._thumbHtml(def)}<span>${def?.name || it.id}</span></div>
                   <div class="tray-meta">${isBp ? "📜 实体蓝图(需带出)" : (def?.type === "material" ? "原素材" : "成品装备")}</div>
                   <div class="tray-actions">
-                    ${def?.type !== "bag" ? `<button class="mini-btn good" data-claim-safe="${idx}">🔐 入安全箱</button>` : ""}
+                    ${def?.type !== "bag" ? `<button class="mini-btn good" data-claim-safe="${idx}" ${canSafeFit ? "" : "disabled"} title="${canSafeFit ? "锁入加密安全箱（战败 100% 保留）" : "加密安全箱已满"}">🔐 入安全箱</button>` : ""}
                     <button class="mini-btn primary" data-claim-idx="${idx}">收入行囊</button>
                   </div>
                 </div>
@@ -450,7 +485,7 @@
         };
       } else {
         const lowHp = state.playerHp / state.playerMaxHp < 0.45;
-        const fullPouch = state.board.containers.storage.length >= state.bonuses.storageCapacity;
+        const fullPouch = state.board.storageUsedCells >= state.board.storageMaxCells;
         const beaconHint = r.beaconOpen
           ? "🟢 <b>撤离信标已激活！</b>现在可以无损安全撤离，或赌一把继续深入冲更高贪心倍率！"
           : `⚠️ 距下一个免费撤离信标还需推进 <b>${r.stepsUntilNextBeacon}</b> 步；此时强撤将触发撤离守门追击战！`;

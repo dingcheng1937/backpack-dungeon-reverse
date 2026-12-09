@@ -14,7 +14,7 @@
       <span class="pill" id="zonePill">浅层废墟</span>
       <span class="pill hp" id="hpPill">HP 60/60</span>
       <span class="pill stamina" id="staminaPill">耐力 40 · 球速 4.4</span>
-      <span class="pill" id="cellsPill">包裹 5格 · 储物 0/8</span>
+      <span class="pill" id="cellsPill">包裹 5格 · 储物 0/18格</span>
       <span class="pill recipe" id="recipePill">蓝图 1/67</span>
       <span class="pill debt hidden" id="debtPill">赊账 0</span>
     </div>
@@ -46,6 +46,7 @@
           <div class="btn-row">
             <button id="btnRotate" class="mini-btn" title="按 R 或右键旋转 90°">↻ 旋转 (R)</button>
             <button id="btnSwitchTrack" class="mini-btn">切换轨道</button>
+            <button id="btnToTemp" class="mini-btn" title="暂存到临时区方便整理腾位">↩ 暂存</button>
             <button id="btnToStorage" class="mini-btn">移入储物格</button>
             <button id="btnToWarehouse" class="mini-btn">存入基地仓库</button>
             <button id="btnSalvageSelected" class="mini-btn warn">🔨 拆解选中</button>
@@ -53,29 +54,37 @@
         </div>
         <div class="board-wrap">
           <canvas id="boardCanvas"></canvas>
-          <div class="toast" id="toastBar">开局仅 60 HP、5 格拼装包裹与 3 份教程素材：先合成【铁剑】并放进左侧 3 格纵列吧！</div>
+          <div class="toast" id="toastBar">开局仅 60 HP、5 格拼装包裹与 3 份教程素材：先合成【铁剑】并拖进左侧 3 格纵列吧！（支持直接按住拖拽、R/右键旋转、两物品互换）</div>
           <div class="inspector" id="inspectorBox">
-            <div class="hint">点击任意包裹、装备、原素材或遗物查看属性、触发孔与折旧拆解估值；方向键可整体平移。</div>
+            <div class="hint">按住拖动物品可自由摆放、跨容器移动或与另一物品直接互换位置；R / 右键旋转，方向键整体平移。</div>
           </div>
         </div>
       </div>
 
-      <!-- 临时区 -->
-      <div class="card">
+      <!-- 临时区（支持双向拖放暂存） -->
+      <div class="card drop-zone" id="tempCard">
         <div class="card-head">
-          <h3 class="card-title">📦 临时区（未整理禁止出发/前进）<span class="hint" id="tempCount">0</span></h3>
-          <span class="hint">点击拿起落到画布，或收进随身储物格 / 存入基地</span>
+          <h3 class="card-title">📦 临时暂存区（可拖入临时摆放 · 出发/前进前需清空）<span class="hint" id="tempCount">0</span></h3>
+          <span class="hint">按住卡片直接拖到画布/储物格，也可把画布放不下的物品拖进此处暂存</span>
         </div>
         <div class="tray-grid" id="tempTray"></div>
       </div>
 
-      <!-- 随身探索储物格 -->
+      <!-- 真实 2D 随身探索储物格画布 -->
       <div class="card">
         <div class="card-head">
-          <h3 class="card-title">🎒 随身储物格（战败掉落 · 战斗不生效）<span class="hint" id="storageCount">0/8</span></h3>
-          <span class="hint">探索原素材与备用补给存放于此，满格时可现场合成腾空间</span>
+          <h3 class="card-title">🎒 随身储物格（真实2D格 · 战败掉落 · 战斗不生效）<span class="hint" id="storageCount">0/18格 (6×3)</span></h3>
+          <div class="btn-row">
+            <button id="btnStorageRotate" class="mini-btn" title="旋转选中储物格物品">↻ 旋转</button>
+            <button id="btnStorageToSafeBox" class="mini-btn good" title="锁入加密安全箱（战败 100% 保留）">🔐 安全箱</button>
+            <button id="btnStorageUse" class="mini-btn good hidden" title="探索间隙服用选中补给品">🧪 服用</button>
+            <button id="btnStorageToWarehouse" class="mini-btn" title="基地阶段存入安全仓库">📦 入仓</button>
+            <button id="btnStorageSalvage" class="mini-btn warn" title="基地折旧拆解">🔨 拆解</button>
+            <button id="btnStorageDiscard" class="mini-btn bad" title="丢弃选中储物格物品">🗑 丢弃</button>
+          </div>
         </div>
-        <div class="tray-grid" id="storageTray"></div>
+        <canvas id="storageCanvas"></canvas>
+        <div class="hint" style="margin-top:4px" id="storageHint">按真实形状占格存放背包放不下的装备、多余包裹与探索素材；支持直接拖拽与背包互换、R/右键旋转。</div>
       </div>
 
       <!-- 加密安全箱（战败 100% 保留）+ 遗物栏（参战生效·战败掉落） -->
@@ -84,10 +93,13 @@
           <div>
             <div class="card-head" style="margin-bottom:5px">
               <h3 class="card-title" style="color:#6ee7b7">🔐 加密安全箱 <span class="hint" id="safeBoxCount">0/2</span></h3>
-              <button id="btnSafeBoxTake" class="mini-btn">取出</button>
+              <div class="btn-row">
+                <button id="btnSafeBoxRotate" class="mini-btn" title="旋转选中物品">↻</button>
+                <button id="btnSafeBoxTake" class="mini-btn">取出</button>
+              </div>
             </div>
             <canvas id="safeBoxCanvas"></canvas>
-            <div class="hint" style="margin-top:4px" id="safeBoxHint">不参战 · 战败 100% 保留！优先放实体蓝图与魔晶。</div>
+            <div class="hint" style="margin-top:4px" id="safeBoxHint">不参战 · 战败 100% 保留！可直接拖入实体蓝图与魔晶。</div>
           </div>
           <div>
             <div class="card-head" style="margin-bottom:5px">
@@ -139,11 +151,13 @@
         <div id="tabBank" class="hidden">
           <div style="font-weight:700;margin-bottom:5px">基地原素材安全库（可点 +1 带入随身储物格）</div>
           <div class="mat-strip" id="matBankStrip"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 5px">
-            <span style="font-weight:700">安全成品仓库（支持 <span id="salvageRateLabel">50%</span> 折旧拆解返还原素材）</span>
-            <span class="hint" id="warehouseCount">0 件</span>
+          <div class="drop-zone" id="warehouseDropZone" style="padding:6px;border-radius:8px;margin-top:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 5px">
+              <span style="font-weight:700">安全成品仓库（支持拖拽进出 · <span id="salvageRateLabel">50%</span> 折旧拆解）</span>
+              <span class="hint" id="warehouseCount">0 件</span>
+            </div>
+            <div class="tray-grid" id="warehouseTray"></div>
           </div>
-          <div class="tray-grid" id="warehouseTray"></div>
         </div>
 
         <!-- Tab 4: 已知配方工坊 -->
@@ -169,7 +183,7 @@
         <div class="raid-telemetry">
           <div class="tele-box"><div class="tele-label">当前区域 / 深度</div><div class="tele-val" id="teleDepth">深度 1/2</div></div>
           <div class="tele-box"><div class="tele-label">当前生命</div><div class="tele-val" id="teleHp">60/60</div></div>
-          <div class="tele-box"><div class="tele-label">随身储物占用</div><div class="tele-val" id="telePouch">0/8</div></div>
+          <div class="tele-box"><div class="tele-label">随身储物占用</div><div class="tele-val" id="telePouch">0/18格</div></div>
           <div class="tele-box"><div class="tele-label">本趟胜场 / 新蓝图</div><div class="tele-val" id="teleFound">0胜 / 0图</div></div>
         </div>
 
@@ -239,6 +253,9 @@
     </div>
   </div>
 
+  <!-- 全屏拖拽悬浮幽灵层 -->
+  <canvas id="dragGhostCanvas" class="drag-ghost-canvas"></canvas>
+
   <!-- Layer 1: 9 模块零耦合框架（portable_kit/lib/） -->
   <script src="../portable_kit/lib/shape.js"></script>
   <script src="../portable_kit/lib/grid.js"></script>
@@ -266,7 +283,9 @@
 
   <!-- Layer 4: 薄表现层与 WebAudio 合成音效 -->
   <script src="./ui/sound_fx.js"></script>
+  <script src="./ui/drag_controller.js"></script>
   <script src="./ui/board_canvas.js"></script>
+  <script src="./ui/storage_grid.js"></script>
   <script src="./ui/safebox_grid.js"></script>
   <script src="./ui/relic_grid.js"></script>
   <script src="./ui/battle_panel.js"></script>

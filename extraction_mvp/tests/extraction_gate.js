@@ -367,11 +367,12 @@ check(
   const bon = ctrl.base.getEffectiveBonuses();
   const okZone4 = ctrl.selectZone("zone_4");
   check(
-    "L2-16 科技树满级成长闭环（HP 60→125 / 安全箱 2→6 / 储物 12→26 / 遗物 5×3 / 区域 1→4 / 全蓝图 67/67）",
+    "L2-16 科技树满级成长闭环（HP 60→125 / 安全箱 2→6 / 2D储物 6×3→10×4=40 / 遗物 5×3 / 区域 1→4 / 全蓝图 67/67）",
     !denyZone2.ok && okZone4.ok &&
-    bon.maxHp === 125 && bon.safeBoxCapacity === 6 && bon.storageCapacity === 26 &&
+    bon.maxHp === 125 && bon.safeBoxCapacity === 6 &&
+    bon.storageCols === 10 && bon.storageRows === 4 && bon.storageCapacity === 40 &&
     bon.relicCols === 5 && bon.relicRows === 3 && ctrl.recipeManager.getProgress().unlocked === 67,
-    `HP=${bon.maxHp} 安全箱=${bon.safeBoxCapacity} 蓝图=${ctrl.recipeManager.getProgress().unlocked}/67`
+    `HP=${bon.maxHp} 安全箱=${bon.safeBoxCapacity} 储物=${bon.storageCols}×${bon.storageRows}(${bon.storageCapacity}) 蓝图=${ctrl.recipeManager.getProgress().unlocked}/67`
   );
 }
 
@@ -479,7 +480,7 @@ check(
         const r = ctrl.craftRecipe(rid, { autoPlace: true });
         if (r.ok && !r.autoPlaced) {
           const def = ctrl.itemsById[rid];
-          if (def && def.type === "consumable" && ctrl.canStoreInPouch(1)) ctrl.moveTempToStorage(r.inst.uid);
+          if (def && def.type === "consumable" && ctrl.canStoreInPouch(rid)) ctrl.moveTempToStorage(r.inst.uid);
           else if (ctrl.phase === "base") ctrl.moveBoardOrPouchToWarehouse("temporary", r.inst.uid);
           else ctrl.discardItem("temporary", r.inst.uid);
         }
@@ -511,8 +512,8 @@ check(
           if (useSafeBox && (ctrl.itemsById[it.id]?.type === "blueprint" || it.id === "mat_crystal")) {
             if (ctrl.moveToSafeBox("temporary", it.uid).ok) continue;
           }
-          if (ctrl.canStoreInPouch(1)) ctrl.moveTempToStorage(it.uid);
-          else ctrl.discardItem("temporary", it.uid);
+          if (ctrl.canStoreInPouch(it.id) && ctrl.moveTempToStorage(it.uid).ok) continue;
+          ctrl.discardItem("temporary", it.uid);
         }
         // 探索中低血补给
         if (ctrl.playerHp < ctrl.playerMaxHp * 0.70) {
@@ -611,7 +612,7 @@ check(
         for (const wh of whCopy) {
           const def = cc.itemsById[wh.id];
           if (!def) continue;
-          if (def.type === "consumable" && cc.canStoreInPouch(1)) {
+          if (def.type === "consumable" && cc.canStoreInPouch(wh.id)) {
             const took = cc.takeFromWarehouseToTemp(wh.uid);
             if (took.ok) cc.moveTempToStorage(took.inst.uid);
           } else if (def.type === "relic") {
@@ -670,6 +671,145 @@ check(
     );
   }
 
-  console.log(`\n[extraction_gate v2.0] 汇总：${pass} PASS / ${fail} FAIL`);
+  // 21 【新增】真实 2D 随身储物格几何占格、旋转、锁格拦截、科技扩容与老存档无坐标兼容
+  {
+    const ctrl = makeCtrl("l2-storage-2d");
+    const initCols = ctrl.board.storageCols;
+    const initRows = ctrl.board.storageRows;
+    // 放入 1×3 铁剑(3格) + 2×2 布包(4格) 到 6×3(18格) 储物格
+    const sw = ctrl.board.addAcquiredItem("iron_sword", "temporary").item;
+    const lb = ctrl.board.addAcquiredItem("leather_bag", "temporary").item;
+    const putSw = ctrl.executeDrop({ source: "temporary", uid: sw.uid, itemId: "iron_sword", rotation: 0 }, { container: "storage", x: 0, y: 0 });
+    const putLb = ctrl.executeDrop({ source: "temporary", uid: lb.uid, itemId: "leather_bag", rotation: 0 }, { container: "storage", x: 1, y: 0 });
+    // 尝试放到未解锁列 (x=6, y=0) 必须被拒
+    const lockedDrop = ctrl.previewDrop({ source: "storage", uid: sw.uid, itemId: "iron_sword", rotation: 0 }, { container: "storage", x: 6, y: 0 });
+    // 储物格内旋转铁剑（1×3 放 (0,0) 旋转为 3×1 会撞到 (1,0) 布包，先移到 (3,0) 再旋转应成功）
+    const moveSw = ctrl.executeDrop({ source: "storage", uid: sw.uid, itemId: "iron_sword", rotation: 0 }, { container: "storage", x: 3, y: 0 });
+    const rotSw = ctrl.rotateItem("storage", sw.uid);
+    // 模拟老存档（所有储物格物品坐标都是 0,0）导入后自动排布零重叠
+    const save = ctrl.serializeSave();
+    save.boardLayout.containers.storage.forEach((it) => { it.x = 0; it.y = 0; it.rotation = 0; });
+    const ctrl2 = makeCtrl("l2-storage-migrate");
+    const restored = ctrl2.restoreSave(save);
+    const usedAfterMigrate = ctrl2.board.getStorageOccupiedCellCount();
+    // 科技扩容 6×3 → 8×3 → 10×3 → 10×4
+    for (const mid of itemsData.rawMaterialIds) ctrl.base.addMaterial(mid, 20);
+    ctrl.researchTech("pack_1");
+    const afterP1 = `${ctrl.board.storageCols}×${ctrl.board.storageRows}`;
+    ctrl.researchTech("pack_2");
+    ctrl.researchTech("pack_3");
+    const afterP3 = `${ctrl.board.storageCols}×${ctrl.board.storageRows}`;
+    check(
+      "L2-21 真实 2D 随身储物格（多格占位/锁格拦截/原地旋转/老存档自动排布/6×3→10×4 扩容）",
+      initCols === 6 && initRows === 3 &&
+      putSw.ok && putLb.ok && !lockedDrop.ok && moveSw.ok && rotSw.ok &&
+      restored.ok && usedAfterMigrate === 7 &&
+      afterP1 === "8×3" && afterP3 === "10×4",
+      `初始=${initCols}×${initRows} 占格=${usedAfterMigrate} 扩容=${afterP1}→${afterP3}`
+    );
+  }
+
+  // 22 【新增】两物品位置互换（同容器互换 + 跨容器互换 + 小换大顶起换手 + 多重重叠拦截 + 非空底包拦截）
+  {
+    const ctrl = makeCtrl("l2-swap-displace");
+    // 初始 5 格：leather_bag 在 (4,3)~(5,4)，pocket_bag 在 (4,5)
+    // 放 2 件 1×1 物品到 (4,3) 和 (5,3) 测试背包内一步互换
+    const a = ctrl.board.addAcquiredItem("stone", "temporary").item;
+    const b = ctrl.board.addAcquiredItem("apple", "temporary").item;
+    ctrl.executeDrop({ source: "temporary", uid: a.uid, itemId: a.id, rotation: 0 }, { container: "board", x: 4, y: 3 });
+    ctrl.executeDrop({ source: "temporary", uid: b.uid, itemId: b.id, rotation: 0 }, { container: "board", x: 5, y: 3 });
+    const prevSwap = ctrl.previewDrop({ source: "items", uid: a.uid, itemId: a.id, rotation: 0 }, { container: "board", x: 5, y: 3 });
+    const doSwap = ctrl.executeDrop({ source: "items", uid: a.uid, itemId: a.id, rotation: 0 }, { container: "board", x: 5, y: 3 });
+    const swappedOk = prevSwap.ok && prevSwap.mode === "swap" && doSwap.ok && doSwap.action === "swap" &&
+      ctrl.board.grid.top.ownerOf(5, 3) === a.uid && ctrl.board.grid.top.ownerOf(4, 3) === b.uid;
+    // 单步 Undo 一步还原互换
+    const undoSwap = ctrl.undoLayout().ok &&
+      ctrl.board.grid.top.ownerOf(4, 3) === a.uid && ctrl.board.grid.top.ownerOf(5, 3) === b.uid;
+
+    // 跨容器互换：把储物格里的药水直接拖到背包 (4,3) 的 stone 上 → 药水进背包、stone 进储物格！
+    const pot = ctrl.board.addAcquiredItem("health_potion_small", "storage").item;
+    const crossSwap = ctrl.executeDrop({ source: "storage", uid: pot.uid, itemId: pot.id, rotation: 0 }, { container: "board", x: 4, y: 3 });
+    const crossOk = crossSwap.ok && crossSwap.action === "swap" &&
+      ctrl.board.grid.top.ownerOf(4, 3) === pot.uid &&
+      ctrl.board.containers.storage.some((s) => s.uid === a.uid);
+
+    // 小换大顶起换手：把临时区 1×3 铁剑放到左纵列 (4,3)~(4,5) 上，仅覆盖 (4,3) 的药水 → 铁剑落位、药水顶出到 temporary 并返回 pickupNext！
+    const sw = ctrl.board.addAcquiredItem("iron_sword", "temporary").item;
+    const disp = ctrl.executeDrop({ source: "temporary", uid: sw.uid, itemId: sw.id, rotation: 0 }, { container: "board", x: 4, y: 3 });
+    const dispOk = disp.ok && disp.action === "displace" &&
+      disp.pickupNext && disp.pickupNext.uid === pot.uid &&
+      ctrl.board.containers.temporary.some((t) => t.uid === pot.uid) &&
+      ctrl.board.grid.top.ownerOf(4, 3) === sw.uid;
+
+    // 多重重叠拦截：往 (4,3) 放 2×2 装备会同时撞到 (4,3) 铁剑 和 (5,3) 苹果 → 必拒！
+    const armor = ctrl.board.addAcquiredItem("plate_armor", "temporary").item;
+    const multiDeny = ctrl.previewDrop({ source: "temporary", uid: armor.uid, itemId: armor.id, rotation: 0 }, { container: "board", x: 4, y: 3 });
+
+    // BUG-2 回归：非空底包预览移动必须直接返回 ok=false（不能误显示绿色预览）
+    const nonEmptyBagPrev = ctrl.board.canPlaceOnBoard("leather_bag", 1, 1, 0, ctrl.board.containers.bags[0].uid);
+
+    check(
+      "L2-22 两物品互换与顶起换手（同容器一步互换+Undo / 跨容器互换 / 顶起换手 / 多重重叠拒收 / 非空底包预览修复）",
+      swappedOk && undoSwap && crossOk && dispOk && !multiDeny.ok && !nonEmptyBagPrev.ok,
+      `互换=${swappedOk} 撤销=${undoSwap} 跨容器=${crossOk} 顶起=${dispOk} 多重叠拒=${!multiDeny.ok} 非空包拒=${!nonEmptyBagPrev.ok}`
+    );
+  }
+
+  // 23 【新增】临时暂存通道与防绕过守卫（禁止移空最后底包 + 基地/探索统一遵守储物格上限）
+  {
+    const ctrl = makeCtrl("l2-stage-guards");
+    const sw = ctrl.board.addAcquiredItem("iron_sword", "temporary").item;
+    ctrl.executeDrop({ source: "temporary", uid: sw.uid, itemId: sw.id, rotation: 0 }, { container: "board", x: 4, y: 3 });
+    // 从背包暂存到临时区
+    const toTemp = ctrl.moveToTemporary("items", sw.uid);
+    const inTemp = toTemp.ok && ctrl.board.containers.temporary.some((t) => t.uid === sw.uid);
+    // 移走第二个空底包允许，但移走最后一个底包必须被拒（BUG-1 回归）
+    const rmSecondBag = ctrl.moveBoardItemToStorage(ctrl.board.containers.bags[1].uid);
+    const denyLastBag = ctrl.moveBoardItemToStorage(ctrl.board.containers.bags[0].uid);
+    const denyLastBagTemp = ctrl.moveToTemporary("bags", ctrl.board.containers.bags[0].uid);
+    // 塞满 6×3=18 格储物格（已放 1×1 pocket_bag 占 1 格，再填 17 份原素材）→ 基地阶段第 19 格也必须被拒（BUG-6 回归）
+    for (let i = 0; i < 17; i++) ctrl.board.addAcquiredItem("mat_wood", "storage");
+    const extraMat = ctrl.board.addAcquiredItem("mat_iron", "temporary").item;
+    const denyOverStorage = ctrl.moveTempToStorage(extraMat.uid);
+    check(
+      "L2-23 临时暂存与防绕过守卫（画布→临时区暂存 / 禁移空最后底包 / 基地严格遵守 2D 储物格上限）",
+      inTemp && rmSecondBag.ok && !denyLastBag.ok && !denyLastBagTemp.ok && !denyOverStorage.ok,
+      `暂存=${inTemp} 末包拦截=${!denyLastBag.ok && !denyLastBagTemp.ok} 基地满格拒=${!denyOverStorage.ok}`
+    );
+  }
+
+  // 24 【新增】跨容器撤销/重做安全性（BUG-4 回归：存仓/合成/拆解绝不刷物品或吞材料；布局+安全箱可完整 Undo/Redo）
+  {
+    const ctrl = makeCtrl("l2-undo-safe");
+    // 1) 合成铁剑后，Undo 栈被清空，无法撤销把铁剑变没而吞掉基地铁矿/木头
+    ctrl.craftRecipe("iron_sword", { autoPlace: true });
+    const undoAfterCraft = ctrl.undoLayout();
+    const swordUid = ctrl.board.containers.items[0].uid;
+
+    // 2) 纯布局操作：把铁剑拖到 2D 储物格 → 锁进安全箱 → 连续两次 Undo 回到画布，再 Redo 回到储物格！
+    ctrl.executeDrop({ source: "items", uid: swordUid, itemId: "iron_sword", rotation: 0 }, { container: "storage", x: 0, y: 0 });
+    const m = ctrl.board.addAcquiredItem("mat_crystal", "storage").item;
+    // 清掉 addAcquiredItem 前的纯布局状态测试：直接测 storage→safebox 往返 Undo/Redo
+    ctrl.executeDrop({ source: "storage", uid: m.uid, itemId: m.id, rotation: 0 }, { container: "safebox", x: 0, y: 0 });
+    const inSafe = ctrl.safeBoxItems.some((x) => x.id === "mat_crystal");
+    const undoSafe = ctrl.undoLayout().ok && ctrl.safeBoxItems.length === 0 && ctrl.board.containers.storage.some((x) => x.id === "mat_crystal");
+    const redoSafe = ctrl.redoLayout().ok && ctrl.safeBoxItems.some((x) => x.id === "mat_crystal");
+
+    // 3) 存入基地仓库后，Undo 必须不可用，防止把同一把铁剑复制回储物格（仓库+储物格各 1 把）
+    const toWh = ctrl.moveBoardOrPouchToWarehouse("storage", swordUid);
+    const undoAfterWh = ctrl.undoLayout();
+    const noDup = toWh.ok && !undoAfterWh.ok &&
+      ctrl.base.warehouse.filter((w) => w.id === "iron_sword").length === 1 &&
+      !ctrl.board.containers.storage.some((s) => s.id === "iron_sword") &&
+      !ctrl.board.containers.items.some((i) => i.id === "iron_sword");
+
+    check(
+      "L2-24 跨容器 Undo/Redo 零刷物品与零吞材料（合成/存仓后禁止脏回滚，安全箱+储物+画布布局可精准撤销重做）",
+      !undoAfterCraft.ok && inSafe && undoSafe && redoSafe && noDup,
+      `合成防吞=${!undoAfterCraft.ok} 安全箱Undo/Redo=${undoSafe && redoSafe} 存仓防复制=${noDup}`
+    );
+  }
+
+  console.log(`\n[extraction_gate v2.1] 汇总：${pass} PASS / ${fail} FAIL`);
   if (fail > 0) process.exitCode = 1;
 })();

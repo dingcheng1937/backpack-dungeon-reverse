@@ -2,9 +2,9 @@
  * extraction_mvp/ui/board_canvas.js —— 10×8 双层背包与球道 Canvas 渲染器
  *
  * 特点：
- *   - 复用原版 PNG 贴图（../original_restore/assets_local/）并按 90° rotation 正确绘制
- *   - 8 种原素材采用专属高对比度矢量徽章，与战斗装备一眼区分
- *   - 支持按住拖拽 + 点击拾起双模式、跨容器托盘落格、R/右键旋转、绿/红幽灵预览、触发脉冲与飘字
+ *   - 接入全局 DragController：支持跨容器真实按住拖拽 + 单击拾起落位、精准抓取锚点、互换/顶起换手
+ *   - 精确 CSS 缩放坐标换算，杜绝页面缩放点击错位
+ *   - 预览阶段实时叠加绘制旋转后的触发孔 ◉/◆ 与球道命中高光、Buff 点 ☆/◇/○
  * ============================================================ */
 (function (root, factory) {
   const api = factory(root);
@@ -15,18 +15,6 @@
   "use strict";
 
   const ShapeKit = root.ShapeKit;
-  const GridKit = root.GridKit;
-
-  const TYPE_COLORS = {
-    material: "#334155",
-    bag: "#1e3a8a",
-    weapon: "#9a3412",
-    defense: "#075985",
-    accessory: "#6b21a8",
-    medium: "#115e59",
-    consumable: "#166534",
-    relic: "#854d0e",
-  };
 
   const FLOAT_COLORS = {
     damage: "#fbbf24",
@@ -45,27 +33,20 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.controller = opts.controller;
-      this.assetManifest = opts.assetManifest || { items: {} };
-      this.onInspect = opts.onInspect || function () {};
+      this.drag = opts.drag;
       this.onToast = opts.onToast || function () {};
       this.onChange = opts.onChange || function () {};
-      this.onSound = opts.onSound || function () {};
 
       this.pad = 12;
       this.cellSize = 51;
       this.bagsOnly = false;
-      this.selected = null; // { source: "bags"|"items", uid }
-      this.picking = null;  // { mode: "board"|"tray", source, uid, itemId, rotation }
-      this.hoverCell = null;
-      this._dragStart = null;
-      this._isDragging = false;
 
-      this.imageCache = new Map();
       this.itemFlashes = new Map();
       this.floats = [];
 
       this._setupSize();
       this._bindEvents();
+      this.drag.registerGrid("board", this);
     }
 
     _setupSize() {
@@ -79,22 +60,6 @@
       this.canvas.style.width = `${this.logicalW}px`;
       this.canvas.style.height = `${this.logicalH}px`;
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    getItemImage(itemId) {
-      const rel = this.assetManifest.items && this.assetManifest.items[itemId];
-      if (!rel) return null;
-      if (this.imageCache.has(itemId)) {
-        const entry = this.imageCache.get(itemId);
-        return entry.loaded ? entry.img : null;
-      }
-      const img = new Image();
-      const entry = { img, loaded: false, failed: false };
-      img.onload = () => { entry.loaded = true; };
-      img.onerror = () => { entry.failed = true; };
-      img.src = rel;
-      this.imageCache.set(itemId, entry);
-      return null;
     }
 
     flashItem(uid, kind) {
@@ -121,50 +86,28 @@
       if (this.floats.length > 26) this.floats.shift();
     }
 
+    // 兼容旧调用入口（按钮「放画布」）
     startPickFromTray(source, uid, itemId) {
-      if (this.controller.phase === "battle") {
-        this.onToast("战斗中不可调整背包布局", "warn");
-        return;
-      }
-      this.picking = { mode: "tray", source, uid, itemId, rotation: 0 };
-      this.selected = null;
-      this.onInspect(itemId, source, uid);
-      this.onToast(`已拿起【${this.controller.itemsById[itemId]?.name || itemId}】，点击画布落位（R/右键旋转，Esc 取消）`, "info");
+      this.drag.startClickPick({ source, uid, itemId, rotation: 0 });
     }
 
     cancelPick() {
-      this.picking = null;
-      this._isDragging = false;
-      this._dragStart = null;
+      this.drag.cancel();
     }
 
     rotateActive() {
-      if (this.controller.phase === "battle") return;
-      if (this.picking) {
-        this.picking.rotation = (this.picking.rotation + 1) % 4;
-        this.onSound("rotate");
-        return;
-      }
-      if (this.selected) {
-        const res = this.controller.board.rotateOnBoard(this.selected.uid);
-        if (!res.ok) {
-          this.onToast(res.reason, "warn");
-          this.onSound("error");
-        } else {
-          this.onSound("rotate");
-          this.onChange();
-        }
-      }
+      this.drag.rotateActiveOrSelected();
     }
 
-    _cellFromEvent(ev) {
+    cellFromClient(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
-      const mx = ev.clientX - rect.left;
-      const my = ev.clientY - rect.top;
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const mx = ((clientX - rect.left) * this.logicalW) / rect.width;
+      const my = ((clientY - rect.top) * this.logicalH) / rect.height;
       const cx = Math.floor((mx - this.pad) / this.cellSize);
       const cy = Math.floor((my - this.pad) / this.cellSize);
       if (cx < 0 || cy < 0 || cx >= this.controller.board.cols || cy >= this.controller.board.rows) return null;
-      return { x: cx, y: cy, mx, my };
+      return { x: cx, y: cy };
     }
 
     _hitBoardItem(cx, cy) {
@@ -184,119 +127,57 @@
       return null;
     }
 
-    _commitPickAt(cx, cy) {
-      if (!this.picking) return false;
-      const p = this.picking;
-      const board = this.controller.board;
-      let res;
-      if (p.mode === "tray") {
-        res = board.placeFromTray(p.source, p.uid, cx, cy, p.rotation);
-      } else {
-        res = board.moveOnBoard(p.uid, cx, cy, p.rotation);
-      }
-      if (!res.ok) {
-        this.onToast(res.reason, "warn");
-        this.onSound("error");
-        return false;
-      }
-      this.picking = null;
-      this.selected = { source: p.mode === "tray" ? res.placedIn : p.source, uid: res.item.uid };
-      this.onSound("place");
-      this.onInspect(res.item.id, this.selected.source, res.item.uid);
-      this.onChange();
-      return true;
-    }
-
     _bindEvents() {
       this.canvas.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
-        this.rotateActive();
-      });
-
-      this.canvas.addEventListener("pointermove", (ev) => {
-        const hit = this._cellFromEvent(ev);
-        this.hoverCell = hit ? { x: hit.x, y: hit.y } : null;
-        if (this._dragStart && !this._isDragging && hit) {
-          const dist = Math.hypot(hit.mx - this._dragStart.mx, hit.my - this._dragStart.my);
-          if (dist > 6 && this.controller.phase !== "battle") {
-            this._isDragging = true;
-            const b = this._dragStart.hit;
-            this.picking = {
-              mode: "board",
-              source: b.source,
-              uid: b.inst.uid,
-              itemId: b.inst.id,
-              rotation: b.inst.rotation || 0,
-            };
+        if (this.drag.active) {
+          this.drag.rotateActiveOrSelected();
+          return;
+        }
+        const cell = this.cellFromClient(ev.clientX, ev.clientY);
+        if (cell) {
+          const hit = this._hitBoardItem(cell.x, cell.y);
+          if (hit) {
+            this.drag.setSelection({ container: "board", source: hit.source, uid: hit.inst.uid, itemId: hit.inst.id });
           }
         }
+        this.drag.rotateActiveOrSelected();
       });
 
       this.canvas.addEventListener("pointerdown", (ev) => {
         if (ev.button !== 0) return;
-        const cell = this._cellFromEvent(ev);
+        const cell = this.cellFromClient(ev.clientX, ev.clientY);
         if (!cell) return;
 
-        if (this.picking) {
-          this._commitPickAt(cell.x, cell.y);
+        if (this.drag.active && this.drag.active.mode === "click") {
+          this.drag.commitAtClientPoint(ev.clientX, ev.clientY);
           return;
         }
 
         const hit = this._hitBoardItem(cell.x, cell.y);
         if (!hit) {
-          this.selected = null;
-          this.onInspect(null);
+          this.drag.clearSelection();
           return;
         }
-        this.selected = { source: hit.source, uid: hit.inst.uid };
-        this.onInspect(hit.inst.id, hit.source, hit.inst.uid);
-        this._dragStart = { mx: cell.mx, my: cell.my, hit };
-        this._isDragging = false;
-      });
 
-      window.addEventListener("pointerup", (ev) => {
-        if (this._isDragging && this.picking) {
-          const cell = this._cellFromEvent(ev);
-          if (cell) this._commitPickAt(cell.x, cell.y);
-          else this.cancelPick();
+        this.drag.setSelection({ container: "board", source: hit.source, uid: hit.inst.uid, itemId: hit.inst.id });
+
+        if (this.controller.phase === "battle") return;
+
+        if (hit.source === "bags" && !this.controller.board.grid.isBaseEmpty(hit.inst.uid)) {
+          this.onToast("该包裹上方仍有物品，请先将内部物品拖到储物格或临时区再移动包裹", "warn");
+          return;
         }
-        this._dragStart = null;
-        this._isDragging = false;
+
+        this.drag.beginPointerDrag({
+          source: hit.source,
+          uid: hit.inst.uid,
+          itemId: hit.inst.id,
+          rotation: hit.inst.rotation || 0,
+          grabOffsetX: cell.x - (hit.inst.x || 0),
+          grabOffsetY: cell.y - (hit.inst.y || 0),
+        }, ev);
       });
-    }
-
-    _edgeToPoints(edge) {
-      const x0 = this.pad + edge.x * this.cellSize;
-      const y0 = this.pad + edge.y * this.cellSize;
-      const s = this.cellSize;
-      if (edge.side === 0) return { x1: x0, y1: y0, x2: x0 + s, y2: y0 };
-      if (edge.side === 1) return { x1: x0 + s, y1: y0, x2: x0 + s, y2: y0 + s };
-      if (edge.side === 2) return { x1: x0 + s, y1: y0 + s, x2: x0, y2: y0 + s };
-      return { x1: x0, y1: y0 + s, x2: x0, y2: y0 };
-    }
-
-    _drawRotatedSprite(img, def, x, y, rot, alpha) {
-      const ctx = this.ctx;
-      const g = ShapeKit.geometry(def.shapePattern || "▣", rot || 0, x, y);
-      if (!g.cells.length) return;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const c of g.cells) {
-        minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
-        minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
-      }
-      const cx = this.pad + ((minX + maxX + 1) / 2) * this.cellSize;
-      const cy = this.pad + ((minY + maxY + 1) / 2) * this.cellSize;
-      const bw = (maxX - minX + 1) * this.cellSize - 6;
-      const bh = (maxY - minY + 1) * this.cellSize - 6;
-      const drawW = rot % 2 === 1 ? bh : bw;
-      const drawH = rot % 2 === 1 ? bw : bh;
-
-      ctx.save();
-      ctx.globalAlpha = alpha ?? 1;
-      ctx.translate(cx, cy);
-      ctx.rotate(((rot || 0) * Math.PI) / 2);
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-      ctx.restore();
     }
 
     render() {
@@ -306,6 +187,9 @@
       const rows = board.rows;
       const s = this.cellSize;
       const now = performance.now();
+      const TYPE_COLORS = root.ExtractionUI.TYPE_COLORS;
+      const drawSprite = root.ExtractionUI.drawRotatedItemSprite;
+      const edgeToPoints = (e) => root.ExtractionUI.edgeToPoints(this.pad, s, e);
 
       ctx.clearRect(0, 0, this.logicalW, this.logicalH);
 
@@ -322,28 +206,40 @@
         }
       }
 
+      const gp = this.drag.getPreviewForGrid("board");
+      const highlightTargetUid = gp && gp.preview
+        ? (gp.preview.swapTarget?.uid || gp.preview.displaceTarget?.uid || null)
+        : null;
+
       // 2. 底层包裹
       for (const b of board.containers.bags) {
         const def = this.controller.itemsById[b.id];
         if (!def) continue;
         const g = ShapeKit.geometry(def.shapePattern || "▣", b.rotation || 0, b.x, b.y);
         const isVoid = this.controller.bagRegistry.isVoidBag(def);
-        const isSel = this.selected && this.selected.uid === b.uid;
+        const isSel = this.drag.selected && this.drag.selected.source === "bags" && this.drag.selected.uid === b.uid;
+        const isBeingDragged = this.drag.isDraggingItem("bags", b.uid);
+        const isSwapTarget = highlightTargetUid === b.uid;
+        const alpha = isBeingDragged ? 0.22 : 1;
 
         for (const c of g.cells) {
           const px = this.pad + c.x * s;
           const py = this.pad + c.y * s;
+          ctx.save();
+          ctx.globalAlpha = alpha;
           ctx.fillStyle = isVoid ? "rgba(124, 58, 237, 0.28)" : "rgba(30, 64, 175, 0.34)";
           ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
-          ctx.strokeStyle = isSel ? "#fde047" : (isVoid ? "#a78bfa" : "#60a5fa");
-          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.strokeStyle = isSwapTarget ? "#22d3ee" : (isSel ? "#fde047" : (isVoid ? "#a78bfa" : "#60a5fa"));
+          ctx.lineWidth = isSwapTarget ? 2.6 : (isSel ? 2.5 : 1.5);
+          if (isSwapTarget) ctx.setLineDash([4, 3]);
           ctx.strokeRect(px + 2, py + 2, s - 4, s - 4);
+          ctx.restore();
         }
 
-        const img = this.getItemImage(b.id);
-        if (img) this._drawRotatedSprite(img, def, b.x, b.y, b.rotation || 0, this.bagsOnly ? 0.92 : 0.35);
+        const img = this.drag.getItemImage(b.id);
+        if (img) drawSprite(ctx, img, def, b.x, b.y, b.rotation || 0, this.pad, s, alpha * (this.bagsOnly ? 0.92 : 0.35));
 
-        if (this.bagsOnly && g.cells.length) {
+        if (this.bagsOnly && g.cells.length && !isBeingDragged) {
           const c0 = g.cells[0];
           ctx.fillStyle = "#e2e8f0";
           ctx.font = "bold 11px sans-serif";
@@ -353,6 +249,7 @@
 
       // 3. 外轮廓球道
       const tracks = board.tracks || [];
+      const activeTrackEdgeSet = new Set();
       tracks.forEach((track, tIdx) => {
         const isActive = tIdx === board.ballTrackIndex;
         ctx.save();
@@ -360,7 +257,8 @@
         ctx.lineWidth = isActive ? 3.2 : 1.8;
         ctx.beginPath();
         track.forEach((edge, i) => {
-          const p = this._edgeToPoints(edge);
+          if (isActive) activeTrackEdgeSet.add(`${edge.x},${edge.y},${edge.side}`);
+          const p = edgeToPoints(edge);
           if (i === 0) ctx.moveTo(p.x1, p.y1);
           ctx.lineTo(p.x2, p.y2);
         });
@@ -380,93 +278,81 @@
             ? battleSnap.itemRotations[it.uid]
             : (it.rotation || 0);
           const g = ShapeKit.geometry(def.shapePattern || "▣", rot, it.x, it.y);
-          const isSel = this.selected && this.selected.uid === it.uid;
+          const isSel = this.drag.selected && this.drag.selected.source === "items" && this.drag.selected.uid === it.uid;
+          const isBeingDragged = this.drag.isDraggingItem("items", it.uid);
+          const isSwapTarget = highlightTargetUid === it.uid;
           const flash = this.itemFlashes.get(it.uid);
           const isFlashing = flash && flash.expiresAt > now;
+          const alpha = isBeingDragged ? 0.22 : 1;
 
           for (const c of g.cells) {
             const px = this.pad + c.x * s;
             const py = this.pad + c.y * s;
+            ctx.save();
             ctx.fillStyle = def.type === "material" ? (def.color || "#334155") : (TYPE_COLORS[def.type] || "#475569");
-            ctx.globalAlpha = def.type === "material" ? 0.85 : 0.72;
+            ctx.globalAlpha = alpha * (def.type === "material" ? 0.85 : 0.72);
             ctx.fillRect(px + 4, py + 4, s - 8, s - 8);
-            ctx.globalAlpha = 1;
-            ctx.strokeStyle = isFlashing ? flash.color : (isSel ? "#fde047" : "#94a3b8");
-            ctx.lineWidth = isFlashing ? 3.2 : (isSel ? 2.4 : 1.2);
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = isFlashing
+              ? flash.color
+              : (isSwapTarget ? "#22d3ee" : (isSel ? "#fde047" : "#94a3b8"));
+            ctx.lineWidth = isFlashing ? 3.2 : (isSwapTarget ? 2.8 : (isSel ? 2.4 : 1.2));
+            if (isSwapTarget) ctx.setLineDash([4, 3]);
             ctx.strokeRect(px + 4, py + 4, s - 8, s - 8);
+            ctx.restore();
           }
 
-          if (def.type === "material" || def.type === "blueprint") {
-            const c0 = g.cells[0];
-            if (c0) {
-              const px = this.pad + c0.x * s;
-              const py = this.pad + c0.y * s;
-              ctx.font = "18px sans-serif";
+          const img = this.drag.getItemImage(it.id);
+          drawSprite(ctx, img, def, it.x, it.y, rot, this.pad, s, alpha * 0.96);
+
+          if (!isBeingDragged) {
+            // 触发孔 ◉/◆
+            for (const tr of g.triggers) {
+              const p = edgeToPoints(tr);
+              const mx = (p.x1 + p.x2) / 2;
+              const my = (p.y1 + p.y2) / 2;
+              ctx.save();
+              ctx.fillStyle = tr.type === "diamond" ? "#c084fc" : "#fde047";
+              ctx.strokeStyle = "#0b1120";
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.arc(mx, my, 5.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            // Buff 点 ☆◇○
+            for (const bp of g.buffPoints) {
+              const bx = this.pad + (bp.x + 0.5) * s;
+              const by = this.pad + (bp.y + 0.5) * s;
+              ctx.save();
+              ctx.fillStyle = bp.buffType === "star" ? "#fde047" : bp.buffType === "diamondBuff" ? "#38bdf8" : "#4ade80";
+              ctx.font = "bold 12px sans-serif";
               ctx.textAlign = "center";
-              ctx.fillText(def.icon || (def.type === "blueprint" ? "📜" : "◆"), px + s / 2, py + s / 2 + 2);
-              ctx.fillStyle = "#f8fafc";
-              ctx.font = "bold 9.5px sans-serif";
-              ctx.fillText(def.name.slice(0, 4), px + s / 2, py + s - 8);
-              ctx.textAlign = "left";
+              ctx.fillText(bp.buffType === "star" ? "★" : bp.buffType === "diamondBuff" ? "◆" : "●", bx, by + 4);
+              ctx.restore();
             }
-          } else {
-            const img = this.getItemImage(it.id);
-            if (img) {
-              this._drawRotatedSprite(img, def, it.x, it.y, rot, 0.96);
-            } else if (g.cells.length) {
+
+            // 物品战斗异常/计数角标
+            if (battleSnap && g.cells.length) {
+              const st = battleSnap.itemStatuses && battleSnap.itemStatuses[it.uid];
+              const cnt = battleSnap.itemCounters && battleSnap.itemCounters[it.uid];
               const c0 = g.cells[0];
-              ctx.fillStyle = "#f8fafc";
-              ctx.font = "bold 10.5px sans-serif";
-              ctx.fillText(def.name.slice(0, 4), this.pad + c0.x * s + 6, this.pad + c0.y * s + 22);
-            }
-          }
-
-          // 触发孔 ◉/◆
-          for (const tr of g.triggers) {
-            const p = this._edgeToPoints(tr);
-            const mx = (p.x1 + p.x2) / 2;
-            const my = (p.y1 + p.y2) / 2;
-            ctx.save();
-            ctx.fillStyle = tr.type === "diamond" ? "#c084fc" : "#fde047";
-            ctx.strokeStyle = "#0b1120";
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(mx, my, 5.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // Buff 点 ☆◇○
-          for (const bp of g.buffPoints) {
-            const bx = this.pad + (bp.x + 0.5) * s;
-            const by = this.pad + (bp.y + 0.5) * s;
-            ctx.save();
-            ctx.fillStyle = bp.buffType === "star" ? "#fde047" : bp.buffType === "diamondBuff" ? "#38bdf8" : "#4ade80";
-            ctx.font = "bold 12px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText(bp.buffType === "star" ? "★" : bp.buffType === "diamondBuff" ? "◆" : "●", bx, by + 4);
-            ctx.restore();
-          }
-
-          // 物品战斗异常/计数角标
-          if (battleSnap && g.cells.length) {
-            const st = battleSnap.itemStatuses && battleSnap.itemStatuses[it.uid];
-            const cnt = battleSnap.itemCounters && battleSnap.itemCounters[it.uid];
-            const c0 = g.cells[0];
-            if (st && (st.sealed > 0 || st.corroded > 0)) {
-              ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-              ctx.fillRect(this.pad + c0.x * s + 4, this.pad + c0.y * s + 4, 24, 16);
-              ctx.fillStyle = "#fca5a5";
-              ctx.font = "bold 10px sans-serif";
-              ctx.fillText(st.sealed > 0 ? "🔒" : "🧪", this.pad + c0.x * s + 8, this.pad + c0.y * s + 15);
-            }
-            if (cnt) {
-              ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-              ctx.fillRect(this.pad + c0.x * s + s - 26, this.pad + c0.y * s + s - 19, 22, 15);
-              ctx.fillStyle = "#fde047";
-              ctx.font = "bold 10px sans-serif";
-              ctx.fillText(String(cnt.current), this.pad + c0.x * s + s - 22, this.pad + c0.y * s + s - 8);
+              if (st && (st.sealed > 0 || st.corroded > 0)) {
+                ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+                ctx.fillRect(this.pad + c0.x * s + 4, this.pad + c0.y * s + 4, 24, 16);
+                ctx.fillStyle = "#fca5a5";
+                ctx.font = "bold 10px sans-serif";
+                ctx.fillText(st.sealed > 0 ? "🔒" : "🧪", this.pad + c0.x * s + 8, this.pad + c0.y * s + 15);
+              }
+              if (cnt) {
+                ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+                ctx.fillRect(this.pad + c0.x * s + s - 26, this.pad + c0.y * s + s - 19, 22, 15);
+                ctx.fillStyle = "#fde047";
+                ctx.font = "bold 10px sans-serif";
+                ctx.fillText(String(cnt.current), this.pad + c0.x * s + s - 22, this.pad + c0.y * s + s - 8);
+              }
             }
           }
         }
@@ -482,7 +368,7 @@
         const idx = ((Math.floor(progress) % activeTrack.length) + activeTrack.length) % activeTrack.length;
         const frac = progress - Math.floor(progress);
         const edge = activeTrack[idx];
-        const p = this._edgeToPoints(edge);
+        const p = edgeToPoints(edge);
         const bx = p.x1 + (p.x2 - p.x1) * frac;
         const by = p.y1 + (p.y2 - p.y1) * frac;
         ctx.save();
@@ -498,21 +384,57 @@
         ctx.restore();
       }
 
-      // 6. 拿起/拖拽合法幽灵预览
-      if (this.picking && this.hoverCell) {
-        const def = this.controller.itemsById[this.picking.itemId];
-        if (def) {
-          const ignoreUid = this.picking.mode === "board" ? this.picking.uid : null;
-          const chk = board.canPlaceOnBoard(this.picking.itemId, this.hoverCell.x, this.hoverCell.y, this.picking.rotation, ignoreUid);
-          const g = ShapeKit.geometry(def.shapePattern || "▣", this.picking.rotation, this.hoverCell.x, this.hoverCell.y);
-          for (const c of g.cells) {
-            const px = this.pad + c.x * s;
-            const py = this.pad + c.y * s;
-            ctx.fillStyle = chk.ok ? "rgba(34, 197, 94, 0.35)" : "rgba(239, 68, 68, 0.38)";
-            ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
-            ctx.strokeStyle = chk.ok ? "#4ade80" : "#f87171";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(px + 2, py + 2, s - 4, s - 4);
+      // 6. 拖拽落点幽灵预览（绿=空位、青=一步互换、琥珀=顶起换手、红=非法 + 实时触发孔朝向预览）
+      if (gp && gp.preview && gp.preview.cells && gp.preview.cells.length) {
+        const pv = gp.preview;
+        const fill = !pv.ok
+          ? "rgba(239, 68, 68, 0.36)"
+          : pv.mode === "swap"
+            ? "rgba(6, 182, 212, 0.36)"
+            : pv.mode === "displace"
+              ? "rgba(245, 158, 11, 0.36)"
+              : "rgba(34, 197, 94, 0.34)";
+        const stroke = !pv.ok
+          ? "#f87171"
+          : pv.mode === "swap"
+            ? "#22d3ee"
+            : pv.mode === "displace"
+              ? "#fbbf24"
+              : "#4ade80";
+
+        for (const c of pv.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= cols || c.y >= rows) continue;
+          const px = this.pad + c.x * s;
+          const py = this.pad + c.y * s;
+          ctx.fillStyle = fill;
+          ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(px + 2, py + 2, s - 4, s - 4);
+        }
+
+        // 合法落点时叠加绘制旋转后的触发孔位置及外圈命中脉冲
+        const def = this.controller.itemsById[gp.active.itemId];
+        if (def && def.type !== "bag" && pv.ok && gp.target.x != null && gp.target.y != null) {
+          const g = ShapeKit.geometry(def.shapePattern || "▣", gp.active.rotation || 0, gp.target.x, gp.target.y);
+          for (const tr of g.triggers) {
+            const p = edgeToPoints(tr);
+            const mx = (p.x1 + p.x2) / 2;
+            const my = (p.y1 + p.y2) / 2;
+            const hitsTrack = activeTrackEdgeSet.has(`${tr.x},${tr.y},${tr.side}`);
+            ctx.save();
+            if (hitsTrack) {
+              ctx.shadowColor = "#4ade80";
+              ctx.shadowBlur = 10;
+            }
+            ctx.fillStyle = hitsTrack ? "#4ade80" : (tr.type === "diamond" ? "#c084fc" : "#fde047");
+            ctx.strokeStyle = "#0b1120";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(mx, my, hitsTrack ? 6.5 : 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
           }
         }
       }
