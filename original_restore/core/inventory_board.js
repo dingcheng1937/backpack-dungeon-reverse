@@ -53,6 +53,7 @@
       this.rows = o.rows || 8;
       this.storageCols = o.storageCols || 12;
       this.storageRows = o.storageRows || 4;
+      this.useStorageGrid = Boolean(o.useStorageGrid);
       this.relicCols = o.relicCols || 5;
       this.relicRows = o.relicRows || 3;
       this.bagRegistry = o.bagRegistry || new EffectRegistryKit.BagEffectRegistry();
@@ -74,6 +75,7 @@
       this.ballTrackIndex = 0;
       this.ballEdgeIndex = 0;
       this.grid = new GridKit.LayeredGrid({ unlockedCells: this.unlockedGridCells });
+      this.storageGrid = new GridKit.Occupancy();
       this.relicGrid = new GridKit.Occupancy();
       this.tracks = [];
       this.craftTx = new CraftKit.CraftTransaction();
@@ -113,6 +115,14 @@
 
     getRelicCapacity() {
       return this.relicCols * this.relicRows;
+    }
+
+    getStorageOccupiedCellCount() {
+      return this.storageGrid.map.size;
+    }
+
+    getStorageCapacity() {
+      return this.storageCols * this.storageRows;
     }
 
     snapshotLayout() {
@@ -242,6 +252,123 @@
       this.relicGrid = rg;
     }
 
+    rebuildStorageGrid() {
+      const sg = new GridKit.Occupancy();
+      const kept = [];
+      const overflow = [];
+
+      const tryPlace = (uid, def, x, y, rot) => {
+        const g = ShapeKit.geometry(def.shapePattern || "▣", rot || 0, x, y);
+        if (!g.cells.length) return false;
+        for (const c of g.cells) {
+          if (c.x < 0 || c.y < 0 || c.x >= this.storageCols || c.y >= this.storageRows) return false;
+          if (sg.has(c.x, c.y)) return false;
+        }
+        sg.add(uid, g.cells);
+        return true;
+      };
+
+      for (const it of this.containers.storage) {
+        const def = this.getDef(it);
+        if (!def) continue;
+        const hasCoords = Number.isFinite(it.x) && Number.isFinite(it.y);
+        if (hasCoords && tryPlace(it.uid, def, it.x, it.y, it.rotation || 0)) {
+          kept.push(it);
+          continue;
+        }
+        // 自动兼容旧存档或默认 (0,0) 叠放：在 2D 储物格内自动寻位排布
+        let placed = false;
+        for (let rot = 0; rot < 4 && !placed; rot++) {
+          for (let y = 0; y < this.storageRows && !placed; y++) {
+            for (let x = 0; x < this.storageCols && !placed; x++) {
+              if (tryPlace(it.uid, def, x, y, rot)) {
+                it.x = x;
+                it.y = y;
+                it.rotation = rot;
+                kept.push(it);
+                placed = true;
+              }
+            }
+          }
+        }
+        if (!placed) overflow.push(it);
+      }
+
+      if (this.useStorageGrid) {
+        this.containers.storage = kept;
+        for (const o of overflow) {
+          o.x = 0;
+          o.y = 0;
+          this.containers.temporary.push(o);
+        }
+      } else {
+        // 兼容非 2D 储物模式：保留所有条目不强行弹出
+        this.containers.storage = [...kept, ...overflow];
+      }
+      this.storageGrid = sg;
+      return overflow;
+    }
+
+    canPlaceInStorage(itemId, x, y, rotation, ignoreUid) {
+      const def = this.getDef(itemId);
+      if (!def) return { ok: false, reason: "未知物品定义" };
+      const g = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
+      if (!g.cells.length) return { ok: false, reason: "物品无有效占位格" };
+      for (const c of g.cells) {
+        if (c.x < 0 || c.y < 0 || c.x >= this.storageCols || c.y >= this.storageRows) {
+          return { ok: false, reason: `超出 ${this.storageCols}×${this.storageRows} 随身储物格边界` };
+        }
+      }
+      const sim = new GridKit.Occupancy();
+      for (const it of this.containers.storage) {
+        if (it.uid === ignoreUid) continue;
+        const d = this.getDef(it);
+        if (!d) continue;
+        sim.add(it.uid, ShapeKit.geometry(d.shapePattern || "▣", it.rotation || 0, it.x || 0, it.y || 0).cells);
+      }
+      for (const c of g.cells) {
+        if (sim.has(c.x, c.y)) {
+          return { ok: false, reason: "储物格目标格位已被其他物品占用" };
+        }
+      }
+      return { ok: true, cells: g.cells };
+    }
+
+    findFirstFitStorage(itemId, ignoreUid) {
+      const def = this.getDef(itemId);
+      if (!def) return null;
+      for (let rot = 0; rot < 4; rot++) {
+        for (let y = 0; y < this.storageRows; y++) {
+          for (let x = 0; x < this.storageCols; x++) {
+            if (this.canPlaceInStorage(itemId, x, y, rot, ignoreUid).ok) {
+              return { x, y, rotation: rot };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    moveInStorage(uid, x, y, rotation) {
+      const inst = this.containers.storage.find((s) => s.uid === uid);
+      if (!inst) return { ok: false, reason: "储物格中找不到该物品" };
+      const nextRot = rotation === undefined ? (inst.rotation || 0) : ((rotation % 4) + 4) % 4;
+      const chk = this.canPlaceInStorage(inst.id, x, y, nextRot, uid);
+      if (!chk.ok) return chk;
+      this._recordHistory();
+      inst.x = x;
+      inst.y = y;
+      inst.rotation = nextRot;
+      this.rebuildStorageGrid();
+      return { ok: true, item: inst };
+    }
+
+    rotateInStorage(uid) {
+      const inst = this.containers.storage.find((s) => s.uid === uid);
+      if (!inst) return { ok: false, reason: "储物格中找不到该物品" };
+      return this.moveInStorage(uid, inst.x || 0, inst.y || 0, ((inst.rotation || 0) + 1) % 4);
+    }
+
     rebuildGrid(followBall) {
       const oldTracks = this.tracks;
       const lg = new GridKit.LayeredGrid({ unlockedCells: this.unlockedGridCells });
@@ -262,6 +389,7 @@
       this.grid = lg;
       this.tracks = lg.tracks();
       this.rebuildRelicGrid();
+      this.rebuildStorageGrid();
 
       if (followBall && oldTracks.length && this.tracks.length) {
         const pos = GridKit.resolveTrackPosition(oldTracks, this.tracks, this.ballTrackIndex, this.ballEdgeIndex);
@@ -358,6 +486,7 @@
       inst.rotation = rot;
       this.containers.relics.push(inst);
       this.rebuildRelicGrid();
+      if (source === "storage") this.rebuildStorageGrid();
       return { ok: true, item: inst, placedIn: "relics" };
     }
 
@@ -384,12 +513,20 @@
     moveRelicToStorage(uid) {
       const idx = this.containers.relics.findIndex((r) => r.uid === uid);
       if (idx < 0) return { ok: false, reason: "遗物栏中找不到该遗物" };
+      const inst = this.containers.relics[idx];
+      let fit = null;
+      if (this.useStorageGrid) {
+        fit = this.findFirstFitStorage(inst.id);
+        if (!fit) return { ok: false, reason: `随身储物格空间不足（${this.getStorageOccupiedCellCount()}/${this.getStorageCapacity()}格）` };
+      }
       this._recordHistory();
       const [removed] = this.containers.relics.splice(idx, 1);
-      removed.x = 0;
-      removed.y = 0;
+      removed.x = fit ? fit.x : 0;
+      removed.y = fit ? fit.y : 0;
+      if (fit) removed.rotation = fit.rotation;
       this.containers.storage.push(removed);
       this.rebuildRelicGrid();
+      this.rebuildStorageGrid();
       return { ok: true, item: removed };
     }
 
@@ -416,6 +553,9 @@
         });
       }
       if (def.type === "bag") {
+        if (ignoreUid && !this.grid.isBaseEmpty(ignoreUid)) {
+          return { ok: false, reason: "包裹内仍有物品，请先移出内部物品再移动包裹" };
+        }
         return sim.addBase(ignoreUid || "__preview", g.cells, { void: this.bagRegistry.isVoidBag(def) });
       }
       for (const it of this.containers.items) {
@@ -425,6 +565,122 @@
         sim.addTop(it.uid, ShapeKit.geometry(d.shapePattern || "▣", it.rotation || 0, it.x, it.y).cells);
       }
       return sim.addTop(ignoreUid || "__preview", g.cells);
+    }
+
+    // 分离“合法底格/边界”与“重叠物品集合”查询（用于两物品互换/顶起换手）
+    findOverlapsOnBoard(itemId, x, y, rotation, ignoreUid) {
+      const def = this.getDef(itemId);
+      if (!def) return { ok: false, reason: "未知物品定义", cells: [] };
+      if (def.type === "relic") return { ok: false, reason: "遗物请放入下方遗物栏", cells: [] };
+      const g = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
+      if (!g.cells.length) return { ok: false, reason: "物品无有效占位格", cells: [] };
+      for (const c of g.cells) {
+        if (c.x < 0 || c.y < 0 || c.x >= this.cols || c.y >= this.rows) {
+          return { ok: false, reason: `超出 ${this.cols}×${this.rows} 画布边界`, cells: g.cells };
+        }
+        if (!this.grid.isCellUnlocked(c.x, c.y)) {
+          return { ok: false, reason: `(${c.x},${c.y}) 尚未解锁`, cells: g.cells };
+        }
+      }
+
+      if (def.type === "bag") {
+        if (ignoreUid && !this.grid.isBaseEmpty(ignoreUid)) {
+          return { ok: false, reason: "包裹内仍有物品，请先移出内部物品再移动包裹", cells: g.cells };
+        }
+        const hitUids = new Set();
+        for (const c of g.cells) {
+          const owner = this.grid.base.ownerOf(c.x, c.y);
+          if (owner && owner !== ignoreUid) hitUids.add(owner);
+        }
+        const overlaps = [...hitUids]
+          .map((u) => this.containers.bags.find((b) => b.uid === u))
+          .filter(Boolean);
+        return { ok: true, layer: "bags", cells: g.cells, overlaps };
+      }
+
+      for (const c of g.cells) {
+        if (!this.grid.base.has(c.x, c.y)) {
+          return { ok: false, reason: "物品必须完全落在已铺设的底层包裹格内", cells: g.cells };
+        }
+      }
+      const hitUids = new Set();
+      for (const c of g.cells) {
+        const owner = this.grid.top.ownerOf(c.x, c.y);
+        if (owner && owner !== ignoreUid) hitUids.add(owner);
+      }
+      const overlaps = [...hitUids]
+        .map((u) => this.containers.items.find((i) => i.uid === u))
+        .filter(Boolean);
+      return { ok: true, layer: "items", cells: g.cells, overlaps };
+    }
+
+    findOverlapsOnRectGrid(itemsList, cols, rows, itemId, x, y, rotation, ignoreUid) {
+      const def = this.getDef(itemId);
+      if (!def) return { ok: false, reason: "未知物品定义", cells: [] };
+      const g = ShapeKit.geometry(def.shapePattern || "▣", rotation || 0, x, y);
+      if (!g.cells.length) return { ok: false, reason: "物品无有效占位格", cells: [] };
+      for (const c of g.cells) {
+        if (c.x < 0 || c.y < 0 || c.x >= cols || c.y >= rows) {
+          return { ok: false, reason: `超出 ${cols}×${rows} 网格边界`, cells: g.cells };
+        }
+      }
+      const occ = new GridKit.Occupancy();
+      for (const it of itemsList || []) {
+        if (it.uid === ignoreUid) continue;
+        const d = this.getDef(it);
+        if (!d) continue;
+        occ.add(it.uid, ShapeKit.geometry(d.shapePattern || "▣", it.rotation || 0, it.x || 0, it.y || 0).cells);
+      }
+      const hitUids = new Set();
+      for (const c of g.cells) {
+        const owner = occ.ownerOf(c.x, c.y);
+        if (owner && owner !== ignoreUid) hitUids.add(owner);
+      }
+      const overlaps = [...hitUids]
+        .map((u) => (itemsList || []).find((i) => i.uid === u))
+        .filter(Boolean);
+      return { ok: true, cells: g.cells, overlaps };
+    }
+
+    // 尝试把被替换物品 B 放回 A 原占区域（优先保旋转、紧贴原锚点）
+    findSwapAnchorPlacement(itemId, preferredRot, anchorCells, testFn) {
+      const def = this.getDef(itemId);
+      if (!def || !anchorCells || !anchorCells.length) return null;
+      const anchorSet = new Set(anchorCells.map((c) => `${c.x},${c.y}`));
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const c of anchorCells) {
+        if (c.x < minX) minX = c.x;
+        if (c.x > maxX) maxX = c.x;
+        if (c.y < minY) minY = c.y;
+        if (c.y > maxY) maxY = c.y;
+      }
+      const pref = ((preferredRot || 0) % 4 + 4) % 4;
+      const rotOrder = [pref, (pref + 1) % 4, (pref + 2) % 4, (pref + 3) % 4];
+      const baseParsed = ShapeKit.parse(def.shapePattern || "▣");
+
+      for (const rot of rotOrder) {
+        const rg = ShapeKit.rotate(baseParsed, rot);
+        const bw = Math.max(1, rg.width);
+        const bh = Math.max(1, rg.height);
+        const candidates = [];
+        for (let cy = minY - bh + 1; cy <= maxY; cy++) {
+          for (let cx = minX - bw + 1; cx <= maxX; cx++) {
+            const absCells = rg.cells.map((c) => ({ x: c.x + cx, y: c.y + cy }));
+            let overlapAnchor = 0;
+            for (const c of absCells) if (anchorSet.has(`${c.x},${c.y}`)) overlapAnchor++;
+            if (overlapAnchor <= 0) continue;
+            const dist = Math.abs(cx - minX) + Math.abs(cy - minY);
+            candidates.push({ x: cx, y: cy, rotation: rot, dist, overlapAnchor });
+          }
+        }
+        candidates.sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : b.overlapAnchor - a.overlapAnchor));
+        for (const cand of candidates) {
+          if (testFn(cand.x, cand.y, cand.rotation)) {
+            return { x: cand.x, y: cand.y, rotation: cand.rotation };
+          }
+        }
+      }
+      return null;
     }
 
     findFirstFitOnBoard(itemId, preferConnected) {
@@ -548,7 +804,20 @@
       }
       this._recordHistory();
       const [moved] = this.containers.temporary.splice(idx, 1);
+      if (this.useStorageGrid) {
+        const fit = this.findFirstFitStorage(moved.id);
+        if (!fit) {
+          // 回滚历史并拒收
+          this.containers.temporary.splice(idx, 0, moved);
+          this.history.past.pop();
+          return { ok: false, reason: `随身储物格空间不足（${this.getStorageOccupiedCellCount()}/${this.getStorageCapacity()}格），请整理或腾出空间` };
+        }
+        moved.x = fit.x;
+        moved.y = fit.y;
+        moved.rotation = fit.rotation;
+      }
       this.containers.storage.push(moved);
+      this.rebuildStorageGrid();
       return { ok: true, item: moved };
     }
 
@@ -619,16 +888,30 @@
         if (!this.grid.isBaseEmpty(uid)) {
           return { ok: false, reason: "包裹内仍有物品，无法收进储物格" };
         }
+        const bag = this.containers.bags[bIdx];
+        let fit = null;
+        if (this.useStorageGrid) {
+          fit = this.findFirstFitStorage(bag.id);
+          if (!fit) return { ok: false, reason: `随身储物格空间不足（${this.getStorageOccupiedCellCount()}/${this.getStorageCapacity()}格）` };
+        }
         this._recordHistory();
-        const [bag] = this.containers.bags.splice(bIdx, 1);
+        this.containers.bags.splice(bIdx, 1);
+        if (fit) { bag.x = fit.x; bag.y = fit.y; bag.rotation = fit.rotation; }
         this.containers.storage.push(bag);
         this.rebuildGrid(true);
         return { ok: true, item: bag };
       }
       const iIdx = this.containers.items.findIndex((i) => i.uid === uid);
       if (iIdx >= 0) {
+        const it = this.containers.items[iIdx];
+        let fit = null;
+        if (this.useStorageGrid) {
+          fit = this.findFirstFitStorage(it.id);
+          if (!fit) return { ok: false, reason: `随身储物格空间不足（${this.getStorageOccupiedCellCount()}/${this.getStorageCapacity()}格）` };
+        }
         this._recordHistory();
-        const [it] = this.containers.items.splice(iIdx, 1);
+        this.containers.items.splice(iIdx, 1);
+        if (fit) { it.x = fit.x; it.y = fit.y; it.rotation = fit.rotation; }
         this.containers.storage.push(it);
         this.rebuildGrid(false);
         return { ok: true, item: it };
@@ -650,13 +933,42 @@
           this.rebuildRelicGrid();
           return { item: inst, container: "relics" };
         }
-        // 5×3 遗物栏已满时退回目标容器（默认 storage）
-        const fallback = dest === "storage" ? "storage" : "temporary";
-        this.containers[fallback].push(inst);
-        return { item: inst, container: fallback, relicGridFull: true };
+        // 5×3 遗物栏已满时退回目标容器（默认 storage，若 2D 储物格也满则退回 temporary）
+        if (dest === "storage") {
+          if (this.useStorageGrid) {
+            const sFit = this.findFirstFitStorage(itemId);
+            if (sFit) {
+              inst.x = sFit.x;
+              inst.y = sFit.y;
+              inst.rotation = sFit.rotation;
+              this.containers.storage.push(inst);
+              this.rebuildStorageGrid();
+              return { item: inst, container: "storage", relicGridFull: true };
+            }
+          } else {
+            this.containers.storage.push(inst);
+            return { item: inst, container: "storage", relicGridFull: true };
+          }
+        }
+        this.containers.temporary.push(inst);
+        return { item: inst, container: "temporary", relicGridFull: true };
       }
       const target = dest || "temporary";
+      if (target === "storage" && this.useStorageGrid) {
+        const sFit = this.findFirstFitStorage(itemId);
+        if (sFit) {
+          inst.x = sFit.x;
+          inst.y = sFit.y;
+          inst.rotation = sFit.rotation;
+          this.containers.storage.push(inst);
+          this.rebuildStorageGrid();
+          return { item: inst, container: "storage" };
+        }
+        this.containers.temporary.push(inst);
+        return { item: inst, container: "temporary", storageGridFull: true };
+      }
       this.containers[target].push(inst);
+      if (target === "storage") this.rebuildStorageGrid();
       return { item: inst, container: target };
     }
 
@@ -672,6 +984,7 @@
       const [removed] = arr.splice(idx, 1);
       if (source === "bags" || source === "items") this.rebuildGrid(source === "bags");
       if (source === "relics") this.rebuildRelicGrid();
+      if (source === "storage") this.rebuildStorageGrid();
       return { ok: true, item: removed };
     }
 
