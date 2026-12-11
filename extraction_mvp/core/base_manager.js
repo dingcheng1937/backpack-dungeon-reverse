@@ -37,6 +37,7 @@
         raidsFailed: 0,
         blueprintsLostOnDeath: 0,
         blueprintsSavedBySafeBox: 0,
+        materialsLostToDeath: 0,
         totalSalvaged: 0,
         totalCrafted: 0,
         bestZoneIndex: 0,
@@ -254,6 +255,28 @@
         grantedItems,
         bonuses: this.getEffectiveBonuses(),
       };
+    }
+
+    // 战败「中刀」惩罚：按死亡深度扣除基地原素材库（越深越狠，封顶 50%）。
+    // 科技树、成品仓库、遗物保险栏、加密安全箱不动——保住沉没成本锚点。
+    // 防软锁 ensureAntiSoftlock() 只补到「够合一把铁剑」的下限，不会把这笔扣罚抹平。
+    applyRaidPenalty(depth) {
+      const d = Math.max(1, Math.floor(depth || 1));
+      const ratio = Math.min(0.5, 0.15 + 0.1 * (d - 1));
+      const lostCounts = {};
+      let lostTotal = 0;
+      for (const mid of this.rawMaterialIds) {
+        const have = this.materialBank[mid] || 0;
+        if (have <= 0) continue;
+        const lost = Math.floor(have * ratio);
+        if (lost > 0) {
+          this.materialBank[mid] = have - lost;
+          lostCounts[mid] = lost;
+          lostTotal += lost;
+        }
+      }
+      if (lostTotal > 0) this.stats.materialsLostToDeath += lostTotal;
+      return { depth: d, ratio, lostCounts, lostTotal };
     }
 
     // 战败防软锁赊账机制：既无武器又无足够素材合成铁剑时发放贷款应急包，并记账 debtMaterials 债务

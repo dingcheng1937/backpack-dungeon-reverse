@@ -1549,7 +1549,13 @@
       if (this.phase !== "loot" || !this.activeRaid) return { ok: false, reason: "当前不在战利品阶段" };
       const results = [];
       while (this.activeRaid.pendingLoot.length > 0) {
-        results.push(this.claimLootItem(0, "auto"));
+        const entry = this.activeRaid.pendingLoot[0];
+        const def = this.itemsById[entry.id];
+        // 一键领奖默认把实体蓝图卷轴优先锁入加密安全箱（战败 100% 保留），避免新手误点丢图。
+        const dest = def && def.type === "blueprint" && this.findFirstFitSafeBox(entry.id)
+          ? "safebox"
+          : "auto";
+        results.push(this.claimLootItem(0, dest));
       }
       return { ok: true, claimed: results.length, results };
     }
@@ -1763,16 +1769,20 @@
       this.base.addMaterialsList(sbRes.matList); // 安全箱保下来的素材不扣债直接入库
 
       this.base.stats.raidsFailed += 1;
+      const defeatDepth = this.activeRaid ? this.activeRaid.summary.maxDepthReached : 1;
+      // 战败「中刀」：按死亡深度扣除基地原素材库（15%~50%），科技/仓库/遗物/安全箱仍保留。
+      const materialPenalty = this.base.applyRaidPenalty(defeatDepth);
       const loan = this.base.ensureAntiSoftlock(this.board);
 
       this.lastOutcome = {
         type: "defeat",
         zoneId: this.activeRaid ? this.activeRaid.zone.id : this.selectedZoneId,
         zoneName: this.activeRaid ? this.activeRaid.zone.name : "",
-        maxDepth: this.activeRaid ? this.activeRaid.summary.maxDepthReached : 1,
+        maxDepth: defeatDepth,
         battlesWon: this.activeRaid ? this.activeRaid.summary.battlesWon : 0,
         wipedCount,
         lostBlueprints,
+        materialPenalty,
         savedBySafeBox: {
           materials: sbRes.matList,
           recipesUnlocked: sbRes.unlockedRecipes,

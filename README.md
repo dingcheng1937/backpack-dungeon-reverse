@@ -20,7 +20,7 @@
 | **拿代码到自己的项目用** | [`portable_kit/`](portable_kit/) ← 拷走整个文件夹即可（**9 个零耦合模块**） |
 | **看提炼出的 9 个模块 + 移植指南** | [`reusable/README.md`](reusable/README.md) |
 | **玩 3 层完整可玩切片（早期验证）** | [`vertical_slice/index.html`](vertical_slice/index.html)（双击即开）& [`vertical_slice/WORKFLOW.md`](vertical_slice/WORKFLOW.md) |
-| **跑全部自动化自测与平衡门禁** | `npm test`（**133 项全绿**：`reusable 48` + `portable_kit 9` + `learn_projects 14` + `vertical_slice 10` + `mvp_prototype 15` + `original_restore 17` + `extraction_mvp 20`） |
+| **跑全部自动化自测与平衡门禁** | `npm test`（**141 项全绿**：`reusable 48` + `portable_kit 9` + `learn_projects 14` + `vertical_slice 10` + `mvp_prototype 15` + `original_restore 17` + `extraction_mvp 28`） |
 | **看三个完整系统实现（背包/合成/战斗）** | [`learn_projects/README.md`](learn_projects/README.md) |
 
 ---
@@ -58,7 +58,7 @@ backpack-dungeon-reverse/
 │   ├── data/                  ← 8 原素材 + 67 零白板原版物品 + 67 闭环配方 + 12 节点科技树 + 4 大区域
 │   ├── core/                  ← 5 个零 DOM 无头内核（蓝图/拆解、基地科技、节点探索、球道战斗包装、主控）
 │   ├── ui/                    ← 6 个薄表现模块（双层画布/动态遗物栏/战斗舞台/基地探索看板/WebAudio音效/胶水）
-│   └── tests/extraction_gate.js ← 18 大项四层门禁 + 20 种子三策略蒙特卡洛生存压力与成长分化
+│   └── tests/extraction_gate.js ← 28 大项四层门禁 + 20 种子三策略蒙特卡洛生存压力与成长分化（含摆放即配装/战败中刀/早期遭遇分层/一键领奖优先锁箱）
 │
 ├── original_restore/          ← 【原版核心还原（冒险家 1~10 层完整零白板闭环）】
 │   ├── index.html             ← 双击即开：10×8双层背包 + 5×3遗物网格 + 跨区拖放 + 战中用药 + 音效
@@ -146,7 +146,7 @@ backpack-dungeon-reverse/
 
 | 命令 | 结果 |
 |---|---|
-| `npm test` | **133 / 133 PASS**（reusable 48 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 17 + extraction 20） |
+| `npm test` | **141 / 141 PASS**（reusable 48 + portable 9 + learn 14 + slice 10 + mvp 15 + restore 17 + extraction 28） |
 | `node play.js --gate` | 同上 133 项，通过后才启动本地服务 |
 | `node extract_real_data.js` | 536 条物品，相对路径正常 |
 | `node make_portable.js` | 便携包重新生成成功 |

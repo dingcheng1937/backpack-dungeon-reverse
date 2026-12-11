@@ -46,6 +46,27 @@
         .join("、");
     }
 
+    // 本趟风险/保底汇总：画布+储物+临时区里的蓝图/原素材/装备为「战败即丢」，安全箱内为保底。
+    _raidRiskSummary(state) {
+      const cnt = (arr, pred) => arr.filter((x) => {
+        const def = this.controller.itemsById[x.id];
+        return def && pred(def);
+      }).length;
+      const risk = ["items", "storage", "temporary"].reduce((acc, k) => {
+        const arr = state.board.containers[k] || [];
+        acc.bp += cnt(arr, (d) => d.type === "blueprint");
+        acc.mat += cnt(arr, (d) => d.type === "material");
+        acc.gear += cnt(arr, (d) => d.type !== "material" && d.type !== "blueprint");
+        return acc;
+      }, { bp: 0, mat: 0, gear: 0 });
+      const safe = state.safeBox ? state.safeBox.items || [] : [];
+      return {
+        risk,
+        safeBp: cnt(safe, (d) => d.type === "blueprint"),
+        safeMat: cnt(safe, (d) => d.type === "material"),
+      };
+    }
+
     renderTrays(state) {
       const el = this.els.tempTray;
       const items = state.board.containers.temporary;
@@ -208,7 +229,7 @@
       const b = state.base;
       const bon = state.bonuses;
       this.els.baseStatsText.textContent =
-        `出征 ${b.stats.raidsStarted} · 撤离 ${(b.stats.raidsExtracted || 0) + (b.stats.raidsEscapedInBattle || 0)} · 拆解率 ${Math.round(bon.salvageRate * 100)}% · 科技 ${bon.unlockedTechCount}/${bon.totalTechCount}`;
+        `出征 ${b.stats.raidsStarted} · 撤离 ${(b.stats.raidsEscapedInBattle || 0) + (b.stats.raidsExtracted || 0)} · 拆解率 ${Math.round(bon.salvageRate * 100)}% · 科技 ${bon.unlockedTechCount}/${bon.totalTechCount} · 球道 ◉${state.board.activeTriggers}/${state.board.activeTrackEdges}边${state.board.activeTriggers === 0 ? " · ⚠️ 无触发孔：武器未贴合球道，开战零输出！" : ""}`;
 
       // Tabs visibility
       this.els.baseTabs.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -443,7 +464,7 @@
           <div style="font-weight:700;margin-bottom:4px">🎁 节点收获（当前贪心倍率 <b>×${gt.mult}</b>）</div>
           ${lootHtml}
           <div class="btn-row" style="margin-top:8px">
-            ${r.pendingLoot.length ? `<button class="good" id="btnClaimAllLoot">✨ 一键全部收入行囊</button>` : ""}
+            ${r.pendingLoot.length ? `<button class="good" id="btnClaimAllLoot">✨ 一键领奖（蓝图优先入安全箱）</button>` : ""}
             <button class="primary" id="btnFinishLoot">确认并继续探索 →</button>
           </div>
         `;
@@ -486,6 +507,10 @@
       } else {
         const lowHp = state.playerHp / state.playerMaxHp < 0.45;
         const fullPouch = state.board.storageUsedCells >= state.board.storageMaxCells;
+        const rs = this._raidRiskSummary(state);
+        const riskLine = rs.risk.bp + rs.risk.mat + rs.risk.gear > 0
+          ? `<div class="hint" style="margin-top:4px">🎯 战败将损失：蓝图 ${rs.risk.bp} · 原素材 ${rs.risk.mat} · 装备 ${rs.risk.gear}｜安全箱保底：蓝图 ${rs.safeBp} · 原素材 ${rs.safeMat}</div>`
+          : "";
         const beaconHint = r.beaconOpen
           ? "🟢 <b>撤离信标已激活！</b>现在可以无损安全撤离，或赌一把继续深入冲更高贪心倍率！"
           : `⚠️ 距下一个免费撤离信标还需推进 <b>${r.stepsUntilNextBeacon}</b> 步；此时强撤将触发撤离守门追击战！`;
@@ -494,6 +519,7 @@
             ${r.totalSteps === 0 ? `已踏入【${r.zoneName}】，点击「前进下一节点」开始搜刮！` : `已清理 ${r.totalSteps} 个节点 · 当前贪心倍率 <b>×${gt.mult}</b>`}
           </div>
           <div class="hint">${beaconHint}</div>
+          ${riskLine}
           ${lowHp ? `<div class="hint" style="color:#fca5a5;margin-top:4px">⚠️ 生命值偏低！请把珍贵蓝图/魔晶塞进加密安全箱，或现场喝药！</div>` : ""}
           ${fullPouch ? `<div class="hint" style="color:#fde68a;margin-top:4px">⚠️ 随身储物格已满，可现场合成消耗素材腾格！</div>` : ""}
         `;

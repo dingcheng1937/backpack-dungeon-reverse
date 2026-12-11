@@ -810,6 +810,111 @@ check(
     );
   }
 
-  console.log(`\n[extraction_gate v2.1] 汇总：${pass} PASS / ${fail} FAIL`);
+  // 25 【摆放即配装】武器贴合球道触发孔≥1 且造成伤害；移入储物格触发孔=0 且零伤害
+  {
+    const enc = zonesConfig.zones[0].encounters[1];
+    const cOn = makeCtrl("l2-place-on");
+    cOn.craftRecipe("iron_sword", { autoPlace: true });
+    const trigOn = cOn.countActiveTrackTriggers();
+    cOn.startRaid("zone_1");
+    cOn._startNodeBattle({ type: "battle", depth: 1, encounter: enc, isBoss: false });
+    for (let i = 0; i < 200 && cOn.activeBattle && cOn.activeBattle.getStateName() === "running"; i++) cOn.activeBattle.step(0.05);
+    const damagedOn = (cOn.activeBattle ? cOn.activeBattle.engine.enemies : []).some((e) => e.hp < e.maxHp);
+
+    const cOff = makeCtrl("l2-place-off");
+    cOff.craftRecipe("iron_sword", { autoPlace: true });
+    const sw = cOff.board.containers.items.find((x) => x.id === "iron_sword");
+    cOff.executeDrop({ source: "items", uid: sw.uid, itemId: "iron_sword", rotation: 0 }, { container: "storage", x: 0, y: 0 });
+    const trigOff = cOff.countActiveTrackTriggers();
+    cOff.startRaid("zone_1");
+    cOff._startNodeBattle({ type: "battle", depth: 1, encounter: enc, isBoss: false });
+    for (let i = 0; i < 200 && cOff.activeBattle && cOff.activeBattle.getStateName() === "running"; i++) cOff.activeBattle.step(0.05);
+    const damagedOff = (cOff.activeBattle ? cOff.activeBattle.engine.enemies : []).some((e) => e.hp < e.maxHp);
+    check(
+      "L2-25 摆放即配装（武器贴合球道触发孔≥1 且造成伤害；移入储物格触发孔=0 且零伤害）",
+      trigOn >= 1 && trigOff === 0 && damagedOn && !damagedOff,
+      `画布触发孔=${trigOn} 敌伤=${damagedOn} | 储物格触发孔=${trigOff} 敌伤=${damagedOff}`
+    );
+  }
+
+  // 26 【战败中刀】按死亡深度扣基地材料库（15%~50%），科技/仓库/遗物/安全箱仍保留
+  {
+    const ctrl = makeCtrl("l2-penalty");
+    ctrl.craftRecipe("iron_sword", { autoPlace: true });
+    for (const mid of itemsData.rawMaterialIds) ctrl.base.addMaterial(mid, 10);
+    const before = ctrl.base.getTotalMaterialCount();
+    ctrl.startRaid("zone_1");
+    ctrl.activeRaid.summary.maxDepthReached = 2; // 模拟深度 2 阵亡
+    ctrl._startNodeBattle({ type: "battle", depth: 2, encounter: zonesConfig.zones[0].encounters[1], isBoss: false });
+    ctrl.activeBattle.engine.player.hp = 0;
+    ctrl.activeBattle.engine._checkBattleEnd();
+    const res = ctrl.settleBattleResult();
+    const after = ctrl.base.getTotalMaterialCount();
+    const pen = res.materialPenalty;
+    // 深度 2 扣率 0.25：每种 10 → floor(2.5)=2，8 种共扣 16；库存 80→64
+    check(
+      "L2-26 战败中刀（按深度扣基地材料库 15%~50%，科技/仓库/遗物/安全箱保留）",
+      res.outcome === "defeat" && pen.ratio === 0.25 && pen.lostTotal === 16 && after === before - 16 &&
+      ctrl.base.unlockedTechIds.size === 0 && ctrl.base.warehouse.length === 0,
+      `深度2 扣率=${pen.ratio} 扣料=${pen.lostTotal} 库存 ${before}→${after}`
+    );
+  }
+
+  // 27 【早期遭遇分层】前 2 趟深度 1 不出 3 敌及以上的高强度团
+  {
+    const ctrl = makeCtrl("l2-early-enc");
+    ctrl.craftRecipe("iron_sword", { autoPlace: true });
+    let bad = false;
+    for (let r = 0; r < 2; r++) {
+      if (!ctrl.startRaid("zone_1").ok) break;
+      for (let s = 0; s < 6 && (ctrl.phase === "explore" || ctrl.phase === "loot"); s++) {
+        if (ctrl.phase === "loot") { ctrl.claimAllLoot(); ctrl.finishLootAndContinue(); }
+        const n = ctrl.advanceRaidStep();
+        if (!n.ok) break;
+        if (ctrl.phase === "battle") {
+          const enc = ctrl.activeBattle ? ctrl.activeBattle.scaledEncounter : null;
+          if (enc && enc.enemies && ctrl.activeBattle.depth <= 1 && enc.enemies.length > 2) bad = true;
+          fastForwardBattle(ctrl);
+          ctrl.settleBattleResult();
+          if (ctrl.phase === "loot") { ctrl.claimAllLoot(); ctrl.finishLootAndContinue(); }
+        } else if (ctrl.phase === "explore" && n.node && n.node.type === "camp") {
+          ctrl.resolveCampChoice("rest");
+        }
+      }
+      if (ctrl.phase === "explore" && ctrl.activeRaid) {
+        const ex = ctrl.extractSafely();
+        if (ex.triggeredPatrol && ctrl.phase === "battle") { fastForwardBattle(ctrl); ctrl.settleBattleResult(); }
+      }
+      if (ctrl.phase === "extract_summary" || ctrl.phase === "defeat_summary") ctrl.returnToBaseAfterSummary();
+    }
+    check(
+      "L2-27 早期遭遇分层（前2趟深度1 不出 3 敌及以上的高强度团）",
+      !bad,
+      bad ? "前2趟深度1 出现了 3 敌团" : "前2趟深度1 均≤2 敌"
+    );
+  }
+
+  // 28 【一键领奖优先锁箱】安全箱有空位时，一键领奖默认把蓝图锁入安全箱，素材照常入行囊
+  {
+    const ctrl = makeCtrl("l2-claim-safe");
+    ctrl.craftRecipe("iron_sword", { autoPlace: true });
+    ctrl.startRaid("zone_1");
+    ctrl.advanceRaidStep(); // 首趟第 1 步固定矿脉 → 进入战利品阶段
+    ctrl.activeRaid.pendingLoot = [
+      { id: "bp_health_potion_small", kind: "blueprint" },
+      { id: "mat_iron", kind: "material" },
+    ];
+    ctrl.claimAllLoot();
+    const bpInSafe = ctrl.safeBoxItems.some((x) => x.id === "bp_health_potion_small");
+    const matInPouch = ctrl.board.containers.storage.some((x) => x.id === "mat_iron") ||
+      ctrl.board.containers.temporary.some((x) => x.id === "mat_iron");
+    check(
+      "L2-28 一键领奖优先把蓝图锁入安全箱（有空位时蓝图入箱，素材照常入行囊）",
+      bpInSafe && matInPouch && ctrl.activeRaid.pendingLoot.length === 0,
+      `蓝图入箱=${bpInSafe} 素材入囊=${matInPouch}`
+    );
+  }
+
+  console.log(`\n[extraction_gate v2.2] 汇总：${pass} PASS / ${fail} FAIL`);
   if (fail > 0) process.exitCode = 1;
 })();

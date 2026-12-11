@@ -116,8 +116,14 @@
     _pickEncounter() {
       const pool = this.zone.encounters || [];
       if (pool.length <= 1) return pool[0];
-      const filtered = pool.filter((e) => e.id !== this.lastEncounterId);
-      const picked = this.rng.choice(filtered.length ? filtered : pool);
+      // 早期公平：前 2 趟且处于深度 1 时，排除 3 敌及以上的高强度团，让首战生死归因于玩家判断而非骰子。
+      const isEarlyRaid = (this.raidIndex || 1) <= 2 && this.depth <= 1;
+      const filteredAll = isEarlyRaid
+        ? pool.filter((e) => (e.enemies || []).length <= 2)
+        : pool;
+      const usePool = filteredAll.length ? filteredAll : pool;
+      const filtered = usePool.filter((e) => e.id !== this.lastEncounterId);
+      const picked = this.rng.choice(filtered.length ? filtered : usePool);
       this.lastEncounterId = picked.id;
       return picked;
     }
