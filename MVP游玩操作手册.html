@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背包拼装 MVP · 人工游玩操作手册</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2128; --line:#30363d;
+    --text:#e6edf3; --dim:#8b949e; --dim2:#6e7681;
+    --blue:#58a6ff; --green:#3fb950; --yellow:#d29922; --red:#f85149;
+    --orange:#f97316; --purple:#c084fc;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:36px 28px 90px}
+  header.hero{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:26px}
+  h1{font-size:27px;margin:0 0 10px;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:14px}
+  .tagline{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{font-size:12px;padding:3px 10px;border-radius:999px;background:#1f2937;border:1px solid var(--line);color:var(--dim)}
+  h2{font-size:20px;margin:44px 0 14px;padding-left:11px;border-left:4px solid var(--blue)}
+  h3{font-size:16px;margin:26px 0 8px;color:#c9d1d9}
+  p{margin:9px 0}
+  code{background:#21262d;padding:1px 6px;border-radius:4px;font-size:13px;color:#79c0ff;font-family:ui-monospace,Consolas,monospace}
+  kbd{
+    display:inline-block;min-width:22px;text-align:center;padding:1px 7px;margin:0 1px;
+    background:#21262d;border:1px solid #444c56;border-bottom-width:2px;border-radius:5px;
+    font:600 12.5px/1.6 ui-monospace,Consolas,monospace;color:#e6edf3;
+  }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+  .card.hi{border-color:rgba(88,166,255,.45);background:linear-gradient(180deg,#152030,#161b22)}
+  .card.warn{border-color:rgba(210,153,34,.45);background:linear-gradient(180deg,#241f12,#161b22)}
+  .card.ok{border-color:rgba(63,185,80,.4)}
+  .lead{color:#c9d1d9}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#1c2128;color:#c9d1d9;font-weight:600;white-space:nowrap}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .stepgrid{counter-reset:s}
+  .step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px 14px 56px;margin:10px 0}
+  .step::before{
+    counter-increment:s;content:counter(s);
+    position:absolute;left:16px;top:14px;width:26px;height:26px;border-radius:50%;
+    background:#1f6feb;color:#fff;font:700 13px/26px ui-monospace,monospace;text-align:center;
+  }
+  .step b.t{display:block;margin-bottom:4px;color:#e6edf3}
+  .step .say{color:var(--dim);font-size:13.5px}
+  .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid;margin-left:6px}
+  .p-blue{color:var(--blue);border-color:rgba(88,166,255,.5);background:rgba(88,166,255,.1)}
+  .p-green{color:var(--green);border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.1)}
+  .p-yellow{color:var(--yellow);border-color:rgba(210,153,34,.5);background:rgba(210,153,34,.1)}
+  .p-red{color:var(--red);border-color:rgba(248,81,73,.5);background:rgba(248,81,73,.1)}
+  .p-purple{color:var(--purple);border-color:rgba(192,132,252,.5);background:rgba(192,132,252,.1)}
+  .diagram{background:#0f151c;border:1px solid var(--line);border-radius:10px;padding:12px;margin:16px 0;overflow:hidden}
+  .diagram svg{display:block;width:100%;height:auto}
+  .figcap{color:var(--dim2);font-size:12.5px;margin-top:6px;text-align:center}
+  figure.shot{margin:0}
+  figure.shot.wide{margin-top:16px}
+  figure.shot img{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:#0b0f14}
+  figure.shot figcaption{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.7}
+  figure.shot figcaption b{color:#c9d1d9}
+  .checklist{list-style:none;padding-left:0}
+  .checklist li{
+    display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin:6px 0;
+    background:var(--card2);border:1px solid var(--line);border-radius:8px;font-size:14px;
+  }
+  .checklist input{margin-top:5px;accent-color:#3fb950;width:15px;height:15px;flex:none}
+  .checklist label{cursor:pointer}
+  .checklist input:checked + label{color:#6e7681;text-decoration:line-through;text-decoration-color:#3fb950}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:14px;margin:10px 0}
+  .kv dt{color:var(--dim)}
+  .kv dd{margin:0}
+  .note{font-size:13px;color:var(--dim);border-left:3px solid #3d444d;padding-left:12px;margin:12px 0}
+  .badge-num{font-variant-numeric:tabular-nums;color:#e6edf3;font-weight:600}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:760px){.twocol{grid-template-columns:1fr}}
+  a{color:var(--blue)}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .toc a{font-size:13px;text-decoration:none;color:#c9d1d9;background:#1c2128;border:1px solid var(--line);padding:5px 12px;border-radius:999px}
+  .toc a:hover{border-color:var(--blue);color:var(--blue)}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--dim2);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>背包拼装 MVP · 人工游玩操作手册</h1>
+  <div class="sub">搜打撤主循环 · 双手三阶段战斗 · v3.0.0-mvp（15 大项门禁 88 项断言全绿）</div>
+  <div class="tagline">
+    <span class="tag">零依赖 · 浏览器直开</span>
+    <span class="tag">开局约 5 分钟跑完一圈</span>
+    <span class="tag">无存档：刷新即重开</span>
+  </div>
+  <div class="toc">
+    <a href="#start">0 打开与启动</a>
+    <a href="#map">1 界面地图</a>
+    <a href="#firstloop">2 第一趟 10 步</a>
+    <a href="#battle">3 战斗怎么打</a>
+    <a href="#explore">4 探索与撤退判断</a>
+    <a href="#town">5 回城四件事</a>
+    <a href="#check">6 验收清单</a>
+    <a href="#debug">7 调试面板</a>
+    <a href="#known">8 已知现象</a>
+    <a href="#trouble">9 排错</a>
+  </div>
+</header>
+
+<h2 id="start">0 打开与启动</h2>
+
+<div class="card hi">
+  <p class="lead"><b>已经在跑了</b>，直接在浏览器打开这个地址即可：</p>
+  <p style="font-size:17px"><code>http://127.0.0.1:8090/mvp_prototype/index.html</code></p>
+  <p class="sub">服务根目录是仓库根 <code>D:/Projects/GameDev/backpack-dungeon-reverse</code>，端口 8090，只监听 127.0.0.1。</p>
+</div>
+
+<h3>三种打开方式（任选）</h3>
+<table>
+  <tr><th>方式</th><th>操作</th><th>说明</th></tr>
+  <tr>
+    <td>本地服务（当前已在跑）</td>
+    <td>浏览器访问 <code>127.0.0.1:8090/mvp_prototype/index.html</code></td>
+    <td>推荐。地址栏稳定，方便反复刷新重开</td>
+  </tr>
+  <tr>
+    <td>双击文件</td>
+    <td>直接双击 <code>mvp_prototype/index.html</code></td>
+    <td>支持 <code>file://</code>，但个别浏览器会限制本地资源加载</td>
+  </tr>
+  <tr>
+    <td>重新起服务</td>
+    <td><code>python -m http.server 8090 --bind 127.0.0.1</code>（在仓库根执行）</td>
+    <td>若 8090 被占用，换 <code>8091</code> 并同步改地址</td>
+  </tr>
+</table>
+
+<div class="card warn">
+  <b>三条开局须知</b>
+  <ul>
+    <li><b>没有存档</b>：进度全在内存里，<b>刷新页面 = 全新白板</b>。想重来不用点「重开新档」，F5 更快。</li>
+    <li><b>音效要点一下页面</b>：浏览器禁止自动播放，先随便点一下空白处或按钮，战术提示音才会响（右上「🔊 音效：开」可关）。</li>
+    <li><b>窗口别太小</b>：左栏战场 720px + 右栏背包，建议浏览器窗口宽度 ≥ 1280px；页面在后台标签页时动画会降频，探索会变慢，<b>玩的时候保持前台</b>。</li>
+  </ul>
+</div>
+
+<h2 id="map">1 界面地图（先认地盘）</h2>
+
+<p>整个页面就两块：<b>左边打仗/走路，右边背包/据点</b>。下面这张图标了 7 个区域，后文提到「②③④」都指这里。</p>
+
+<div class="diagram">
+<svg viewBox="0 0 1160 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MVP 界面七区域布局示意">
+
+  <!-- 顶栏 -->
+  <rect x="20" y="14" width="1120" height="52" rx="9" fill="#1c2128" stroke="#3d444d"/>
+  <circle cx="44" cy="40" r="12" fill="#1f6feb"/>
+  <text x="44" y="45" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">1</text>
+  <text x="66" y="36" fill="#e6edf3" font-size="13.5" font-weight="700">顶栏 · 状态与总控</text>
+  <text x="66" y="56" fill="#8b949e" font-size="11.8">阶段｜深度｜HP｜据点信用｜待带回(风险)｜出征/回城/最深　→　出发探索 · 见好就收·回城 · 速度档 · 音效 · 重开</text>
+
+  <!-- 主舞台 -->
+  <rect x="20" y="78" width="716" height="236" rx="9" fill="#161b22" stroke="#3d444d"/>
+  <circle cx="44" cy="102" r="12" fill="#d29922"/>
+  <text x="44" y="107" text-anchor="middle" fill="#111" font-size="12" font-weight="700">2</text>
+  <text x="66" y="98" fill="#e6edf3" font-size="13.5" font-weight="700">主舞台（探索 / 打仗 二选一）</text>
+  <text x="66" y="118" fill="#8b949e" font-size="11.8">探索时＝自动走路进度条＋风险看板；遇敌后＝2D 三阶段战场</text>
+
+  <rect x="40" y="132" width="330" height="114" rx="7" fill="#12241a" stroke="#3fb950" stroke-opacity="0.5"/>
+  <text x="56" y="154" fill="#3fb950" font-size="12.5" font-weight="700">探索看板</text>
+  <text x="56" y="176" fill="#c9d1d9" font-size="11.8">当前深度 · 风险行囊件数 · 待带回信用</text>
+  <text x="56" y="196" fill="#c9d1d9" font-size="11.8">低血 / 低耐久 黄色预警</text>
+  <text x="56" y="216" fill="#c9d1d9" font-size="11.8">走路进度条 🚶 → 走满一格判事件</text>
+  <text x="56" y="236" fill="#8b949e" font-size="11.2">右侧「🏠 见好就收·回城入库」永远可点</text>
+
+  <rect x="386" y="132" width="330" height="114" rx="7" fill="#241416" stroke="#f85149" stroke-opacity="0.5"/>
+  <text x="402" y="154" fill="#f85149" font-size="12.5" font-weight="700">战场（遇敌自动开打）</text>
+  <text x="402" y="176" fill="#c9d1d9" font-size="11.8">我方三阶段条 + 敌群队列</text>
+  <text x="402" y="196" fill="#c9d1d9" font-size="11.8">可打断蓄力：顶部黄色警报条</text>
+  <text x="402" y="216" fill="#c9d1d9" font-size="11.8">点敌人切目标，或按 1 / 2 / 3</text>
+  <text x="402" y="236" fill="#8b949e" font-size="11.2">手槽武器自动循环普攻，不点也打</text>
+
+  <!-- 双手槽 -->
+  <rect x="20" y="324" width="716" height="96" rx="9" fill="#1c2128" stroke="#3d444d"/>
+  <circle cx="44" cy="348" r="12" fill="#58a6ff"/>
+  <text x="44" y="353" text-anchor="middle" fill="#111" font-size="12" font-weight="700">3</text>
+  <text x="66" y="344" fill="#e6edf3" font-size="13.5" font-weight="700">双手槽（左 / 右各自独立推进）</text>
+  <text x="66" y="362" fill="#8b949e" font-size="11.8">各一条抬手读条 + 缓冲队列 + 「取消 / 卸下」；武器或技能都能拖进来</text>
+  <text x="66" y="382" fill="#c9d1d9" font-size="11.8">左手轻武器　·　右手重武器　·　空槽兜底「空手搏击」6 伤 / 抬手 1.10s</text>
+  <text x="66" y="402" fill="#6e7681" font-size="11.2">后摇期点按/拖拽进缓冲，零延迟衔接下一轮</text>
+
+  <!-- 技能 + 瞬发 -->
+  <rect x="20" y="430" width="716" height="126" rx="9" fill="#1c2128" stroke="#3d444d"/>
+  <circle cx="44" cy="454" r="12" fill="#c084fc"/>
+  <text x="44" y="459" text-anchor="middle" fill="#111" font-size="12" font-weight="700">4</text>
+  <text x="66" y="450" fill="#e6edf3" font-size="13.5" font-weight="700">技能栏 + 瞬发补给</text>
+  <text x="66" y="468" fill="#8b949e" font-size="11.8">左：Q破甲 / W防反 / E超载 / R处决（卡面显示预估伤害与能量）</text>
+  <text x="66" y="488" fill="#c9d1d9" font-size="11.8">右：瞬发应急（电解质饮剂）—— 无视后摇立刻生效</text>
+  <text x="66" y="508" fill="#d29922" font-size="11.2">R 只在敌人「破防/眩晕/破绽」时放得出；R 键在据点整备阶段是「旋转背包」</text>
+  <text x="66" y="528" fill="#6e7681" font-size="11.2">技能可点按，也可拖进左/右手槽走该手读条</text>
+  <text x="66" y="546" fill="#6e7681" font-size="11.2">本栏下方还有三个页签：战斗日志 / 三阶段遥测 / 调试工具（见第 7 节）</text>
+
+  <!-- 背包 -->
+  <rect x="756" y="78" width="384" height="240" rx="9" fill="#161b22" stroke="#3d444d"/>
+  <circle cx="780" cy="102" r="12" fill="#f97316"/>
+  <text x="780" y="107" text-anchor="middle" fill="#111" font-size="12" font-weight="700">5</text>
+  <text x="802" y="98" fill="#e6edf3" font-size="13.5" font-weight="700">2D 出征背包（红色风险区）</text>
+  <text x="802" y="118" fill="#f85149" font-size="11.5">风险区 · 6×5 · 战败清零</text>
+  <text x="802" y="142" fill="#c9d1d9" font-size="11.8">■ 橙=战斗装　■ 绿=补给　■ 灰=建材</text>
+  <text x="802" y="162" fill="#c9d1d9" font-size="11.8">虚线 = 邻接联动（磨刀石 / 线圈）</text>
+  <text x="802" y="182" fill="#c9d1d9" font-size="11.8">角标 L / R = 当前装在左右手</text>
+  <text x="802" y="202" fill="#c9d1d9" font-size="11.8">点物品 → 详情：三阶段 / 耐久 / 联动</text>
+  <text x="802" y="226" fill="#8b949e" font-size="11.2">整备期可拖拽重排、右键旋转；探索期锁定</text>
+  <text x="802" y="246" fill="#8b949e" font-size="11.2">拖到底部「存回仓库」= 少带东西降风险</text>
+  <text x="802" y="272" fill="#6e7681" font-size="11.2">格子上的耐久角标，是这一趟唯一的损耗来源</text>
+
+  <!-- 据点 -->
+  <rect x="756" y="328" width="384" height="228" rx="9" fill="#1c2128" stroke="#3d444d"/>
+  <circle cx="780" cy="352" r="12" fill="#3fb950"/>
+  <text x="780" y="357" text-anchor="middle" fill="#111" font-size="12" font-weight="700">6</text>
+  <text x="802" y="348" fill="#e6edf3" font-size="13.5" font-weight="700">据点四页签</text>
+  <text x="802" y="368" fill="#3fb950" font-size="11.5">安全区 · 战败也 100% 保留</text>
+  <text x="802" y="392" fill="#c9d1d9" font-size="11.8">仓库(安全)　← 入库、看详情、出售</text>
+  <text x="802" y="414" fill="#c9d1d9" font-size="11.8">打造改造　← 7 条配方，材料够就亮</text>
+  <text x="802" y="436" fill="#c9d1d9" font-size="11.8">据点设施　← 装配台 / 背囊架 / 医疗站</text>
+  <text x="802" y="458" fill="#c9d1d9" font-size="11.8">维修补给　← 修耐久、买消耗品</text>
+  <text x="802" y="484" fill="#8b949e" font-size="11.2">换页签不消耗时间，随时来回切</text>
+  <text x="802" y="504" fill="#6e7681" font-size="11.2">只有「据点整备」阶段能改造 / 升级 / 出售</text>
+  <text x="802" y="524" fill="#6e7681" font-size="11.2">出征在外，这些按钮会灰掉</text>
+
+</svg>
+</div>
+<div class="figcap">图 1　界面七区域。左边打仗走路，右边背包据点，互不遮挡。</div>
+
+<h3>对照真实界面（同一版本实拍）</h3>
+<div class="twocol">
+  <figure class="shot">
+    <img src="mvp_prototype/screenshots/manual_01_prep.png" alt="开局据点整备界面实拍">
+    <figcaption><b>① 开局·据点整备</b>：顶栏 5 个状态（据点整备 / 深度1 / HP110 / 信用15 / 出征0·回城0·最深0）；左手短刃 20/20、右手铁管棍 22/22；4 张技能卡；右栏 6×5 背包共 5 件，短刃与铁管棍带 L / R 角标；仓库 (0)。</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="mvp_prototype/screenshots/manual_02_explore.png" alt="自动探索看板实拍">
+    <figcaption><b>② 自动探索中</b>：深度、风险行囊件数、待带回信用、走路进度条 🚶、底部探索日志；右侧「🏠 见好就收·回城入库」常亮。此时背包布局锁定，只能点消耗品续航。</figcaption>
+  </figure>
+</div>
+<figure class="shot wide">
+  <img src="mvp_prototype/screenshots/manual_03_battle.png" alt="战斗中的可打断蓄力窗口实拍">
+  <figcaption><b>③ 战斗 · 抓住一个蓄力窗口</b>（这张是真实运行的画面）：<br>
+  顶部黄条＝敌人正在蓄力「干扰脉冲」，剩 2.6s、10 伤，提示「按 [Q] 破甲重击，或拖入震撼弹打断」；速度已被自动切到<b>慢放 0.35x</b>；<br>
+  两手读条同时在走（左 0.16s/0.20s、右 1.31s/1.80s）；技能卡显示预估伤害（破甲「约 27 伤」、处决「44 伤」但下方灰字提示「目标未处于破防/眩晕/破绽」）；<br>
+  底部日志从左到右依次是：出发探索 → 遭遇敌群（杂兵 2 名）→ 普攻 20 暴击 → 「[2] 电弧干扰机 正在读条『干扰脉冲』，按 Q 或拖拽震撼弹打断」→ 蓄力窗口自动切慢放。</figcaption>
+</figure>
+
+<h3>顶栏六个数字读法</h3>
+<dl class="kv">
+  <dt>阶段</dt><dd><span class="pill p-blue">据点整备</span> <span class="pill p-yellow">自动探索</span> <span class="pill p-red">三阶段战斗</span> <span class="pill p-green">胜利结算</span> <span class="pill p-red">探索战败</span></dd>
+  <dt>深度</dt><dd>当前第几层。回城后重置为 1；每深入一层敌人更硬、战利品更多</dd>
+  <dt>HP</dt><dd>战败线。回城自动免费回满；探索中只能靠绷带/饮剂</dd>
+  <dt>据点信用</dt><dd><b>已入账</b>的钱，只有它能花。战败不动</dd>
+  <dt>待带回 +N 信用 · N 件</dt><dd><b>还没入账</b>的风险收益，只在出征时显示。安全回城才兑现，战败即清零</dd>
+  <dt>出征 N · 回城 N · 最深 N</dt><dd>本档统计，用来核对「我这趟到底跑了几次」</dd>
+</dl>
+
+<h2 id="firstloop">2 第一趟：跟着点，10 步跑完一整圈</h2>
+
+<p>白板开局是刻意设计的：<b>仓库空的、只有 15 信用</b>，逼你先出门搜刮再回城提升。第一趟目标不是打穿，是<b>看清闭环</b>。</p>
+
+<div class="stepgrid">
+
+  <div class="step">
+    <b class="t">确认白板状态</b>
+    <div class="say">顶栏应为 <b>据点整备 · 深度1 · HP 110/110 · 信用 15 · 出征0·回城0·最深0</b>。背包里 5 件：拼装短刃（左）、加固铁管棍（右）、拼装防身盾、急救绷带、电解质饮剂。右侧「据点仓库(0)」是空的。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">点「🚪 出发探索」</b>
+    <div class="say">阶段变 <span class="pill p-yellow">自动探索</span>，舞台切成探索看板：深度 1、风险行囊 0 件、待带回 +0、进度条上一个 🚶 在走。<b>不需要你操作</b>，它自己走。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">等第一次事件（约 3.2 秒）</b>
+    <div class="say">每 0.8s 走一格，走满 4 格判定一次。三种结果：<b>遭遇敌群（62%）</b>／<b>物资点（28%）</b>／<b>安静通道（10%）</b>。深层战斗权重还会涨（每层 +3）。<br>抽到物资点时别急：日志会写「📦 发现物资点——获得 XX 及 +14 待带回信用」，然后它继续走，<b>接着等下一次事件</b>。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">遇敌 → 看战斗自动开打</b>
+    <div class="say">阶段变 <span class="pill p-red">三阶段战斗</span>。两手武器<b>自己循环抬手→出手→后摇</b>，你不管也照打。听声音/看三阶段条就知道节奏：短刃一轮约 2.0s、铁管棍一轮约 3.3s。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">抓一次蓄力窗口，按 Q 打断</b>
+    <div class="say">敌人（干扰机 / 重锤手 / 督军）读大招时会：<b>顶部弹黄条</b> + <b>自动切 0.35x 慢放</b>。<br>按 <kbd>Q</kbd> 或点黄条右侧「⚡ 一键打断」。成功的标志：日志出现「打断」，敌人挂 <span class="pill p-yellow">眩晕</span> 约 2.4s，速度自动回 1x。<br><span class="hint">如果这局敌人全是杂兵（没有可打断技能），跳过这步；下一场或去调试面板按「⚡敌立即蓄力」。</span></div>
+  </div>
+
+  <div class="step">
+    <b class="t">试一次处决 R</b>
+    <div class="say">等敌人被挂上 <b>破防</b>（橙色）后按 <kbd>R</kbd>。若没挂状态，会提示「目标未处于破防/眩晕/破绽」——<b>这个拒绝是正确行为</b>，不是 bug。<br>R 每场只有 2 次，别当普攻刷。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">打完看胜利弹窗，三个按钮选中间那个</b>
+    <div class="say">弹窗列出 2 件战利品 + 信用（基础 22 + 每层 12）。三个选择：<br>① <b>见好就收·回城入库</b> —— 立刻回城结算<br>② <b>继续深入（进风险行囊）</b> —— 战利品<b>不占背包格</b>，继续走，但战败会全丢<br>③ <b>继续深入（尽量入包）</b> —— 能塞进背包就塞（占格），塞不进的进行囊<br><b>第一趟选 ②</b>，看它怎么「深度+1 但东西还在风险区」。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">再打一场，然后点「🏠 见好就收·回城」</b>
+    <div class="say">回城按钮在探索看板右侧、顶栏也有一个。点了之后应该看到 toast：「入库 N 件、入账 +N 信用，HP 已免费回满」。<br>核对四件事：<b>待带回徽章消失</b>／<b>信用变多</b>／<b>HP 满</b>／<b>深度回 1</b>。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">去仓库卖一件材料，感受「钱从哪来」</b>
+    <div class="say">右栏「据点仓库(安全)」→ 点一件材料 → 详情面板底部「出售 +N 信用」。<br>参考价：废铁零件 12 / 精密改造件 25 / 据点结构材 30 / 重械图纸 50。<br><b>但前期别全卖</b>——改造和升设施都要吃这些材料。</div>
+  </div>
+
+  <div class="step">
+    <b class="t">打开「打造改造」，看哪条配方亮了</b>
+    <div class="say">材料够的配方卡会高亮并出现「执行改造」按钮。<b>第一趟大概率一条都不够</b>（正常，一趟只带回 1~2 件材料）。<br>这时用调试面板「+ 改造与据点材料」补一次料，执行「改造升级：液压快刃」，就能看到 T1→T2 的质变：<b>抬手 1.15s→0.68s、单发变 2 连击</b>，且<b>左槽自动继承</b>（改造完还装在左手）。</div>
+  </div>
+
+</div>
+
+<div class="card ok">
+  <b>一圈跑完的正常体感</b>：约 3~6 分钟，2~4 场战斗，回城后信用从 15 涨到 60~120，仓库多 4~8 件东西，其中 1~2 件是材料。<b>这就是全部循环</b>——之后每次出发只是装备更好、走得更深。
+</div>
+
+<h2 id="battle">3 战斗怎么打（半自动，你只管关键三件事）</h2>
+
+<p>这游戏的战斗不是动作游戏，是<b>「节奏管理 + 打断博弈」</b>。普攻自动，你的注意力只花在三个地方。</p>
+
+<div class="twocol">
+  <div class="card">
+    <b>① 打断敌方大招</b>
+    <p class="sub">看到顶部黄条就按 <kbd>Q</kbd>。慢放已经帮你把窗口拉到 3 倍长，基本不会漏。打断成功 = 敌人眩晕 + 少挨一次重击。</p>
+  </div>
+  <div class="card">
+    <b>② 给自己的输出开窗</b>
+    <p class="sub">破防（受伤+35%）→ 再放大招。先 <kbd>Q</kbd> 挂破防，再 <kbd>R</kbd> 处决，是最高效的两连。</p>
+  </div>
+</div>
+<div class="card">
+  <b>③ 该跑就跑</b>
+  <p class="sub">血低于 45%、或主力武器耐久低于 35%，看板会变黄预警。这时候继续深入 = 拿整包东西赌一把。<b>回城按钮永远免费、永远可点</b>，这是设计上的核心安全阀。</p>
+</div>
+
+<h3>四个技能（数值来自 <code>data/skills.js</code>）</h3>
+<table>
+  <tr><th>键</th><th>技能</th><th>抬手</th><th>冷却</th><th>能量</th><th>效果</th></tr>
+  <tr>
+    <td class="num"><kbd>Q</kbd></td><td><b>破甲重击</b></td><td class="num">0.65s</td><td class="num">7s</td><td class="num">1.2</td>
+    <td>12 + 持械伤害×0.7；<b>碎盾 + 硬打断蓄力</b> + 4.5s 破防（受伤 +35%）</td>
+  </tr>
+  <tr>
+    <td class="num"><kbd>W</kbd></td><td><b>防反架势</b></td><td class="num">0.35s</td><td class="num">8s</td><td class="num">1.0</td>
+    <td>+24 盾；3s 内减伤 38% 且<b>读条不会被打断</b>；受击反震 10 伤并挂破防</td>
+  </tr>
+  <tr>
+    <td class="num"><kbd>E</kbd></td><td><b>超载聚焦</b></td><td class="num">0.45s</td><td class="num">10s</td><td class="num">1.6</td>
+    <td>6s 内伤害 +35%、抬手 −25%；<b>代价：每次攻击额外多耗 1 耐久</b></td>
+  </tr>
+  <tr>
+    <td class="num"><kbd>R</kbd></td><td><b>弱点处决</b></td><td class="num">—</td><td class="num">9s</td><td class="num">1.4</td>
+    <td>每场 2 次；<b>仅对破防/眩晕/破绽</b>；22 + 持械伤害×1.0，<b>无视护甲</b>，回 0.6 能量</td>
+  </tr>
+</table>
+
+<p class="note">能量上限 4，开局 2.0，每秒回 0.24，每次命中 +0.20。所以「Q→R」连招之后要打两三轮普攻才能再放，别按空。</p>
+
+<h3>操控细节（容易踩的三个坑）</h3>
+<ul>
+  <li><b>R 键有两副面孔</b>：据点整备阶段按 R = <b>旋转选中的背包物品</b>；只有战斗中 R 才是处决。<b>用鼠标点技能卡永远不会错</b>。</li>
+  <li><b>技能可以拖进手槽</b>：把技能卡拖到左手/右手槽，它会走该手的读条（吃该手的抬手加成）。想卡准打断窗口时，点按更直接。</li>
+  <li><b>暂停不是暂停游戏，是暂停节拍</b>：<kbd>Space</kbd> 切 0x 后仍可切目标、拖手槽、看详情；<kbd>S</kbd> 在 1x / 0.35x 之间来回。<b>如果你在蓄力窗口手动切回 1x，系统这一窗口不会再强行拉慢</b>（尊重玩家意图）。</li>
+</ul>
+
+<h3>速度档位</h3>
+<table>
+  <tr><th>档位</th><th>倍率</th><th>什么时候用</th></tr>
+  <tr><td>暂停 0x</td><td class="num">0</td><td>想看清敌人意图、检查耐久、决定要不要跑</td></tr>
+  <tr><td>慢放 0.35x</td><td class="num">0.35</td><td>蓄力窗口自动切；也可手动按 <kbd>S</kbd></td></tr>
+  <tr><td>标准 1x</td><td class="num">1.0</td><td>默认</td></tr>
+  <tr><td>加速 1.5x</td><td class="num">1.5</td><td>刷前两层杂兵，赶时间</td></tr>
+</table>
+
+<h3>五种敌人（按深度分层出）</h3>
+<table>
+  <tr><th>敌人</th><th>血量</th><th>护甲</th><th>特征</th><th>出现在</th></tr>
+  <tr><td>清道夫杂兵</td><td class="num">68</td><td class="num">1</td><td>纯近战，两种劈砍，<b>没有可打断技能</b></td><td>深度 1~3</td></tr>
+  <tr><td>电弧干扰机</td><td class="num">62</td><td class="num">0</td><td><b>有可打断蓄力</b>（电击）——练打断的最佳对象</td><td>深度 1~4</td></tr>
+  <tr><td>铁皮盾卫</td><td class="num">92</td><td class="num">3</td><td>高甲，硬；用铁管棍（穿甲 4）或 Q 碎盾</td><td>深度 1~4</td></tr>
+  <tr><td>蓄力重锤手</td><td class="num">112</td><td class="num">2</td><td>重击可打断，<b>不打断就是大掉血</b></td><td>深度 2~4</td></tr>
+  <tr><td>深渊督军</td><td class="num">148</td><td class="num">3</td><td>深层 Boss 级，三段意图含可打断大招</td><td>深度 4+</td></tr>
+</table>
+<p class="note">深度缩放：每 +1 层，敌人血 +22%、伤害 +14%。所以深度 5 的杂兵 ≈ 149 血，不是原来那个 68。</p>
+
+<h2 id="explore">4 探索与撤退判断</h2>
+
+<h3>看板上的四个信号</h3>
+<table>
+  <tr><th>信号</th><th>意思</th><th>建议动作</th></tr>
+  <tr><td>风险行囊 N 件 · 待带回 +N</td><td>这趟的收益，<b>还没入账</b></td><td>越多越该考虑回城</td></tr>
+  <tr><td>HP 低于 45% 变黄</td><td>再打两场就危险</td><td>点背包绷带（+35HP），或直接回城</td></tr>
+  <tr><td>某件武器耐久低于 35% 变黄</td><td>快断了，断了只能空手 6 伤</td><td>点修补包（+12 耐久），或回城修</td></tr>
+  <tr><td>深度 ≥ 3</td><td>物资点开始掉 2 件，材料权重变高</td><td>收益最高，也是翻车率最高的区间</td></tr>
+</table>
+
+<h3>探索途中能做的三件事</h3>
+<ul>
+  <li><b>点背包里的消耗品直接续航</b>：探索期点 canvas 上的<b>急救绷带 / 电解质饮剂 / 应急修补包</b>会立刻生效（绷带回 35 HP 并清流血，修补包给最损装备 +12 耐久）。此时布局锁定，不能拖拽重排。</li>
+  <li><b>点「🏠 见好就收·回城入库」</b>：随时可点，不消耗任何资源，立刻结算。</li>
+  <li><b>什么也不做</b>：它会一直往前走，直到你血空或你回城。</li>
+</ul>
+
+<div class="card warn">
+  <b>「继续深入」和「回城」的本质区别</b>
+  <p class="sub">深入 = 把已到手的收益<b>继续押在桌上</b>。深度每 +1，战利品件数每 2 层 +1、材料权重上升，但敌人血 +22%。战败 = <b>随身背包 + 风险行囊 + 待带回信用全部清空</b>。</p>
+  <p class="sub"><b>但据点安全区一件不少</b>：仓库、已入账信用、设施等级 100% 保留。这就是「输了也不会归零」的底仓设计。</p>
+</div>
+
+<h2 id="town">5 回城四件事（提升从哪来）</h2>
+
+<h3>① 仓库（安全）：看、卖、整理</h3>
+<ul>
+  <li>点任意物品 → 详情面板显示三阶段耗时、耐久/次数、邻接联动、出售价。</li>
+  <li>顶部分类筛选：全部 / 战斗 / 补给 / 材料。</li>
+  <li><b>出售只在据点整备阶段可用</b>，出征在外按钮灰掉。材料参考价：废铁 12、精密件 25、结构材 30、图纸 50。</li>
+</ul>
+
+<h3>② 打造改造：7 条配方</h3>
+<table>
+  <tr><th>配方</th><th>材料</th><th>产出的质变</th></tr>
+  <tr><td><b>改造：液压快刃 T2</b></td><td>拼装短刃 + 精密件 + 废铁</td><td>抬手 1.15→0.68s，后摇 0.85→0.48s，<b>2 连击每击叠流血</b>，邻接战斗装抬手 −10%</td></tr>
+  <tr><td><b>改造：反应防暴盾 T2</b></td><td>防身盾 + 精密件 + 废铁</td><td>盾量 12→18，受击反震 10 伤并挂破防</td></tr>
+  <tr><td><b>图纸：气动破盾锤 T3</b></td><td>铁管棍 + 精密件 + 重械图纸</td><td>碎盾 + 硬打断 + 45% 全体震荡 + 邻接 +5 伤</td></tr>
+  <tr><td>补造：加固铁管棍</td><td>废铁 ×2</td><td>战败丢了重武器后的回血手段</td></tr>
+  <tr><td>拼装：储能线圈</td><td>精密件 + 废铁</td><td>邻接武器抬手 −20%、35% 概率免耐久</td></tr>
+  <tr><td>组装：震撼弹 ×2</td><td>精密件 + 废铁</td><td>0.45s 极短抬手，无视甲碎盾 + 硬打断（Q 冷却时的第二打断手段）</td></tr>
+  <tr><td>拼装：应急修补包 ×2</td><td>废铁 ×2</td><td>探索/战中 +12 耐久，能救活损坏武器</td></tr>
+</table>
+
+<h3>③ 据点设施（永久，战败也留）</h3>
+<table>
+  <tr><th>设施</th><th>Lv1 价格</th><th>Lv1 效果</th><th>满级</th></tr>
+  <tr><td>精密装配台</td><td class="num">35 信用 + 1 结构材</td><td>全武器抬手 −6%，<b>新打造装备耐久 +4</b></td><td>Lv3：−18%，耐久 +12</td></tr>
+  <tr><td>战术背囊架</td><td class="num">45 信用 + 结构材 + 废铁</td><td>全行动后摇 −8%</td><td>Lv2：−16%，<b>背包扩到 6×6（+6 格）</b></td></tr>
+  <tr><td>战地医疗站</td><td class="num">35 信用 + 1 结构材</td><td>最大 HP +15，战间喘息 +6</td><td>Lv3：HP +50，喘息 +18</td></tr>
+</table>
+<p class="note">设施是<b>唯一不会因战败损失</b>的长期投入。前期优先级建议：医疗站（活下来）→ 装配台（打更快）→ 背囊架（多带货）。</p>
+
+<h3>④ 维修与补给</h3>
+<table>
+  <tr><th>服务</th><th>价格</th><th>说明</th></tr>
+  <tr><td>全装备整备维护</td><td class="num">25 信用</td><td>背包内所有武器/盾修满耐久</td></tr>
+  <tr><td>急救绷带 ×2</td><td class="num">15</td><td>+35 HP 并清流血</td></tr>
+  <tr><td>电解质饮剂 ×2</td><td class="num">20</td><td>瞬发：+12 HP、+1.2 能量、5s 亢奋</td></tr>
+  <tr><td>震撼弹 ×2</td><td class="num">25</td><td>第二打断手段</td></tr>
+  <tr><td>精密改造件</td><td class="num">40</td><td>改造 T2/T3 的核心料（也可直接买，省一趟）</td></tr>
+  <tr><td>据点结构材</td><td class="num">45</td><td>升设施的核心料</td></tr>
+</table>
+
+<h2 id="check">6 人工验收清单（看到就打勾）</h2>
+
+<p>以下每一条都能在界面上直接观察到，不需要看代码。全勾 = 主循环按设计跑通。</p>
+
+<h3>A. 开局与探索</h3>
+<ul class="checklist">
+  <li><input type="checkbox" id="c1"><label for="c1">开局信用 15、仓库 0 件、背包 5 件、左/右手已装短刃与铁管棍</label></li>
+  <li><input type="checkbox" id="c2"><label for="c2">点「出发探索」后自动走路，约 3.2s 判定一次事件，出现「遭遇敌群 / 物资点 / 安静通道」三类日志</label></li>
+  <li><input type="checkbox" id="c3"><label for="c3">物资点会给出 1 件物品 + 14 信用（深度≥3 时 2 件、信用更高），且立刻进「风险行囊 / 待带回」，不进仓库</label></li>
+  <li><input type="checkbox" id="c4"><label for="c4">探索期点背包里的绷带/修补包会立刻生效，且弹出提示「探索中已锁定布局」以外的物品不能拖</label></li>
+</ul>
+
+<h3>B. 战斗手感</h3>
+<ul class="checklist">
+  <li><input type="checkbox" id="c5"><label for="c5">两手武器自动循环：短刃约 2s 一轮、铁管棍约 3.3s 一轮，不操作也会造成伤害</label></li>
+  <li><input type="checkbox" id="c6"><label for="c6">点敌人或按 1/2/3 能切目标，战场高亮跟着变</label></li>
+  <li><input type="checkbox" id="c7"><label for="c7">敌人进蓄力时顶部弹黄条 + 自动切 0.35x；按 Q 后日志出现「打断」、敌人挂眩晕、速度回 1x</label></li>
+  <li><input type="checkbox" id="c8"><label for="c8">打断成功后敌方那次大招没有打出来（我方 HP 没掉那一大截）</label></li>
+  <li><input type="checkbox" id="c9"><label for="c9">对没有破防/眩晕的目标按 R 会被拒绝并给出原因（这是正确行为）</label></li>
+  <li><input type="checkbox" id="c10"><label for="c10">按 Space 能暂停/恢复，暂停时仍可切目标、拖手槽；按 S 在 1x/0.35x 切换</label></li>
+  <li><input type="checkbox" id="c11"><label for="c11">后摇期点技能会进「缓冲队列」，后摇结束立刻接上（文本会显示缓冲）</label></li>
+  <li><input type="checkbox" id="c12"><label for="c12">E 超载开启后伤害数字变大，同时武器耐久掉得更快（每击多 1）</label></li>
+  <li><input type="checkbox" id="c13"><label for="c13">武器耐久归零后该手会切备用/空手搏击，不会卡死</label></li>
+</ul>
+
+<h3>C. 结算与风险隔离</h3>
+<ul class="checklist">
+  <li><input type="checkbox" id="c14"><label for="c14">胜利弹窗显示 2 件掉落 + 信用（22 + 12×深度），三个按钮行为各不相同（回城 / 进行囊 / 尽量入包）</label></li>
+  <li><input type="checkbox" id="c15"><label for="c15">安全回城后：待带回归零、信用增加、HP 回满、深度回 1、仓库件数增加</label></li>
+  <li><input type="checkbox" id="c16"><label for="c16">战败后：随身背包与行囊清空、待带回信用清零，但<b>仓库件数 / 已入账信用 / 设施等级完全不变</b></label></li>
+  <li><input type="checkbox" id="c17"><label for="c17">战败且一件武器都不剩时，据点会补发 T1 应急装（短刃 + 盾），不会软锁</label></li>
+</ul>
+
+<h3>D. 据点提升</h3>
+<ul class="checklist">
+  <li><input type="checkbox" id="c18"><label for="c18">材料不足时改造按钮不可用；材料够时高亮，执行后原装备槽位被替换且<b>仍装在同一只手</b></label></li>
+  <li><input type="checkbox" id="c19"><label for="c19">先把装配台升到 Lv1，再造液压快刃：最大耐久应为 34+4=<b>38</b>（面板显示 38/38）</label></li>
+  <li><input type="checkbox" id="c20"><label for="c20">背囊架升到 Lv2 后背包从 6×5 变 6×6（多出一整行格位）</label></li>
+  <li><input type="checkbox" id="c21"><label for="c21">出售材料后信用立刻增加、仓库件数减 1；出征在外时出售/改造按钮灰掉</label></li>
+</ul>
+
+<h2 id="debug">7 调试面板（想跳过前期，从这里拿）</h2>
+
+<p>左栏最下面一排页签 → <b>「调试与验证工具」</b>。这里的东西<b>不进存档、不影响门禁</b>，纯粹是给你快速摸到后期内容用的。</p>
+
+<table>
+  <tr><th>按钮</th><th>作用</th><th>推荐用法</th></tr>
+  <tr><td>+ 高阶战斗装/贴片</td><td>直接塞液压快刃、反应防暴盾、气动破盾锤、磨刀石、线圈</td><td>想立刻体验 T2/T3 手感</td></tr>
+  <tr><td>+ 补给战术包</td><td>绷带、饮剂、震撼弹、修补包各一组</td><td>测续航与瞬发</td></tr>
+  <tr><td>+ 改造与据点材料</td><td>废铁×3、精密件×2、结构材×2、图纸×1</td><td>一次够改造 + 升一级设施</td></tr>
+  <tr><td>+100 据点信用</td><td>直接加钱</td><td>测设施价格曲线</td></tr>
+  <tr><td>一键满耐久</td><td>战斗中也生效</td><td>测深层连续战斗</td></tr>
+  <tr><td>⚡ 敌立即蓄力</td><td>让敌人马上进可打断窗口</td><td><b>最快学会打断</b>，不用等随机</td></tr>
+  <tr><td>💔 压血 15%</td><td>把 HP 压到 15%</td><td>测低血预警、急救、战败结算</td></tr>
+  <tr><td>回退战前快照</td><td>回到这场战斗开始前</td><td>打输了想重试同一场</td></tr>
+  <tr><td>遇敌预设下拉</td><td>指定具体敌群（含「单敌验证·蓄力重锤手 / 干扰机」）</td><td><b>做定向验证首选</b></td></tr>
+</table>
+
+<div class="card hi">
+  <b>建议的 3 个定向实验</b>
+  <ol>
+    <li><b>打断是否真的有效</b>：下拉选「单敌验证 · 蓄力重锤手」→ 开打 → 点「⚡敌立即蓄力」→ 按 Q → 看眩晕与日志。再来一次但<b>故意不打断</b>，对比 HP 损失。</li>
+    <li><b>风险区隔离是否可信</b>：出征 → 打一场 → 选「继续深入」拿收益 → 点「💔压血 15%」→ 让它打死 → 核对战败弹窗的「保留」清单。</li>
+    <li><b>设施加成是否真的叠上了</b>：+100 信用 → 升装配台 Lv1 → 改造出液压快刃 → 看耐久是不是 38/38。</li>
+  </ol>
+</div>
+
+<h2 id="known">8 已知现象（不是 bug，先看这里）</h2>
+
+<div class="card warn">
+  <b>① 改造后卡面单发从 11 掉到 9</b>
+  <p class="sub">液压快刃是 <b>2 连击</b>，9×2 = 18，实际比原来 11 更强（还更快）。但卡面只显示单发，第一眼容易读成「改造亏了」。<b>验收时请看总伤/DPS，不要看单发数字。</b></p>
+</div>
+<div class="card warn">
+  <b>② 改造左手武器后，Q 的预估伤害不跳数字</b>
+  <p class="sub">技能按<b>两手最优武器</b>取数（铁管棍 22 &gt; 快刃单轮 18），所以左手变强但右手仍是铁管棍时，技能数字不动。<b>逻辑正确，但玩家不知道</b> —— 这也是报告里建议「技能卡标注按哪只手计算」的原因。</p>
+</div>
+<div class="card warn">
+  <b>③ 战败弹窗可能显示「-0 损失待带回信用」</b>
+  <p class="sub">没有待带回信用时会显示 -0。纯文案问题，0 值本该隐藏。</p>
+</div>
+<div class="card">
+  <b>④ 音响没声音 / 探索变慢</b>
+  <p class="sub">音效需要先点一下页面（浏览器自动播放策略）。探索变慢通常是页面在后台标签页，requestAnimationFrame 被降频——切回前台就恢复。</p>
+</div>
+
+<h2 id="trouble">9 排错</h2>
+
+<table>
+  <tr><th>现象</th><th>原因 / 处理</th></tr>
+  <tr><td>页面白屏、控制台报 CORS/404</td><td>用 <code>file://</code> 打开时个别浏览器限制本地脚本。<b>改用 127.0.0.1:8090 的地址</b></td></tr>
+  <tr><td>127.0.0.1:8090 打不开</td><td>服务已停。在仓库根重跑 <code>python -m http.server 8090 --bind 127.0.0.1</code>，或换 8091</td></tr>
+  <tr><td>刷新后进度全没了</td><td>设计如此，<b>无存档</b>。要长期留档需要另做（本期未实现）</td></tr>
+  <tr><td>出发按钮点了没反应</td><td>只有「据点整备」阶段能出发。先回城/结束当前战斗</td></tr>
+  <tr><td>技能点了没反应</td><td>看 toast 提示：能量不足 / 冷却中 / R 的条件不满足（目标没破防）</td></tr>
+  <tr><td>改造按钮是灰的</td><td>材料不够，或不在据点整备阶段。材料清单在配方卡上写着</td></tr>
+  <tr><td>拖不动背包物品</td><td>探索/战斗期布局锁定，只有据点整备能拖。这是刻意的</td></tr>
+</table>
+
+<div class="card">
+  <b>想看自动化门禁跑得怎么样</b>
+  <p class="sub">仓库根执行 <code>npm test</code>：reusable 41 + portable 8 + learn 14 + 切片 10 + MVP 15 大项，共 <span class="badge-num">88</span> 项断言，0 失败。MVP 单独跑：<code>npm run test:mvp</code>。</p>
+</div>
+
+<footer>
+  操作手册对应 <code>mvp_prototype/</code> v3.0.0-mvp（2026-12-08）。所有数值取自 <code>data/config.js</code>、<code>data/items.js</code>、<code>data/skills.js</code>、<code>data/enemies.js</code>、<code>data/recipes.js</code>、<code>data/facilities.js</code>，非估算。<br>
+  本文件为一次性验收产物，未纳入版本库。
+</footer>
+
+</div>
+</body>
+</html>
